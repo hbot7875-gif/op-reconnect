@@ -877,6 +877,112 @@ body {
   animation: cmPartySweep 4.2s ease-in-out infinite alternate; animation-delay: calc(var(--i, 0) * -1.3s); }
 .cm-party.is-party-live .cm-party-spark { animation: cmPartyTwinkle 1.6s ease-in-out infinite; animation-delay: calc(var(--i, 0) * -0.21s); }
 @keyframes cmPartyPulse { 0%,100% { opacity: .8; } 50% { opacity: 1; } }
+
+/* ── LOVE IS BLIND? venue (city-map.js libVenue) ─────────────────────
+   The RE:CELEBRATE landmark's recipe in the event's own look: black
+   backdrop, ivory frame, lilac light. setup = before release (lights warm
+   up), on = Dec 3, live = a debate round is on, final = results out. */
+.cm-lib-spill { fill: url(#cm-lib-spill); mix-blend-mode: screen; opacity: .35; }
+.cm-lib-haze { fill: url(#cm-lib-haze); opacity: .45; }
+.cm-lib-shadow { fill: rgba(0,0,0,.5); }
+.cm-lib-back { fill: #121212; stroke: #f1efea; stroke-width: .24; }
+.cm-lib-truss { fill: #d9d6cf; }
+.cm-lib-band { fill: #b7a1c7; }
+.cm-lib-spot { opacity: .22; }
+.cm-lib-stage { fill: #121212; stroke: rgba(241,239,234,.45); stroke-width: .08; }
+.cm-lib-pod-love { fill: #f1efea; }
+.cm-lib-pod-people { fill: #121212; stroke: #f1efea; stroke-width: .14; stroke-dasharray: .32 .22; }
+.cm-lib-pod-mark { font-size: 1.15px; text-anchor: middle; }
+.cm-lib-pod-mark--love { fill: #121212; }
+.cm-lib-bomb { fill: #f1efea; }
+.cm-lib-bomb:nth-of-type(2n) { fill: #b7a1c7; }
+.cm-lib-spark { opacity: .55; }
+.cm-lib-spark-0 { fill: #f1efea; }
+.cm-lib-spark-1 { fill: #b7a1c7; }
+.cm-lib-title { fill: #f1efea; font-family: 'Cormorant Garamond', Georgia, serif; font-style: italic; font-weight: 700; font-size: 4px;
+  text-anchor: middle; paint-order: stroke; stroke: rgba(6,5,13,.9); stroke-width: .8px; }
+.cm-lib-sub { fill: var(--muted); font-family: var(--mono); font-size: 2.2px; letter-spacing: .2px;
+  text-anchor: middle; paint-order: stroke; stroke: rgba(6,5,13,.85); stroke-width: .7px; }
+.cm-lib-sub-t { fill: #c9b2da; }
+.cm-lib:hover .cm-lib-back { stroke: #ffffff; }
+.cm-lib-seal circle { fill: #b7a1c7; }
+.cm-lib-seal path { fill: none; stroke: #121212; stroke-width: .32; stroke-linecap: round; stroke-linejoin: round; }
+
+/* setup: rig up, lights warming. */
+.cm-lib.is-lib-setup .cm-lib-live-only, .cm-lib.is-lib-on .cm-lib-live-only, .cm-lib.is-lib-final .cm-lib-live-only { display: none; }
+.cm-lib.is-lib-setup .cm-lib-back, .cm-lib.is-lib-setup .cm-lib-truss { opacity: .7; }
+.cm-lib.is-lib-setup .cm-lib-bomb { opacity: .45; }
+.cm-lib.is-lib-setup .cm-lib-spill { opacity: .22; }
+.cm-lib.is-lib-setup .cm-lib-spot { animation: cmLibWarm 4s ease-in-out infinite; animation-delay: calc(var(--i, 0) * -2s); }
+.cm-lib.is-lib-setup .cm-lib-haze { animation: cmLibHaze 4s ease-in-out infinite; }
+@keyframes cmLibWarm { 0%,100% { opacity: .08; } 50% { opacity: .22; } }
+@keyframes cmLibHaze { 0%,100% { opacity: .3; } 50% { opacity: .5; } }
+/* on (Dec 3): full power, steady. */
+.cm-lib.is-lib-on .cm-lib-spot { opacity: .3; }
+.cm-lib.is-lib-on .cm-lib-spill { opacity: .4; }
+/* live: spotlights sweep, the crowd fills in and twinkles. */
+.cm-lib.is-lib-live .cm-lib-spill { opacity: .55; animation: cmLibPulse 2.4s ease-in-out infinite; }
+.cm-lib.is-lib-live .cm-lib-haze { opacity: .75; }
+.cm-lib.is-lib-live .cm-lib-spot { opacity: .45; transform-box: fill-box; transform-origin: 50% 0%;
+  animation: cmLibSweep 3.6s ease-in-out infinite alternate; animation-delay: calc(var(--i, 0) * -1.8s); }
+.cm-lib.is-lib-live .cm-lib-spark { animation: cmLibTwinkle 1.6s ease-in-out infinite; animation-delay: calc(var(--i, 0) * -.23s); }
+.cm-lib.is-lib-live .cm-lib-bomb { animation: cmLibTwinkle 2.2s ease-in-out infinite; animation-delay: calc(var(--i, 0) * -.3s); }
+@keyframes cmLibSweep { 0% { transform: rotate(-7deg); } 100% { transform: rotate(7deg); } }
+@keyframes cmLibPulse { 0%,100% { opacity: .45; } 50% { opacity: .65; } }
+@keyframes cmLibTwinkle { 0%,100% { opacity: .35; } 50% { opacity: 1; } }
+
+/* ── The party-debate stage (city-map.js libVenue) ───────────────────── */
+.cm-lib-curtain { fill: #2a2231; stroke: rgba(183,161,199,.35); stroke-width: .06; }
+.cm-lib-fold { fill: none; stroke: rgba(183,161,199,.22); stroke-width: .07; }
+.cm-lib-valance { fill: #2f2638; stroke: rgba(183,161,199,.4); stroke-width: .06; }
+.cm-lib-marquee-box { fill: #141217; stroke: #f1efea; stroke-width: .12; }
+.cm-lib-marquee-t { fill: #f1efea; font: italic 700 .98px/1 'Cormorant Garamond', Georgia, serif; text-anchor: middle; letter-spacing: .03px; }
+.cm-lib-bulb { fill: #4a4550; }
+.cm-lib-marquee.is-lit .cm-lib-bulb-0 { fill: #f1efea; }
+.cm-lib-marquee.is-lit .cm-lib-bulb-1 { fill: #c9b2da; }
+.cm-lib-marquee:not(.is-lit) .cm-lib-marquee-t { opacity: .45; }
+.cm-lib-neon { fill: none; stroke: #c9b2da; stroke-width: .12; font: italic 700 3.6px/1 'Cormorant Garamond', Georgia, serif; text-anchor: middle; }
+.cm-lib-neon-glow { stroke: #b7a1c7; stroke-width: .5; opacity: .28; }
+.cm-lib.is-lib-setup.lv-0 .cm-lib-neon, .cm-lib.is-lib-setup.lv-1 .cm-lib-neon { stroke: #6e6577; }
+.cm-lib.is-lib-setup.lv-0 .cm-lib-neon-glow, .cm-lib.is-lib-setup.lv-1 .cm-lib-neon-glow { opacity: 0; }
+.cm-lib-mic { stroke: #d9d6cf; stroke-width: .08; stroke-linecap: round; }
+.cm-lib-mic-head { fill: #121212; stroke: #d9d6cf; stroke-width: .06; }
+.cm-lib-floor { fill: #c9b2da; }
+.cm-lib-floor-beam { fill: #b7a1c7; opacity: .13; }
+.cm-lib.is-lib-setup.lv-0 .cm-lib-back, .cm-lib.is-lib-setup.lv-0 .cm-lib-truss, .cm-lib.is-lib-setup.lv-0 .cm-lib-curtain { opacity: .6; }
+/* Live: bulbs chase, neon breathes, floor lights pulse. */
+.cm-lib.is-lib-live .cm-lib-marquee.is-lit .cm-lib-bulb { animation: cmLibTwinkle 1.4s ease-in-out infinite; animation-delay: calc(var(--i, 0) * -.2s); }
+.cm-lib.is-lib-live .cm-lib-neon-glow { animation: cmLibPulse 2.4s ease-in-out infinite; }
+.cm-lib.is-lib-live .cm-lib-floor { animation: cmLibTwinkle 1.8s ease-in-out infinite; animation-delay: calc(var(--i, 0) * -.45s); }
+.cm-lib.is-lib-setup.lv-4 .cm-lib-marquee .cm-lib-bulb { animation: cmLibTwinkle 2.6s ease-in-out infinite; animation-delay: calc(var(--i, 0) * -.37s); }
+@media (prefers-reduced-motion: reduce) {
+  .cm-lib .cm-lib-bulb, .cm-lib .cm-lib-neon-glow, .cm-lib .cm-lib-floor { animation: none !important; }
+}
+
+/* ── The venue builds up (lv-0..4 = real-pass stages, city-map.js) ───── */
+.cm-lib-speaker { fill: #121212; stroke: rgba(241,239,234,.55); stroke-width: .08; }
+.cm-lib-cone-s { fill: none; stroke: #f1efea; stroke-width: .09; opacity: .8; }
+.cm-lib-tape-band { fill: #b7a1c7; }
+.cm-lib-tape-stripe { fill: #121212; }
+.cm-lib.is-lib-setup.lv-0 .cm-lib-spill, .cm-lib.is-lib-setup.lv-0 .cm-lib-haze { opacity: .1; }
+.cm-lib.is-lib-setup.lv-0 .cm-lib-back, .cm-lib.is-lib-setup.lv-0 .cm-lib-truss { opacity: .55; }
+.cm-lib.is-lib-setup.lv-3 .cm-lib-spill, .cm-lib.is-lib-setup.lv-4 .cm-lib-spill { opacity: .32; }
+.cm-lib.is-lib-setup.lv-4 .cm-lib-bomb { opacity: .7; animation: cmLibTwinkle 2.6s ease-in-out infinite; animation-delay: calc(var(--i, 0) * -.35s); }
+/* Release day, once: the tape drops away and the lights come up. */
+.cm-lib.is-opening .cm-lib-tape { transform-box: fill-box; transform-origin: 100% 50%; animation: cmLibTapeDrop 1.4s .6s cubic-bezier(.5, 0, .7, .4) both; }
+@keyframes cmLibTapeDrop { 0% { transform: none; opacity: 1; } 30% { transform: rotate(8deg); } 100% { transform: rotate(60deg) translateY(6px); opacity: 0; } }
+.cm-lib.is-opening .cm-lib-spill, .cm-lib.is-opening .cm-lib-spot { animation: cmLibLightsUp 1.6s 1.2s ease-out both; }
+@keyframes cmLibLightsUp { from { opacity: .05; } to { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) {
+  .cm-lib.is-opening .cm-lib-tape { animation: none; opacity: 0; }
+  .cm-lib.is-opening .cm-lib-spill, .cm-lib.is-opening .cm-lib-spot, .cm-lib.is-lib-setup.lv-4 .cm-lib-bomb { animation: none; }
+}
+/* final: lights down, seal on. */
+.cm-lib.is-lib-final .cm-lib-spot { opacity: .12; }
+.cm-lib.is-lib-final .cm-lib-spill { opacity: .25; }
+@media (prefers-reduced-motion: reduce) {
+  .cm-lib .cm-lib-spot, .cm-lib .cm-lib-haze, .cm-lib .cm-lib-spill, .cm-lib .cm-lib-spark, .cm-lib .cm-lib-bomb { animation: none !important; }
+}
 .cm-party.is-party-live .cm-party-skybeam-white { opacity: .45; }
 @keyframes cmPartyFlicker { 0% { opacity: .95; } 40% { opacity: .78; } 43% { opacity: 1; } 71% { opacity: .86; } 74% { opacity: .95; } }
 .cm-party.is-party-live .cm-party-bomblight { opacity: 1; animation: cmPartyTwinkle 2.2s ease-in-out infinite; animation-delay: calc(var(--i, 0) * -0.3s); }

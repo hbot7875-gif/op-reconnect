@@ -51,6 +51,7 @@
     <button class="adm-nav-item" type="button" data-view="leaves"><span>Leaves</span><span class="adm-count" data-count="leaves"></span></button>
     <button class="adm-nav-item" type="button" data-view="redzone"><span>Red Zone</span><span class="adm-count" data-count="redzone"></span></button>
     <button class="adm-nav-item" type="button" data-view="broadcast"><span>Broadcasts</span><span class="adm-count" data-count="broadcast"></span></button>
+    <button class="adm-nav-item" type="button" data-view="lib"><span>Is Love Blind?</span><span class="adm-count" data-count="lib"></span></button>
     <button class="adm-nav-item" type="button" data-view="goals"><span>Goals</span><span class="adm-count" data-count="goals"></span></button>
     <button class="adm-nav-item" type="button" data-view="reviews"><span>Reviews</span><span class="adm-count" data-count="reviews"></span></button>
   </nav>
@@ -248,6 +249,15 @@
   </div>
 </section>
 
+<!-- ── LOVE IS BLIND? (Dec 3 event) ── -->
+<section class="adm-panel" id="panel-lib" data-panel="lib" hidden>
+  <div class="adm-vhead">
+    <div><h2>IS LOVE BLIND?</h2><p>Dec 3 debate event: sides, invites, GDA usernames and settings.</p></div>
+    <button class="btn btn-ghost" id="btnLoadLib" type="button">Reload</button>
+  </div>
+  <div id="libAdmin"><div class="adm-empty">Open to load.</div></div>
+</section>
+
 <!-- ── District Goals ── -->
 <section class="adm-panel" id="panel-goals" data-panel="goals" hidden>
   <div class="adm-vhead">
@@ -401,6 +411,7 @@
     <button class="adm-sheet-item" type="button" data-view="leaves"><span>Leaves<small id="moreLeavesSub">Agents on leave and leave history</small></span><span aria-hidden="true">›</span></button>
     <button class="adm-sheet-item" type="button" data-view="redzone"><span>Red Zone<small id="moreRZSub">Live status and launch</small></span><span aria-hidden="true">›</span></button>
     <button class="adm-sheet-item" type="button" data-view="broadcast"><span>Broadcasts<small id="moreBCSub">Send and manage announcements</small></span><span aria-hidden="true">›</span></button>
+    <button class="adm-sheet-item" type="button" data-view="lib"><span>Is Love Blind?<small>Dec 3 event: teams, invites, settings</small></span><span aria-hidden="true">›</span></button>
     <button class="adm-sheet-item" type="button" data-view="goals"><span>Goals<small>Track, album and ReConnect goals per district</small></span><span aria-hidden="true">›</span></button>
     <div class="adm-sheet-links"><a href="game.html">Back to the game</a><a href="candy-star-admin.html">Candy Star admin</a></div>
   </div>
@@ -450,6 +461,7 @@ import { enhanceSelect } from './js/rc-select.js'
 import { enhanceMultiSelect } from './js/rc-multiselect.js'
 import { scanVoteProofImage } from './js/vma.js'
 import { mountVotingReview } from './js/voting-admin.js'
+import { mountLibAdmin } from './js/love-is-blind-admin.js'
 import { evaluateVoteProof } from './supabase/functions/op-reconnect/lib/vma-ocr.js'
 import {
   canAutoFillReconnect, reconnectAdminAction, reconnectAdminBucket, reconnectBucketCounts,
@@ -1016,6 +1028,9 @@ function paintSnapBC(rows) {
   if (currentView === 'overview') paintOverview()
 }
 $('btnLoadBroadcasts').onclick = loadBroadcasts
+let libAdmin = null
+viewEnter.lib = () => { if (!libAdmin) libAdmin = mountLibAdmin($('libAdmin'), call); else libAdmin.reload() }
+$('btnLoadLib').onclick = () => viewEnter.lib()
 viewEnter.broadcast = () => { if ($('bcList').querySelector('.adm-empty')) loadBroadcasts(); loadMamaLive() }
 
 /* ── MAMA live voting banner ── three manual states (mama-live-rules.js).

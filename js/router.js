@@ -13,7 +13,7 @@
 // which was tapped. A ?screen= query param read once at boot is what lets
 // those links actually mean what their labels say; goWorld/goResources/etc.
 // still work exactly as before for every in-app navigation after that.
-const DEEP_LINKABLE = new Set(['world', 'resources', 'moon', 'diary', 'settings', 'candystar', 'ranking', 'voting', 'runami'])
+const DEEP_LINKABLE = new Set(['world', 'resources', 'moon', 'diary', 'settings', 'candystar', 'ranking', 'voting', 'runami', 'loveisblind', 'gda', 'libvenue', 'libdebate', 'libbattle'])
 function initialScreen() {
   const requested = new URLSearchParams(location.search).get('screen')
   return { name: DEEP_LINKABLE.has(requested) ? requested : 'world', wardId: null, districtId: null, origin: null }
@@ -78,6 +78,35 @@ export function goVoting(origin = null) {
 // card on City; deep-linkable as ?screen=runami.
 export function goRunAmi(origin = null) {
   set({ name: 'runami', wardId: null, districtId: null, origin })
+}
+
+// LOVE IS BLIND? (Dec 3 event) — screen-love-is-blind.js; ?screen=loveisblind.
+export function goLoveIsBlind(origin = null) {
+  set({ name: 'loveisblind', wardId: null, districtId: null, origin })
+}
+
+// LOVE IS BLIND? venue hall — screen-lib-venue.js; ?screen=libvenue. The
+// City map venue opens it; its spaces lead into the event page's tabs.
+export function goLibVenue(origin = null) {
+  set({ name: 'libvenue', wardId: null, districtId: null, origin })
+}
+
+// LOVE IS BLIND? Debate Room, full screen — screen-lib-debate.js;
+// ?screen=libdebate. Reached from the venue's Debate Area; Back → venue.
+export function goLibDebate(origin = null) {
+  set({ name: 'libdebate', wardId: null, districtId: null, origin })
+}
+
+// LOVE IS BLIND? Streaming Battle — screen-lib-battle.js; ?screen=libbattle.
+// Reached from the venue's Streaming Battle space; Back → venue.
+export function goLibBattle(origin = null) {
+  set({ name: 'libbattle', wardId: null, districtId: null, origin })
+}
+
+// GDA Friend Exchange (CHOEAEDOL) — screen-gda.js; ?screen=gda. Its own
+// place on the City map, independent of the LOVE IS BLIND? event.
+export function goGda(origin = null) {
+  set({ name: 'gda', wardId: null, districtId: null, origin })
 }
 
 export function goRanking(origin = null) {

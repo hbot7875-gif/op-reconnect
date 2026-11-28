@@ -16,3 +16,14 @@ test('the MAMA marker keeps the standard edge-safe label and temporary-event tre
   assert.match(map, /toolMarker\(angle, '', v\.label \|\| 'MAMA 2026', v\.onOpen, `vt-map-mama/)
   assert.match(map, /Math\.abs\(nx\) > 0\.55 && words\.length > 1 \? 1 : 0/)
 })
+
+test('LOVE IS BLIND? venue: top seam only while the event is on; the City is unchanged otherwise', () => {
+  assert.match(map, /const libTop = !!opts\.lib && !onParty/)
+  assert.match(map, /if \(libTop\) svg\.appendChild\(libVenue\(-Math\.PI \/ 2, opts\.lib\.onOpen, opts\.lib\)\)/)
+  // Headroom (and the moved Candy Star / Magic Shop) only with the venue.
+  assert.match(map, /const libHead = opts\.lib && !onParty \? 11 : 0/)
+  assert.match(map, /const candyAt = libTop \? -Math\.PI \/ 4 : candyAngle/)
+  assert.match(map, /const shopAt = libTop \? \(bottomBusy \? Math\.PI \/ 2 \+ 0\.40 : Math\.PI \/ 2\) : shopAngle/)
+  // GDA Friends keeps its own seam either way.
+  assert.match(map, /if \(opts\.onGda\) svg\.appendChild\(toolMarker\(-\(Math\.PI \* 3\) \/ 4, '💌', 'GDA Friends'/)
+})

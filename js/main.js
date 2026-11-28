@@ -42,12 +42,21 @@ import { districtDisplayName } from './ward-tiles.js'
 import { lapseChoice } from './ui-district.js'
 import { trackEngagement } from './engagement.js'
 import { rememberInvite } from './battle-invite.js'
+import { rememberLibInvite } from './lib-invite.js'
+import { renderLoveIsBlind, teardownLoveIsBlind } from './screen-love-is-blind.js'
+import { renderGda, teardownGda } from './screen-gda.js'
+import { renderLibVenue, teardownLibVenue } from './screen-lib-venue.js'
+import { renderLibDebate, teardownLibDebate } from './screen-lib-debate.js'
+import { renderLibBattle, teardownLibBattle } from './screen-lib-battle.js'
+import { checkForLibPopup } from './love-is-blind-city.js'
 import { teardownCompactHud, refreshCompactHud } from './compact-hud.js'
 
 const $ = (id) => document.getElementById(id)
 
 // A MAMA Battle recruit link (?team=) is kept through sign-in and onboarding.
 try { rememberInvite(location.search, localStorage) } catch { /* no storage: no invite mark */ }
+// A LOVE IS BLIND? invite link (?inv=) is kept until sign-up (lib-invite.js).
+try { rememberLibInvite(location.search, localStorage) } catch { /* no storage: no invite */ }
 
 function show(id) {
   for (const s of ['auth', 'loading', 'onboarding', 'game']) $(s).hidden = s !== id
@@ -97,6 +106,11 @@ function renderScreen(state) {
   if (scr.name !== 'voting') teardownCompactHud()
   // RUN AMI owns a socket, a poll and a turn timer; stop them on the way out.
   if (scr.name !== 'runami') teardownRunAmi()
+  if (scr.name !== 'loveisblind') teardownLoveIsBlind()
+  if (scr.name !== 'gda') teardownGda()
+  if (scr.name !== 'libvenue') teardownLibVenue()
+  if (scr.name !== 'libdebate') teardownLibDebate()
+  if (scr.name !== 'libbattle') teardownLibBattle()
 
   // Only animate on an actual navigation (screen changed) — a plain data
   // refresh on the same screen (90s poll, tab-focus refresh) repaints in
@@ -118,6 +132,11 @@ function renderScreen(state) {
     else if (scr.name === 'moon') renderMoonStation(scene, state)
     else if (scr.name === 'voting') renderVoting(scene, state)
     else if (scr.name === 'runami') renderRunAmi(scene, state)
+    else if (scr.name === 'loveisblind') renderLoveIsBlind(scene, state)
+    else if (scr.name === 'gda') renderGda(scene, state)
+    else if (scr.name === 'libvenue') renderLibVenue(scene, state)
+    else if (scr.name === 'libdebate') renderLibDebate(scene, state)
+    else if (scr.name === 'libbattle') renderLibBattle(scene, state)
     else renderWorld(scene, state)
     if (isNav) {
       scene.classList.remove('scene-out')
@@ -221,6 +240,7 @@ subscribe((state) => {
   checkForMamaTeamPopup(state)
   checkForMamaLivePopup(state)
   checkForGcInvite(state)
+  checkForLibPopup(state)
   checkForVotingAlerts(state.voting?.alerts)
   // Weekly collection XP just paid (collectible-rewards.ts): one small toast.
   const paidNow = state.collection?.newlyAwarded || []

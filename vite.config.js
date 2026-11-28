@@ -139,6 +139,7 @@ export default defineConfig({
         // Public MAMA Battle page — the link every share poster carries.
         // Served at /battle (static assets resolve /battle → battle.html).
         battle: resolve(__dirname, 'battle.html'),
+        loveIsBlind: resolve(__dirname, 'love-is-blind.html'),
       },
     },
   },

@@ -8,6 +8,8 @@
 // The agent number is issued by the server and shown once on creation, so the
 // screen that reveals it is deliberately hard to click past.
 
+import { readLibInvite } from './lib-invite.js'
+import { cleanInviteCode } from '../supabase/functions/op-reconnect/lib/love-is-blind-rules.js'
 import { call } from './api.js'
 import { el, esc, toast } from './state.js'
 import { setSession } from './session.js'
@@ -185,6 +187,19 @@ function buildRegister(onAuthed) {
   // job a second "type it again" field did, with one less thing to fill in.
   const pwField = field('Password', 'At least 6 characters.', pwWrap, pw)
 
+  // Optional invite code (IS LOVE BLIND?). Filled in by itself when this
+  // sign-up came from an invite link or QR; typed by hand otherwise (link
+  // opened in another browser or phone). The server decides the rest: one
+  // inviter per new agent, never yourself, points only after real streams.
+  const invite = el('input', 'ob-input auth-invite')
+  invite.placeholder = 'e.g. K7MQ4P'
+  invite.maxLength = 8
+  invite.autocomplete = 'off'
+  invite.autocapitalize = 'characters'
+  invite.spellcheck = false
+  invite.value = readLibInvite() || ''
+  const inviteField = field('Invite code (optional)', invite.value ? 'Added from your invite link.' : 'From the ARMY who invited you. Leave empty if nobody did.', invite)
+
   // Instagram and X read as one question ("at least one of these"), so they
   // sit together in one group with the rule said once, underneath both.
   const social = el('div', 'auth-group')
@@ -193,7 +208,7 @@ function buildRegister(onAuthed) {
   social.append(handleField, xField,
     el('div', 'auth-hint', 'Add Instagram or X (at least one). Your teammates can see your username to connect with you during team missions.'))
 
-  panel.append(social, emailField, pwField)
+  panel.append(social, emailField, pwField, inviteField)
 
   // Streams aren't collected here anymore. Registering used to also ask for
   // stats.fm / Musicat / ListenBrainz up front — three tabs and a live
@@ -236,6 +251,14 @@ function buildRegister(onAuthed) {
   pw.onblur = () => {
     if (pw.value && pw.value.length < 6) setFieldError(pwField, 'Password needs at least 6 characters')
   }
+  invite.oninput = () => {
+    clearFieldError(inviteField)
+    invite.value = invite.value.toUpperCase().replace(/\s+/g, '')
+    const v = invite.value
+    invite.classList.toggle('is-good', !!v && !!cleanInviteCode(v))
+    invite.classList.toggle('is-bad', v.length >= 6 && !cleanInviteCode(v))
+  }
+
   xHandle.oninput = () => {
     clearFieldError(xField)
     if (!handle.value.trim()) { clearFieldError(handleField); handle.classList.remove('is-bad') }
@@ -262,6 +285,8 @@ function buildRegister(onAuthed) {
       setFieldError(emailField, 'Add an email so you can get back in later'); bad = bad || email
     }
     if (pw.value.length < 6) { setFieldError(pwField, 'Password needs at least 6 characters'); bad = bad || pw }
+    const code = invite.value.trim()
+    if (code && !cleanInviteCode(code)) { setFieldError(inviteField, 'Invite codes are 6 letters and numbers, like K7MQ4P. Leave it empty if you don’t have one.'); bad = bad || invite }
     if (bad) { bad.focus(); return }
 
     btn.disabled = true
@@ -272,6 +297,8 @@ function buildRegister(onAuthed) {
       password: pw.value,
       lbUsername: null,
       xHandle: picked.xHandle,
+      // IS LOVE BLIND? invite: from the link (prefilled) or typed by hand.
+      inviteCode: cleanInviteCode(code) || null,
     })
     btn.disabled = false
     btn.textContent = 'Create my agent file'
@@ -284,6 +311,8 @@ function buildRegister(onAuthed) {
       else toast(friendly(res.error))
       return
     }
+    // A code that didn't match anyone: say so (the account is made either way).
+    if (res.invite && !res.invite.attributed && res.invite.reason === 'unknown_code') toast('That invite code wasn’t found, so nobody was credited.', 5000)
     setSession(res.agent)
     showNumber(res.agent, onAuthed)
   }

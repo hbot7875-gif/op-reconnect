@@ -1,0 +1,106 @@
+// IS LOVE BLIND? — the venue builds up with real passes; the party feed.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { createLibService } from './love-is-blind-service.js'
+import { memStore } from './love-is-blind-test-store.mjs'
+import { venueStage, libConfig, libVenueStages } from './love-is-blind-rules.js'
+
+const T = (iso) => Date.parse(iso)
+
+function setup(cfg = {}) {
+  const store = memStore({ names: [['A1', 'Moonlit Comet'], ['A2', 'Spring Day'], ['A3', 'Golden Hour']] })
+  let now = T('2026-11-28T12:00:00+05:30')
+  const svc = createLibService(store, () => now)
+  store.s.clockNow = () => now
+  store.s.cfg = { venueStages: [2, 4, 6, 8], ...cfg }
+  const pick = async (a, team = 'love') => { await svc.startChoice({ agentNo: a }); return svc.chooseTeam({ agentNo: a, team }) }
+  return { store, svc, pick, tick: (ms) => { now += ms }, setNow: (iso) => { now = T(iso) } }
+}
+
+test('venue stage follows real passes; stage numbers are admin-editable and validated', () => {
+  const cfg = libConfig(null)
+  assert.deepEqual(cfg.venueStages, [25, 100, 250, 500])
+  assert.deepEqual(venueStage(0, cfg), { level: 0, label: 'Setting up', next: { at: 25, label: 'Lights on' } })
+  assert.equal(venueStage(100, cfg).label, 'Warming up')
+  assert.equal(venueStage(9999, cfg).next, null)
+  assert.deepEqual(libVenueStages([10, 5, 20, 30]), [25, 100, 250, 500], 'must go up')
+  assert.deepEqual(libVenueStages([1, 2, 3]), [25, 100, 250, 500])
+  assert.deepEqual(libVenueStages([10, 40, 90, 200]), [10, 40, 90, 200])
+})
+
+test('feed: passes, stages, GDA (public only), invites, playlists — plain words, no teams', async () => {
+  const { store, svc, pick, tick } = setup()
+  await pick('A1', 'love'); tick(60_000)
+  await pick('A2', 'people'); tick(60_000)
+  await svc.setChoeaedol({ agentNo: 'A1', username: 'moon_child', public: true }); tick(60_000)
+  await svc.setChoeaedol({ agentNo: 'A2', username: 'secret_one', public: false }); tick(60_000)
+  await svc.adminSetConfig({ patch: { playlists: [{ title: 'Focus', url: 'https://open.spotify.com/playlist/x' }] } }); tick(60_000)
+  const p = await svc.getParty()
+  assert.equal(p.passes, 2)
+  assert.equal(p.stage.label, 'Lights on', '2 passes reaches stage 1 (2/4/6/8)')
+  assert.equal(p.playlists, true)
+  assert.equal(p.doors, false)
+  const texts = p.feed.map((l) => l.text)
+  assert.deepEqual(texts, [
+    'Playlists are up',
+    'Someone new joined the GDA Friend Exchange',
+    'Moonlit Comet joined the GDA Friend Exchange',
+    'The lights are on',
+    'Spring Day got their pass',
+    'Moonlit Comet got their pass',
+  ])
+  assert.equal(p.feed[2].find, 'moon_child', 'a public username can be looked up in GDA')
+  assert.equal(p.feed[1].find, undefined, 'a private username never shows')
+  const all = JSON.stringify(p.feed)
+  assert.ok(!/Love Is FR Blind|People Are Blind|love|people/.test(all.replace(/Love Is Blind/g, '')), 'no team named anywhere')
+  assert.ok(!/AGENT|A1|A2/.test(all), 'no agent numbers')
+  assert.ok(!/!|🔥|OMG/i.test(texts.join(' ')), 'no hype')
+  // Going private later hides the username from old lines too.
+  await svc.setChoeaedol({ agentNo: 'A1', username: 'moon_child', public: false })
+  const again = await svc.getParty()
+  assert.ok(again.feed.every((l) => !l.find))
+  // Each moment once: picking again / saving again adds nothing.
+  await pick('A1', 'love')
+  await svc.setChoeaedol({ agentNo: 'A1', username: 'moon_child_2', public: true })
+  assert.equal(store.s.libFeed.filter((r) => r.dedup_key === 'pass:A1').length, 1)
+  assert.equal(store.s.libFeed.filter((r) => r.dedup_key === 'gda:A1').length, 1)
+})
+
+test('feed: a burst of passes becomes one line; auto-assigned sides count too', async () => {
+  const { svc, pick, tick } = setup()
+  for (const a of ['B1', 'B2', 'B3', 'B4', 'B5']) { await pick(a); tick(30_000) }
+  await svc.startChoice({ agentNo: 'B6' }); tick(7_000)
+  assert.ok((await svc.autoAssign({ agentNo: 'B6' })).team)
+  const p = await svc.getParty()
+  assert.equal(p.passes, 6)
+  assert.ok(p.feed.some((l) => l.text === '6 ARMYs got their pass'))
+  assert.ok(p.feed.some((l) => l.text === 'It’s filling up'), '6 passes = stage 3')
+})
+
+test('doors: at release the feed opens with the doors moment; City card gets the newest line', async () => {
+  const { svc, pick, setNow } = setup()
+  await pick('A1')
+  let v = await svc.getEvent({ agentNo: 'A1' })
+  assert.equal(v.party.feed.length, 1)
+  assert.equal(v.party.feed[0].text, 'Moonlit Comet got their pass')
+  setNow('2026-12-03T15:00:00+05:30')
+  v = await svc.getEvent({ agentNo: 'A1' })
+  assert.equal(v.party.doors, true)
+  assert.equal(v.party.feed[0].text, 'Love Is Blind is out. The party’s started.')
+})
+
+test('feed: a qualified invite becomes "brought a friend to the party"', async () => {
+  const { store, svc, pick, setNow } = setup()
+  await pick('A1')
+  const code = store.s.members.get('A1').invite_code
+  await svc.attributeInvite('A3', code)
+  await pick('A3', 'people')
+  setNow('2026-12-03T15:00:00+05:30')
+  const t0 = Math.floor(T('2026-12-03T14:40:00+05:30') / 1000)
+  store.s.scrobbles = Array.from({ length: 5 }, (_, i) => ({ agent_no: 'A3', track_name: 'Love Is Blind', artist_name: 'CODE KUNST', listened_at: t0 + i * 240, source: 'musicat' }))
+  await svc.runTally({ force: true })
+  const p = await svc.getParty()
+  assert.ok(p.feed.some((l) => l.text === 'Moonlit Comet brought a friend to the party'), JSON.stringify(p.feed))
+  await svc.runTally({ force: true })
+  assert.equal(store.s.libFeed.filter((r) => r.kind === 'invite').length, 1, 'once')
+})

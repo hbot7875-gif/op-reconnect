@@ -1,0 +1,66 @@
+// IS LOVE BLIND? venue hall: the drawing follows real numbers only.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { hallSvg, HALL_ROOMS } from './love-is-blind-hall.js'
+
+const base = { mood: 'live', stage: 4, teams: { love: 588, people: 616 }, scores: { love: 70, people: 70.6 }, playlists: 3, board: { top: 'ROUND 2', big: '06:56', battle: '2:30 PM' }, gifts: false }
+const people = (svg) => (svg.match(/class="hl-p\d"/g) || []).length
+const litSeats = (svg) => (svg.match(/class="(lil|iv)-top"/g) || []).length
+
+test('the crowd grows with the venue stage and is empty before anyone has a pass', () => {
+  const counts = [0, 1, 2, 3, 4].map((stage) => people(hallSvg({ ...base, stage }).svg))
+  assert.equal(counts[0], 0)
+  for (let i = 1; i < counts.length; i++) assert.ok(counts[i] >= counts[i - 1], `stage ${i} not fewer than ${i - 1}: ${counts}`)
+  assert.ok(counts[4] > counts[1] * 3)
+  // Same input, same drawing (seeded): the crowd doesn't jump about on repaint.
+  assert.equal(hallSvg(base).svg, hallSvg(base).svg)
+})
+
+test('getting ready: a few early arrivals, no one in the debate seats; after: almost empty', () => {
+  const live = hallSvg(base).svg
+  const pre = hallSvg({ ...base, mood: 'pre', scores: null }).svg
+  const after = hallSvg({ ...base, mood: 'after' }).svg
+  assert.ok(people(pre) < people(live) / 2)
+  assert.ok(people(after) < people(live) / 4)
+  assert.ok(litSeats(live) > litSeats(pre))
+  assert.match(pre, /STREAMING BATTLE/)
+  assert.match(pre, /2:30 PM/)
+  assert.doesNotMatch(pre, />70\.6</, 'no scores before the release')
+  assert.match(live, /STREAMING BATTLE · LIVE/)
+  assert.match(live, />70\.6</)
+  assert.match(after, /FINAL SCORE/)
+})
+
+test('every space has a marker and a tap area; gifts only when they exist', () => {
+  const { svg, marks } = hallSvg(base)
+  const ids = marks.map((m) => m.id)
+  assert.deepEqual(ids, HALL_ROOMS.filter((k) => k !== 'gifts'))
+  for (const k of ids) assert.match(svg, new RegExp(`data-room="${k}"`))
+  for (const m of marks) assert.ok(m.left > 0 && m.left < 100 && m.top > 0 && m.top < 100, m.id)
+  assert.ok(!hallSvg({ ...base, mood: 'after', gifts: false }).marks.some((m) => m.id === 'gifts'))
+  assert.ok(!hallSvg({ ...base, mood: 'live', gifts: true }).marks.some((m) => m.id === 'gifts'))
+  assert.ok(hallSvg({ ...base, mood: 'after', gifts: true }).marks.some((m) => m.id === 'gifts'))
+})
+
+test('playlist covers match the playlists added; text is escaped', () => {
+  const covers = (svg) => (svg.match(/class="dk-l"/g) || []).length
+  const none = hallSvg({ ...base, playlists: 0 }).svg
+  assert.match(none, />COMING SOON</)
+  assert.doesNotMatch(hallSvg({ ...base, playlists: 2 }).svg, /COMING SOON/)
+  assert.equal(covers(hallSvg({ ...base, playlists: 2 }).svg) - covers(none), 2)
+  assert.equal(covers(hallSvg({ ...base, playlists: 6 }).svg) - covers(none), 3, 'three covers on the wall at most')
+  const odd = hallSvg({ ...base, board: { top: '<b>', big: '"x"&' } }).svg
+  assert.ok(!odd.includes('<b>') && odd.includes('&lt;b&gt;') && odd.includes('&quot;x&quot;&amp;'))
+})
+
+test('screen says what its numbers are; the winner is marked only once the result is in', () => {
+  const live = hallSvg({ ...base, scoreTitle: 'STREAMING · OUT OF 70' }).svg
+  assert.match(live, />STREAMING · OUT OF 70</)
+  assert.doesNotMatch(live, />WINNER</)
+  const fin = hallSvg({ ...base, mood: 'after', scoreTitle: 'FINAL · OUT OF 100', winner: 'people' }).svg
+  assert.match(fin, />FINAL · OUT OF 100</)
+  assert.equal((fin.match(/>WINNER</g) || []).length, 1)
+  assert.match(fin, /hl-ban-people is-win/)
+  assert.doesNotMatch(fin, /hl-ban-love is-win/)
+  assert.equal((hallSvg({ ...base, mood: 'after', winner: 'tie' }).svg.match(/>WINNER</g) || []).length, 0)
+})

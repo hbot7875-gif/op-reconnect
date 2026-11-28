@@ -37,6 +37,7 @@ import { badgeDrawerSheet } from './badge-drawer.js'
 import { itemArt, itemSheet, RARITY } from './items.js'
 import { openBackupPassFlow, openBackupHelpFlow, countOpenBackupRequests } from './backup-pass.js'
 import { recelebrateKeepsake } from './arirang-recelebrate.js'
+import { libKeepsake } from './love-is-blind-venue.js'
 import { packIcon } from './pack-icons.js'
 import { goDiary } from './router.js'
 import { cachedDiaryTheme, closedDiaryObject, rememberDiaryTheme } from './screen-diary.js'
@@ -571,6 +572,7 @@ export function renderResources(container, state) {
 
   // ── Event keepsakes — renders nothing unless the server has a pass ──
   wrap.appendChild(recelebrateKeepsake())
+  wrap.appendChild(libKeepsake())
 
   // ── Quick access — the one thing that doesn't live anywhere else ──
   const quick = el('div', 'quick-links')

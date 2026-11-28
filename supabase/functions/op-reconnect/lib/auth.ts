@@ -11,6 +11,7 @@
 import bcrypt from 'bcryptjs'
 import type { SupabaseDB } from './config.ts'
 import { sessionCheck } from './session-check.js'
+import { attributeLibInvite } from './love-is-blind.ts'
 import { pickAccountHandle } from './x-handle-rules.js'
 
 export interface RcAgentRow {
@@ -188,7 +189,11 @@ export async function registerAgent(supabase: SupabaseDB, params: Record<string,
     return { success: false, error: insErr.message }
   }
 
-  return { success: true, agent: { agentNo, handle, email, xHandle: x.value, sessionToken } }
+  // LOVE IS BLIND? invite link: attribute the new agent to the inviter.
+  // Never fails the sign-up (love-is-blind.ts).
+  const invite = params.inviteCode ? await attributeLibInvite(supabase, agentNo, params.inviteCode) : null
+
+  return { success: true, agent: { agentNo, handle, email, xHandle: x.value, sessionToken }, ...(invite ? { invite: { attributed: !!invite.attributed, reason: invite.reason || null } } : {}) }
 }
 
 export async function loginAgent(supabase: SupabaseDB, params: Record<string, unknown>) {

@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>IS LOVE BLIND? · A live debate inspired by the RUN BTS debate episode, on HopeTrackers</title>
+  <meta name="description" content="Two sides. Three rounds. One winner. Pick your side in 7 seconds and defend it in a live debate on Thu, Dec 3.">
+  <meta name="theme-color" content="#121212">
+  <link rel="canonical" href="https://hopetrackers.org/love-is-blind">
+  <link rel="icon" type="image/png" href="icons/icon-192.png">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="OP: ReConnect · HopeTrackers">
+  <meta property="og:title" content="IS LOVE BLIND? · Pick your side">
+  <meta property="og:description" content="Two sides. Three rounds. One winner. A live debate inspired by the RUN BTS debate episode, on HopeTrackers, Thu, Dec 3.">
+  <meta property="og:url" content="https://hopetrackers.org/love-is-blind">
+  <meta property="og:image" content="https://hopetrackers.org/love-is-blind-og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="IS LOVE BLIND? Love Is FR Blind vs People Are Blind in Love">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://hopetrackers.org/love-is-blind-og.png">
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600;1,700&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    :root { --lib-bg: #121212; --lib-surface: #1c1b1a; --lib-ink: #f1efea; --lib-muted: #92918c; --lib-accent: #b7a1c7; --lib-love: #f1efea; --lib-people: #92918c;
+      --ink2: color-mix(in srgb, var(--lib-ink) 78%, var(--lib-bg)); --line: color-mix(in srgb, var(--lib-ink) 14%, transparent);
+      --serif: 'Cormorant Garamond', Georgia, serif; --sans: 'DM Sans', -apple-system, 'Segoe UI', Roboto, Arial, sans-serif; --mono: 'Space Mono', ui-monospace, monospace;
+      --grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .09 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+      --dots: radial-gradient(color-mix(in srgb, var(--lib-ink) 16%, transparent) 1px, transparent 1.4px); color-scheme: dark; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; background: var(--lib-bg); color: var(--lib-ink); font: 15px/1.55 var(--sans); -webkit-text-size-adjust: 100%; }
+    body::after { content: ''; position: fixed; inset: 0; pointer-events: none; background-image: var(--grain); opacity: .6; }
+    main { position: relative; max-width: 480px; margin: 0 auto; padding: 18px 20px calc(40px + env(safe-area-inset-bottom)); }
+    nav { display: flex; justify-content: space-between; align-items: center; }
+    nav a { font: 700 12px var(--sans); letter-spacing: .2em; color: var(--lib-ink); text-decoration: none; }
+    .pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px; border: 1px solid var(--lib-accent); font: 500 11.5px var(--sans); color: var(--lib-ink); background: color-mix(in srgb, var(--lib-accent) 16%, transparent); }
+    .k { margin: 34px 0 0; font: 500 11px var(--sans); letter-spacing: .16em; text-transform: uppercase; color: var(--lib-muted); }
+    h1 { margin: 8px 0 0; font: italic 600 clamp(62px, 19vw, 84px)/.86 var(--serif); letter-spacing: -.015em; }
+    h1 em { font-style: italic; color: var(--lib-accent); }
+    .tag { margin: 14px 0 8px; font: italic 500 22px/1.25 var(--serif); color: var(--ink2); }
+    .lead { margin: 0 0 22px; color: var(--ink2); }
+    .invite { margin: 0 0 22px; padding: 18px 18px 16px; border: 1px solid var(--line2, rgba(241,239,234,.22)); border-radius: 6px; background: color-mix(in srgb, var(--lib-accent) 8%, transparent); }
+    .invite-k { margin: 0 0 10px; font: 700 12px/1.2 'DM Sans', sans-serif; letter-spacing: .18em; color: var(--lib-accent); }
+    .invite-lead { margin: 0 0 10px; font: italic 600 24px/1.2 'Cormorant Garamond', Georgia, serif; }
+    .invite-lead em { color: var(--lib-accent); }
+    .invite-body { margin: 0 0 12px; color: var(--ink2); line-height: 1.5; }
+    .invite-cta { margin: 0; font-weight: 700; }
+    .inv { margin: 0 0 20px; padding: 12px 14px; border-left: 2px solid var(--lib-accent); background: color-mix(in srgb, var(--lib-accent) 10%, transparent); font-size: 14px; }
+    .sides { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 0 18px; }
+    .side { display: grid; justify-items: center; gap: 4px; padding: 18px 10px; border-radius: 4px; text-align: center; background: var(--lib-love) ; color: #121212; }
+    .side.p { background: transparent; color: var(--lib-ink); border: 1.5px dashed color-mix(in srgb, var(--lib-people) 60%, transparent); background-image: var(--dots); background-size: 9px 9px; }
+    .side i { font-style: normal; font: 600 28px/1 var(--serif); }
+    .side b { font: italic 700 18px/1.15 var(--serif); }
+    .side span { font: 700 30px/1.1 var(--mono); }
+    .side small { font-size: 11.5px; opacity: .7; }
+    .cta { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 54px; margin: 4px 0 22px; border-radius: 999px; background: var(--lib-ink); color: #121212; font: 700 16px/1 var(--sans); text-decoration: none; }
+    .block { margin: 0 0 18px; padding: 18px 0; border-top: 1px solid var(--line); }
+    .block h2 { margin: 0 0 10px; font: 500 11px var(--sans); letter-spacing: .16em; text-transform: uppercase; color: var(--lib-muted); }
+    .cdt { margin: 0 0 12px; text-align: center; font: italic 600 24px/1.1 var(--serif); }
+    .cd { display: flex; justify-content: center; gap: 2px; font-variant-numeric: tabular-nums; }
+    .cd span { display: grid; justify-items: center; min-width: 64px; }
+    .cd b { font: 700 36px/1.1 var(--mono); } .cd small { font: 500 10px var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--lib-muted); }
+    ul.sched { list-style: none; margin: 0; padding: 0; }
+    ul.sched li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+    ul.sched li:first-child { border-top: 0; }
+    ul.sched b { font: italic 600 18px/1.2 var(--serif); } ul.sched span { text-align: right; font: 700 13px var(--mono); color: var(--ink2); }
+    ul.sched small { display: block; font: 400 11.5px var(--sans); color: var(--lib-muted); }
+    .tracks { margin: 0; padding-left: 18px; color: var(--ink2); font-size: 14px; }
+    .fine { margin: 10px 0 0; font-size: 12px; line-height: 1.5; color: var(--lib-muted); }
+  </style>
+</head>
+<body>
+  <main id="lib" aria-live="polite">
+    <nav><a href="/">RECONNECT</a><span class="pill" id="state">Special event</span></nav>
+    <p class="k">HopeTrackers · special event · Thu, Dec 3</p>
+    <h1>Is Love<br><em>Blind?</em></h1>
+    <p class="tag">Two sides. Three rounds. One winner.</p>
+    <p class="inv" id="inv" hidden>An ARMY invited you ♡</p>
+    <section class="invite" id="invite" aria-label="Invitation">
+      <p class="invite-k" data-inv="title">YOU’RE INVITED ♡</p>
+      <p class="invite-lead" data-inv="lead">Join us on HopeTrackers to celebrate the release of <em>Love Is Blind</em> (feat. Jung Kook)!</p>
+      <p class="invite-body" data-inv="body">We’re throwing a virtual ARMY party with a live debate inspired by the RUN BTS debate episode, a streaming battle, playlists, virtual badges, CHOEAEDOL friends to exchange hearts with and lots of fun!</p>
+      <p class="invite-cta" data-inv="cta">December 3 | Join the party! 💜</p>
+    </section>
+    <div class="sides">
+      <div class="side"><i aria-hidden="true">♡</i><b>Love Is FR Blind</b><span id="n-love">·</span><small>agents</small></div>
+      <div class="side p"><i aria-hidden="true">🙈</i><b>People Are Blind in Love</b><span id="n-people">·</span><small>agents</small></div>
+    </div>
+    <section class="block" id="result" hidden><h2>Final result</h2><p class="cdt" id="r-head"></p><p class="fine" id="r-score" style="text-align:center"></p></section>
+    <a class="cta" id="cta" href="/game?screen=loveisblind">Join and pick your side</a>
+    <section class="block"><p class="cdt" id="cdt">Love Is Blind drops in</p><div class="cd" id="cd" role="timer"></div></section>
+    <section class="block"><h2>The day</h2><ul class="sched" id="sched"></ul></section>
+    <section class="block"><h2>Streaming battle</h2>
+      <ul class="tracks"><li><b>Love Is Blind</b> · 2 points a play</li><li>Haegeum · Wild Flower · Killin’ It Girl · 1 point a play</li></ul>
+      <p class="fine">Teams score from HT-tracked streams (apps linked to HopeTrackers), not official Spotify chart numbers.</p></section>
+    <p class="fine">A fan project by ARMY. Not affiliated with BTS, HYBE, BIGHIT MUSIC, CODE KUNST or Spotify.</p>
+  </main>
+  <script type="module" src="js/love-is-blind-page.js"></script>
+</body>
+</html>

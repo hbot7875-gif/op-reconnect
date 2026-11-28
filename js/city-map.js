@@ -560,6 +560,206 @@ function partyVenue(angle, onClick, live, deadlineIso, complete = false, countin
   return g
 }
 
+/** LOVE IS BLIND? (Dec 3) — the event's venue on the top seam, built like
+ *  the RE:CELEBRATE landmark: a small debate stage in the event's own look
+ *  (black / ivory / lilac). A backdrop with a blindfolded heart, two
+ *  podiums facing each other — the ivory Love Is Blind side and the dark,
+ *  dashed People Are Blind in Love side — spotlights from the truss, ARMY
+ *  Bombs out front.
+ *  v = { state: 'setup' | 'on' | 'live' | 'final', line: [text, deadlineIso?] }
+ *  (love-is-blind-city.js libMapVenue decides it from the event view). */
+/** The same venue, big, for the place sheet (love-is-blind-venue.js):
+ *  a standalone SVG framed on the stage, without the map's labels. */
+export function libVenueArt(state = 'setup', opts = {}) {
+  const [mx, my] = pt(-Math.PI / 2, LIB_VENUE_R)
+  const svg = n('svg', { class: 'lib-venue-art', viewBox: `${mx - 12} ${my - 13.5} 24 16.5`, 'aria-hidden': 'true' })
+  const g = libVenue(-Math.PI / 2, null, { state, line: [''], ...opts })
+  for (const t of g.querySelectorAll('text.cm-lib-title, text.cm-lib-sub')) t.remove()
+  svg.appendChild(g)
+  return svg
+}
+
+const LIB_VENUE_R = 52 // above the coastline; the map gains headroom for it
+const LIB_VENUE_SCALE = 1.35
+function libVenue(angle, onClick, v) {
+  const [mx, my] = pt(angle, LIB_VENUE_R)
+  const gx = (dx) => (mx + dx).toFixed(2)
+  const gy = (dy) => (my + dy).toFixed(2)
+  // Before release the venue is still being set up and shows what real
+  // passes have unlocked (v.level 0..4, love-is-blind-rules.js venueStage);
+  // from release on, everything is up.
+  const eff = v.state === 'setup' ? Math.max(0, Math.min(4, Number(v.level) || 0)) : 4
+  const outer = n('g', { class: `cm-lib is-lib-${v.state} lv-${eff}${v.opening ? ' is-opening' : ''}` })
+  // The stage is drawn at landmark size, then scaled up around its anchor
+  // so the marquee and podiums read on a phone; the labels stay text-sized.
+  const g = n('g', { transform: `translate(${mx} ${my}) scale(${LIB_VENUE_SCALE}) translate(${-mx} ${-my})` })
+  outer.appendChild(g)
+  outer.setAttribute('role', 'button')
+  outer.setAttribute('aria-label', 'IS LOVE BLIND? special event')
+
+  const defs = n('defs', {})
+  const radial = (id, stops) => {
+    const rg = n('radialGradient', { id, cx: '0.5', cy: '0.5', r: '0.5' })
+    stops.forEach(([o, c, a]) => rg.appendChild(n('stop', { offset: o, 'stop-color': c, 'stop-opacity': a })))
+    defs.appendChild(rg)
+  }
+  radial('cm-lib-spill', [['0', '#c9b2da', '0.75'], ['0.35', '#b7a1c7', '0.38'], ['0.7', '#8f7aa3', '0.12'], ['1', '#8f7aa3', '0']])
+  radial('cm-lib-haze', [['0', '#e6dcef', '0.55'], ['0.55', '#b7a1c7', '0.2'], ['1', '#b7a1c7', '0']])
+  const lin = (id, stops) => {
+    const lg = n('linearGradient', { id, x1: '0', y1: '0', x2: '0', y2: '1' })
+    stops.forEach(([o, c, a]) => lg.appendChild(n('stop', { offset: o, 'stop-color': c, 'stop-opacity': a })))
+    defs.appendChild(lg)
+  }
+  lin('cm-lib-cone', [['0', '#f1efea', '0.75'], ['1', '#f1efea', '0']])
+  lin('cm-lib-cone-lilac', [['0', '#b7a1c7', '0.85'], ['1', '#b7a1c7', '0']])
+  g.appendChild(defs)
+
+  // Light, behind everything.
+  g.appendChild(n('ellipse', { cx: gx(0), cy: gy(1.6), rx: 15, ry: 8, class: 'cm-lib-spill' }))
+  g.appendChild(n('ellipse', { cx: gx(0), cy: gy(-4), rx: 8.5, ry: 5.4, class: 'cm-lib-haze' }))
+  g.appendChild(n('ellipse', { cx: gx(0), cy: gy(1.0), rx: 6.4, ry: 0.8, class: 'cm-lib-shadow' }))
+
+  // A small party-debate stage: back wall, curtains with a scalloped
+  // valance, a bulb marquee (IS LOVE BLIND?) with a lilac blindfold ribbon
+  // tied across "BLIND", and a neon question mark between the podiums.
+  g.appendChild(n('rect', { x: gx(-5.2), y: gy(-7.4), width: 10.4, height: 7.1, class: 'cm-lib-back' }))
+  g.appendChild(n('rect', { x: gx(-5.6), y: gy(-7.8), width: 11.2, height: 0.34, class: 'cm-lib-truss' }))
+  for (const side of [-1, 1]) {
+    const o = (x) => gx(side * x)
+    g.appendChild(n('path', {
+      d: `M ${o(5.6)} ${gy(-7.6)} L ${o(4.05)} ${gy(-7.6)} Q ${o(4.55)} ${gy(-5.2)} ${o(4.15)} ${gy(-2.6)} Q ${o(4.65)} ${gy(-1.3)} ${o(4.35)} ${gy(-0.3)} L ${o(5.6)} ${gy(-0.3)} Z`,
+      class: 'cm-lib-curtain',
+    }))
+    for (const fx of [4.65, 5.05]) g.appendChild(n('path', { d: `M ${o(fx)} ${gy(-7.4)} Q ${o(fx + 0.12)} ${gy(-4)} ${o(fx - 0.05)} ${gy(-0.5)}`, class: 'cm-lib-fold' }))
+  }
+  // Valance: four soft swags under the truss.
+  let swag = `M ${gx(-5.6)} ${gy(-7.6)} L ${gx(5.6)} ${gy(-7.6)} L ${gx(5.6)} ${gy(-7.25)}`
+  for (let k = 0; k < 4; k++) swag += ` Q ${gx(5.6 - 1.4 - k * 2.8)} ${gy(-6.55)} ${gx(5.6 - 2.8 - k * 2.8)} ${gy(-7.25)}`
+  g.appendChild(n('path', { d: `${swag} Z`, class: 'cm-lib-valance' }))
+
+  // The marquee: lit (bulbs on) once the venue reaches stage 2.
+  const mq = n('g', { class: `cm-lib-marquee${eff >= 2 ? ' is-lit' : ''}` })
+  mq.appendChild(n('rect', { x: gx(-3.5), y: gy(-6.95), width: 7, height: 1.55, rx: 0.18, class: 'cm-lib-marquee-box' }))
+  mq.appendChild(n('text', { x: gx(0), y: gy(-5.83), class: 'cm-lib-marquee-t' }, 'IS LOVE BLIND?'))
+  let bi = 0
+  for (let x = -3.2; x <= 3.21; x += 0.4) {
+    for (const y of [-6.95, -5.4]) {
+      const b = n('circle', { cx: gx(x), cy: gy(y), r: 0.085, class: `cm-lib-bulb cm-lib-bulb-${bi % 2}` })
+      b.style.setProperty('--i', String(bi++ % 7))
+      mq.appendChild(b)
+    }
+  }
+  g.appendChild(mq)
+  // The blindfold: a lilac ribbon tied across "BLIND", knot + two tails.
+  g.appendChild(n('path', { d: `M ${gx(0.05)} ${gy(-6.42)} L ${gx(3.62)} ${gy(-6.62)} L ${gx(3.66)} ${gy(-6.16)} L ${gx(0.09)} ${gy(-5.96)} Z`, class: 'cm-lib-band' }))
+  g.appendChild(n('path', { d: `M ${gx(3.6)} ${gy(-6.4)} L ${gx(4.25)} ${gy(-5.3)} L ${gx(4.55)} ${gy(-5.45)} Z`, class: 'cm-lib-band' }))
+  g.appendChild(n('path', { d: `M ${gx(3.6)} ${gy(-6.4)} L ${gx(4.6)} ${gy(-6.15)} L ${gx(4.62)} ${gy(-5.8)} Z`, class: 'cm-lib-band' }))
+  g.appendChild(n('circle', { cx: gx(3.64), cy: gy(-6.39), r: 0.2, class: 'cm-lib-band' }))
+
+  // Neon question mark on the back wall, between the podiums.
+  g.appendChild(n('text', { x: gx(0), y: gy(-1.35), class: 'cm-lib-neon cm-lib-neon-glow' }, '?'))
+  g.appendChild(n('text', { x: gx(0), y: gy(-1.35), class: 'cm-lib-neon' }, '?'))
+
+  // Spotlights from the truss onto the two podiums (rigged at stage 1;
+  // sweeping once a round is live).
+  if (eff >= 1) [[-2.4, -3.6, 'cm-lib-cone'], [2.4, 3.6, 'cm-lib-cone-lilac']].forEach(([tx, px, fill], i) => {
+    const c = n('polygon', {
+      points: `${gx(tx - 0.2)},${gy(-7.4)} ${gx(tx + 0.2)},${gy(-7.4)} ${gx(px + 1.25)},${gy(-2.3)} ${gx(px - 1.25)},${gy(-2.3)}`,
+      class: 'cm-lib-spot', fill: `url(#${fill})`,
+    })
+    c.style.setProperty('--i', String(i))
+    g.appendChild(c)
+  })
+
+  // Stage deck + the two podiums facing each other.
+  g.appendChild(n('rect', { x: gx(-6.3), y: gy(-0.3), width: 12.6, height: 0.5, class: 'cm-lib-stage' }))
+  g.appendChild(n('rect', { x: gx(-6.7), y: gy(0.2), width: 13.4, height: 0.3, class: 'cm-lib-stage' }))
+  g.appendChild(n('path', { d: `M ${gx(-4.55)} ${gy(-2.3)} L ${gx(-2.25)} ${gy(-2.3)} L ${gx(-2.5)} ${gy(-0.3)} L ${gx(-4.3)} ${gy(-0.3)} Z`, class: 'cm-lib-pod-love' }))
+  g.appendChild(n('path', { d: `M ${gx(2.25)} ${gy(-2.3)} L ${gx(4.55)} ${gy(-2.3)} L ${gx(4.3)} ${gy(-0.3)} L ${gx(2.5)} ${gy(-0.3)} Z`, class: 'cm-lib-pod-people' }))
+  g.appendChild(n('text', { x: gx(-3.4), y: gy(-0.95), class: 'cm-lib-pod-mark cm-lib-pod-mark--love' }, '♡'))
+  g.appendChild(n('text', { x: gx(3.4), y: gy(-0.95), class: 'cm-lib-pod-mark cm-lib-pod-mark--people' }, '🙈'))
+  // A mic on each podium.
+  for (const side of [-1, 1]) {
+    g.appendChild(n('path', { d: `M ${gx(side * 3.4)} ${gy(-2.3)} L ${gx(side * 3.05)} ${gy(-3.05)}`, class: 'cm-lib-mic' }))
+    g.appendChild(n('ellipse', { cx: gx(side * 3.0), cy: gy(-3.15), rx: 0.17, ry: 0.12, class: 'cm-lib-mic-head' }))
+  }
+  // Floor lights along the stage lip (stage 3 on).
+  if (eff >= 3) {
+    ;[-5.6, -1.9, 1.9, 5.6].forEach((fx, i) => {
+      g.appendChild(n('polygon', { points: `${gx(fx - 0.18)},${gy(-0.3)} ${gx(fx + 0.18)},${gy(-0.3)} ${gx(fx + 0.75)},${gy(-2.7)} ${gx(fx - 0.75)},${gy(-2.7)}`, class: 'cm-lib-floor-beam' }))
+      const f = n('rect', { x: gx(fx - 0.22), y: gy(-0.42), width: 0.44, height: 0.16, class: 'cm-lib-floor' })
+      f.style.setProperty('--i', String(i))
+      g.appendChild(f)
+    })
+  }
+
+  // Speakers once the playlists are up.
+  if (v.speakers || eff >= 4) {
+    for (const sx of [-6.15, 5.25]) {
+      g.appendChild(n('rect', { x: gx(sx), y: gy(-2.1), width: 0.9, height: 1.8, rx: 0.12, class: 'cm-lib-speaker' }))
+      g.appendChild(n('circle', { cx: gx(sx + 0.45), cy: gy(-1.55), r: 0.24, class: 'cm-lib-cone-s' }))
+      g.appendChild(n('circle', { cx: gx(sx + 0.45), cy: gy(-0.78), r: 0.32, class: 'cm-lib-cone-s' }))
+    }
+  }
+
+  // ARMY Bombs out front: the crowd grows with the stages (2 · 4 · 6 ·
+  // full); after release, a second row once a round is live.
+  const front = [[-0.9, 1.0], [0.9, 1.25], [-2.6, 1.25], [2.6, 1.0], [-4.4, 1.0], [4.4, 1.2]]
+  front.slice(0, [0, 2, 4, 6, 6][eff]).forEach(([dx, dy], i) => {
+    const b = n('circle', { cx: gx(dx), cy: gy(dy), r: 0.17, class: 'cm-lib-bomb' })
+    b.style.setProperty('--i', String(i))
+    g.appendChild(b)
+  })
+  ;[[-5.3, 1.55], [-3.5, 1.6], [-1.75, 1.55], [0, 1.6], [1.75, 1.55], [3.5, 1.6], [5.3, 1.5]].forEach(([dx, dy], i) => {
+    const b = n('circle', { cx: gx(dx), cy: gy(dy), r: 0.15, class: `cm-lib-bomb${v.state === 'setup' && eff >= 4 ? '' : ' cm-lib-live-only'}` })
+    b.style.setProperty('--i', String(i + 6))
+    g.appendChild(b)
+  })
+  ;[[-7.0, -3.0, 0], [7.1, -2.4, 0], [-7.6, 0.4, 0], [7.4, 0.8, 0], [-6.2, -8.6, 1], [6.3, -8.9, 1],
+    [-8.5, -5.2, 1], [8.4, -4.9, 1], [-3.0, -9.6, 1], [3.2, -9.8, 1], [0.1, -10.2, 1], [-8.9, 1.7, 1], [8.8, 1.5, 1]]
+    .forEach(([dx, dy, liveOnly], i) => {
+      const sp = n('circle', { cx: gx(dx), cy: gy(dy), r: (0.1 + (i % 3) * 0.03).toFixed(2), class: `cm-lib-spark cm-lib-spark-${i % 2}${liveOnly ? ' cm-lib-live-only' : ''}` })
+      sp.style.setProperty('--i', String(i))
+      g.appendChild(sp)
+    })
+
+  // Caution tape across the stage until the doors open (and once, falling
+  // away, the first time the City is seen after release).
+  if (v.state === 'setup' || v.opening) {
+    const tape = n('g', { class: 'cm-lib-tape' })
+    tape.appendChild(n('polygon', { points: `${gx(-7.2)},${gy(-1.0)} ${gx(7.2)},${gy(-2.2)} ${gx(7.2)},${gy(-1.45)} ${gx(-7.2)},${gy(-0.25)}`, class: 'cm-lib-tape-band' }))
+    for (let k = -6; k <= 6; k += 1.5) {
+      tape.appendChild(n('polygon', { points: `${gx(k)},${gy(-0.62 - (k + 7.2) * 0.083)} ${gx(k + 0.55)},${gy(-0.62 - (k + 7.75) * 0.083)} ${gx(k + 0.95)},${gy(-1.37 - (k + 8.15) * 0.083)} ${gx(k + 0.4)},${gy(-1.37 - (k + 7.6) * 0.083)}`, class: 'cm-lib-tape-stripe' }))
+    }
+    g.appendChild(tape)
+  }
+
+  if (v.state === 'final') {
+    const seal = n('g', { class: 'cm-lib-seal', 'aria-hidden': 'true' })
+    seal.appendChild(n('circle', { cx: gx(4.3), cy: gy(-6.6), r: 1.1 }))
+    seal.appendChild(n('path', { d: `M ${gx(3.85)} ${gy(-6.6)} L ${gx(4.2)} ${gy(-6.25)} L ${gx(4.85)} ${gy(-6.95)}` }))
+    g.appendChild(seal)
+  }
+
+  outer.appendChild(n('text', { x: gx(0), y: gy(4.6), class: 'cm-lib-title' }, 'Is Love Blind?'))
+  const cd = n('text', { x: gx(0), y: gy(7.3), class: 'cm-lib-sub' })
+  const [text, deadline] = v.line || ['', null]
+  cd.appendChild(n('tspan', {}, text))
+  if (deadline) {
+    const dyn = n('tspan', { class: 'cm-lib-sub-t' }, fmtLeftShort(new Date(deadline).getTime() - Date.now()))
+    dyn.dataset.deadline = deadline
+    dyn.dataset.format = 'short'
+    cd.appendChild(dyn)
+  }
+  outer.appendChild(cd)
+
+  if (onClick) {
+    outer.style.cursor = 'pointer'
+    outer.onclick = (e) => onClick({ x: e.clientX, y: e.clientY })
+  }
+  return outer
+}
+
 /**
  * The whole city, drawn, with one block per district and Home Base at the
  * centre of it.
@@ -608,9 +808,14 @@ function partyVenue(angle, onClick, live, deadlineIso, complete = false, countin
  */
 export function renderCityMap(wards, districts, onSelect, homeFraction, onCandyStar, onMagicShop, onVma, vmaPulse, onGoldenCorner, goldenProgress = 0, onParty, partyLive = false, partyDeadlineIso = null, partyComplete = false, partyCounting = false, opts = {}) {
   const PAD = 5
+  // Headroom above the island for the LOVE IS BLIND? venue while it's on.
+  const libHead = opts.lib && !onParty ? 11 : 0
+  // …and a little room below for Magic Shop's label, which moves to the
+  // bottom seam while the venue is up.
+  const libFoot = libHead ? 4 : 0
   const svg = n('svg', {
     class: 'city-map', 'aria-hidden': 'true',
-    viewBox: `${-PAD} ${-PAD} ${CITY_W + PAD * 2} ${CITY_H + PAD * 2}`,
+    viewBox: `${-PAD} ${-PAD - libHead} ${CITY_W + PAD * 2} ${CITY_H + PAD * 2 + libHead + libFoot}`,
   })
   const defs = n('defs', {})
   svg.appendChild(defs)
@@ -784,6 +989,10 @@ export function renderCityMap(wards, districts, onSelect, homeFraction, onCandyS
   // event reads better holding the map's one clean top slot than tucked off
   // to a side, and Candy Star/Magic Shop don't need that seam to read as a
   // pair — flanking the ring left/right does that just as well.
+  // LOVE IS BLIND? holds the top seam while it's on (never together with a
+  // RE:CELEBRATE venue, which would win the seam).
+  const libTop = !!opts.lib && !onParty
+  if (libTop) svg.appendChild(libVenue(-Math.PI / 2, opts.lib.onOpen, opts.lib))
   if (onParty) {
     svg.appendChild(partyVenue(-Math.PI / 2, onParty, partyLive, partyDeadlineIso, partyComplete, partyCounting))
   }
@@ -797,10 +1006,20 @@ export function renderCityMap(wards, districts, onSelect, homeFraction, onCandyS
   // was never a place, just a feedback form — see suggestions.js.
   // toolMarker's label grows away from whichever edge it's nearest (see its
   // own comment) specifically so the flanking spots don't clip the viewBox.
+  // While the LOVE IS BLIND? venue holds the top they move to the two
+  // seams nothing else uses right now: Candy Star to the north-east
+  // diagonal, Magic Shop to the bottom (VMA / Golden Corner's side — if one
+  // of those is on, Magic Shop takes the free spot beside it). The flanks
+  // RE:CELEBRATE used now hold Helping Zone and MAMA.
+  // The venue owns the top seam, so a birthday marker can't take it then.
+  if (libTop && opts.birthdayAtTop) opts = { ...opts, birthdayAtTop: false }
   const candyAngle = onParty ? Math.PI : opts.birthdayAtTop ? Math.PI / 2 - 0.20 : -Math.PI / 2 - 0.20
   const shopAngle = onParty ? 0 : -Math.PI / 2 + 0.20
-  if (onCandyStar) svg.appendChild(toolMarker(candyAngle, '🍬', 'Candy Star', onCandyStar))
-  if (onMagicShop) svg.appendChild(toolMarker(shopAngle, '🏪', 'Magic Shop', onMagicShop))
+  const bottomBusy = !!onVma || !!onGoldenCorner
+  const candyAt = libTop ? -Math.PI / 4 : candyAngle
+  const shopAt = libTop ? (bottomBusy ? Math.PI / 2 + 0.40 : Math.PI / 2) : shopAngle
+  if (onCandyStar) svg.appendChild(toolMarker(candyAt, '🍬', 'Candy Star', onCandyStar))
+  if (onMagicShop) svg.appendChild(toolMarker(shopAt, '🏪', 'Magic Shop', onMagicShop))
 
   // The bottom seam, symmetric with the top one RE:CELEBRATE now holds — a
   // temporary event marker sharing a side with a permanent utility would
@@ -857,6 +1076,12 @@ export function renderCityMap(wards, districts, onSelect, homeFraction, onCandyS
   // way into the Playlist Maker page, on the south-east diagonal, the mirror
   // of Run ARMY's seam and free of every other marker.
   if (opts.onDjBooth) svg.appendChild(toolMarker(Math.PI / 4, '🎧', 'DJ Booth', opts.onDjBooth, 'is-dj-booth'))
+
+  // GDA Friends — the CHOEAEDOL Friend Exchange (screen-gda.js), on the
+  // north-west diagonal: the last free seam, mirror of DJ Booth across the
+  // map and clear of Candy Star / Magic Shop above it. Always on (GDA isn't
+  // tied to any one event). Two words, so the label splits like Run ARMY's.
+  if (opts.onGda) svg.appendChild(toolMarker(-(Math.PI * 3) / 4, '💌', 'GDA Friends', opts.onGda, 'is-gda'))
 
   return svg
 }

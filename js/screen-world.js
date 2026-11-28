@@ -22,7 +22,7 @@
 
 import { el, esc, showOverlay, hideOverlay, unlockAfter, toast, getState, setState } from './state.js'
 import { call } from './api.js'
-import { goWorld, goWard, goDistrict, goCandyStar, goGoldenCorner, goSerendipityRoom, goVoting } from './router.js'
+import { goWorld, goWard, goDistrict, goCandyStar, goGoldenCorner, goSerendipityRoom, goVoting, goGda } from './router.js'
 import { districtFraction } from './ui-district.js'
 import { districtGoalsLeft, districtPercent } from './district-progress.js'
 import { renderWardTiles, glanceStrip, wardDisplayName, districtDisplayName, HOME_BASE_WARD } from './ward-tiles.js'
@@ -45,6 +45,7 @@ import { albumEra } from '../supabase/functions/op-reconnect/lib/album-rules.js'
 import { openVmaMission } from './vma.js'
 import { votingEventCard } from './voting-view.js'
 import { mamaLiveCityCard } from './mama-live-city.js'
+import { libCityCard, startLibCityClock, libMapVenue } from './love-is-blind-city.js'
 import { startCityClock } from './voting-city-clock.js'
 import { redZoneSheet, defuseResultSheet, defenderCommsSheet, getCommsSeen } from './bomb-sheet.js'
 import { tickCountdowns } from './countdown.js'
@@ -84,6 +85,9 @@ export function renderWorld(container, state) {
   // is its own screen, not a sheet over the City.
   // MAMA 2026 live voting (admin-set Upcoming / Live): the same compact
   // card shape as the voting entry below; it opens Mnet Plus.
+  // LOVE IS BLIND? (Dec 3): the featured event card, first on the City.
+  const libCard = libCityCard()
+  if (libCard) { wrap.appendChild(libCard); startLibCityClock() }
   const mamaCard = mamaLiveCityCard(state.mamaLive)
   if (mamaCard) wrap.appendChild(mamaCard)
   if (state.voting) {
@@ -492,7 +496,8 @@ function cityPlan(state) {
       arirangPartyIsComplete(),
       arirangPartyIsCounting(),
     ] : [null, false, null, false, false]),
-    { ...backupMapOpts(state), onRunArmy: () => openRunArmy(), runArmyNew: runArmyIsNew(),
+    { ...backupMapOpts(state), onRunArmy: () => openRunArmy(), runArmyNew: runArmyIsNew(), onGda: (origin) => goGda(origin),
+      ...(libMapVenue() ? { lib: libMapVenue() } : {}),
       ...(dj ? { onDjBooth: () => openPlaylistMaker() } : {}), ...(jiminRoom ? { birthdayIcon: '🌙', birthdayLabel: 'Jimin Day Party', birthdayAtTop: true } : {}),
       // MAMA 2026: on the map exactly while the server sends its summary
       // (recruiting → voting → verification → 48h of final result), then

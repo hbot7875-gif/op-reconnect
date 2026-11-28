@@ -31,6 +31,12 @@ export function realtimeAvailable() {
  *  is true only while the channel join has been acknowledged, so the screen
  *  knows when to fall back to polling. */
 export function subscribeRoom(topic, onNudge) {
+  return subscribeChannel(`run-ami:${topic}`, onNudge)
+}
+
+/** The same doorbell on any broadcast topic (LOVE IS BLIND? debate room:
+ *  `lib:<topic>`, pinged by rc_lib_ping). */
+export function subscribeChannel(name, onNudge) {
   let socket = null
   let live = false
   let closed = false
@@ -39,7 +45,7 @@ export function subscribeRoom(topic, onNudge) {
   let heartbeat = null
   let retry = 0
   let retryTimer = null
-  const channel = `realtime:run-ami:${topic}`
+  const channel = `realtime:${name}`
 
   const send = (msg) => { if (socket?.readyState === 1) socket.send(JSON.stringify(msg)) }
 

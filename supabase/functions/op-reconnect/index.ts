@@ -78,6 +78,10 @@ import { cronRaplineRefresh, getRaplineTracker } from './lib/rapline-tracker.ts'
 import { cronMamaRankCheck, getMamaRanking } from './lib/mama-rank.ts'
 import { settleCollectionXp } from './lib/collectible-settle.ts'
 import { getWarLeaderboard, markWarUnlockSeen, markWarUnlockAction } from './lib/war-of-cards.ts'
+import {
+  getLibEvent, getLibPublic, libStartChoice, libChooseTeam, libSetChoeaedol, libSetPhoto, libFriendSearch, libFriendMark, adminLibOverview, adminLibConfig, adminLibInvite,
+  getLibChat, sendLibChat, reactLibChat, reportLibChat, getGdaMe, libPickWord, libAutoAssign, getLibParty, getLibRanks, getLibTeam, libSetSocials, adminLibVetoWord, adminLibResults, adminLibApprove, adminLibWithdraw, cronLibTally, adminLibRunTally, adminLibChat, adminLibModerate, adminLibMute, adminLibRoom, adminLibStreaming,
+} from './lib/love-is-blind.ts'
 import { submitHelpRequest, getMyHelpRequests, helpInbox, helpReply } from './lib/help.ts'
 import { getDistrictContributions } from './lib/district-contributions.ts'
 
@@ -116,6 +120,8 @@ const ROUTES: Record<string, Route> = {
   getPublicBattle: { auth: 'public', handler: (sb) => getPublicBattle(sb) },
   // Rap Line to 1B card on City: three tracks' Spotify totals, no player data.
   getRaplineTracker: { auth: 'public', handler: (sb) => getRaplineTracker(sb) },
+  // LOVE IS BLIND? (Dec 3 event): schedule + team sizes for the public page.
+  getLibPublic: { auth: 'public', handler: (sb) => getLibPublic(sb) },
   // Run before a session exists — issue or verify one, they don't need one yet.
   // Every one of these is rate-limited inside its own handler, since being
   // reachable without a token is exactly what makes them worth hammering.
@@ -285,6 +291,41 @@ const ROUTES: Record<string, Route> = {
   muteBattleChat: { auth: 'agent', handler: (sb, p) => muteBattleChat(sb, p) },
   adminListBattleChat: { auth: 'admin', handler: (sb, p) => adminListBattleChat(sb, p) },
   adminModerateBattleChat: { auth: 'admin', handler: (sb, p) => adminModerateBattleChat(sb, p) },
+  // LOVE IS BLIND? — event-only tables (lib/love-is-blind-service.js).
+  getLibEvent: { auth: 'agent', handler: (sb, p) => getLibEvent(sb, p) },
+  libStartChoice: { auth: 'agent', handler: (sb, p) => libStartChoice(sb, p) },
+  libChooseTeam: { auth: 'agent', handler: (sb, p) => libChooseTeam(sb, p) },
+  libSetChoeaedol: { auth: 'agent', handler: (sb, p) => libSetChoeaedol(sb, p) },
+  libFriendSearch: { auth: 'agent', handler: (sb, p) => libFriendSearch(sb, p) },
+  libFriendMark: { auth: 'agent', handler: (sb, p) => libFriendMark(sb, p) },
+  getGdaMe: { auth: 'agent', handler: (sb, p) => getGdaMe(sb, p) },
+  libSetPhoto: { auth: 'agent', handler: (sb, p) => libSetPhoto(sb, p) },
+  adminLibOverview: { auth: 'admin', handler: (sb) => adminLibOverview(sb) },
+  adminLibConfig: { auth: 'admin', handler: (sb, p) => adminLibConfig(sb, p) },
+  adminLibInvite: { auth: 'admin', handler: (sb, p) => adminLibInvite(sb, p) },
+  getLibChat: { auth: 'agent', handler: (sb, p) => getLibChat(sb, p) },
+  sendLibChat: { auth: 'agent', handler: (sb, p) => sendLibChat(sb, p) },
+  reactLibChat: { auth: 'agent', handler: (sb, p) => reactLibChat(sb, p) },
+  reportLibChat: { auth: 'agent', handler: (sb, p) => reportLibChat(sb, p) },
+  libPickWord: { auth: 'agent', handler: (sb, p) => libPickWord(sb, p) },
+  libAutoAssign: { auth: 'agent', handler: (sb, p) => libAutoAssign(sb, p) },
+  getLibParty: { auth: 'agent', handler: (sb) => getLibParty(sb) },
+  getLibRanks: { auth: 'agent', handler: (sb, p) => getLibRanks(sb, p) },
+  getLibTeam: { auth: 'agent', handler: (sb, p) => getLibTeam(sb, p) },
+  libSetSocials: { auth: 'agent', handler: (sb, p) => libSetSocials(sb, p) },
+  adminLibChat: { auth: 'admin', handler: (sb, p) => adminLibChat(sb, p) },
+  adminLibModerate: { auth: 'admin', handler: (sb, p) => adminLibModerate(sb, p) },
+  adminLibMute: { auth: 'admin', handler: (sb, p) => adminLibMute(sb, p) },
+  adminLibRoom: { auth: 'admin', handler: (sb, p) => adminLibRoom(sb, p) },
+  adminLibVetoWord: { auth: 'admin', handler: (sb, p) => adminLibVetoWord(sb, p) },
+  adminLibStreaming: { auth: 'admin', handler: (sb) => adminLibStreaming(sb) },
+  adminLibRunTally: { auth: 'admin', handler: (sb) => adminLibRunTally(sb) },
+  // Phase 3: nothing is announced until the owner approves it here.
+  adminLibResults: { auth: 'admin', handler: (sb) => adminLibResults(sb) },
+  adminLibApprove: { auth: 'admin', handler: (sb, p) => adminLibApprove(sb, p) },
+  adminLibWithdraw: { auth: 'admin', handler: (sb, p) => adminLibWithdraw(sb, p) },
+  // pg_cron rc-lib-tally (20261126130500): every 5 min during the event window.
+  cronLibTally: { auth: 'cron', handler: (sb) => cronLibTally(sb) },
   adminListCampaignProofs: { auth: 'admin', handler: (sb, p) => adminListCampaignProofs(sb, p) },
   adminRecordCampaignChecks: { auth: 'admin', handler: (sb, p) => adminRecordCampaignChecks(sb, p) },
   adminReviewCampaignProof: { auth: 'admin', handler: (sb, p) => adminReviewCampaignProof(sb, p) },
