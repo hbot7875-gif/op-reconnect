@@ -1,4 +1,4 @@
-// GDA Friend Exchange as its own screen (City map → GDA Friends,
+// ARMY Connect (was GDA Friend Exchange) as its own screen (City map → ARMY Connect,
 // ?screen=gda). Independent of the LOVE IS BLIND? event: it stays open
 // before, during and after Dec 3 and with the event switched off.
 import { el } from './state.js'
@@ -20,8 +20,7 @@ export function renderGda(scene) {
       <button type="button" class="lib-back" data-gda="back" aria-label="Back to City">‹</button>
       <div class="lib-hero-txt">
         <p class="lib-eyebrow">CHOEAEDOL · GDA</p>
-        <h1 class="lib-h1">Friend <em>Exchange</em></h1>
-        <p class="lib-tag">Find ARMY friends, swap hearts, get GDA ready.</p>
+        <h1 class="lib-h1">ARMY <em>Connect</em></h1>
       </div>
     </header>
     <div class="lib-panel" data-gda-body></div>`

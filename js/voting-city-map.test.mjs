@@ -24,6 +24,6 @@ test('LOVE IS BLIND? venue: top seam only while the event is on; the City is unc
   assert.match(map, /const libHead = opts\.lib && !onParty \? 11 : 0/)
   assert.match(map, /const candyAt = libTop \? -Math\.PI \/ 4 : candyAngle/)
   assert.match(map, /const shopAt = libTop \? \(bottomBusy \? Math\.PI \/ 2 \+ 0\.40 : Math\.PI \/ 2\) : shopAngle/)
-  // GDA Friends keeps its own seam either way.
-  assert.match(map, /if \(opts\.onGda\) svg\.appendChild\(toolMarker\(-\(Math\.PI \* 3\) \/ 4, '💌', 'GDA Friends'/)
+  // ARMY Connect keeps its own seam either way.
+  assert.match(map, /if \(opts\.onGda\) svg\.appendChild\(toolMarker\(-\(Math\.PI \* 3\) \/ 4, '💌', 'ARMY Connect'/)
 })

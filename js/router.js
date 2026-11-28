@@ -103,7 +103,7 @@ export function goLibBattle(origin = null) {
   set({ name: 'libbattle', wardId: null, districtId: null, origin })
 }
 
-// GDA Friend Exchange (CHOEAEDOL) — screen-gda.js; ?screen=gda. Its own
+// ARMY Connect (CHOEAEDOL friend list) — screen-gda.js; ?screen=gda. Its own
 // place on the City map, independent of the LOVE IS BLIND? event.
 export function goGda(origin = null) {
   set({ name: 'gda', wardId: null, districtId: null, origin })

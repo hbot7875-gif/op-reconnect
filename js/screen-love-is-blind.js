@@ -41,7 +41,7 @@ let unsub = null
 let roomHost = null
 let roomCtl = null
 let roomKey = ''
-// The GDA tab's Friend Exchange keeps its own DOM (search, typed name) too.
+// The GDA tab's ARMY Connect keeps its own DOM (search, typed name) too.
 let gdaHost = null
 let gdaCtl = null
 function closeGda() { gdaCtl?.destroy(); gdaCtl = null; gdaHost = null }
@@ -114,7 +114,7 @@ function sidePreview() {
 
 function chooseCard(v) {
   if (!v.pickOpen) {
-    return `<section class="lib-card lib-empty"><b>Sides are locked</b><p>Team choice closed with Round 3. The GDA Friend Exchange is still open.</p></section>`
+    return `<section class="lib-card lib-empty"><b>Sides are locked</b><p>Team choice closed with Round 3. ARMY Connect is still open.</p></section>`
   }
   return `<section class="lib-card lib-choose">
     <p class="lib-eyebrow">Your side</p>
@@ -174,7 +174,7 @@ function summary(v) {
     <button type="button" class="lib-sum-i" data-go="battle"><small>Streaming points</small><b>${plays ? fmt(plays.points) : '—'}</b><span>${plays ? `from ${fmt(plays.libCounted + plays.rapCounted)} streams` : c.kind === 'release' ? 'from 2:30 PM IST' : 'first count soon'}</span></button>
     <button type="button" class="lib-sum-i" data-go="debate"><small>Debate</small><b>${v.debate?.argued ?? 0}<em>/3</em></b><span>rounds argued</span></button>
     <button type="button" class="lib-sum-i" data-go="invite"><small>Qualified invites</small><b>${fmt(inv.qualified)}</b><span>+${fmt(inv.points)} team point${inv.points === 1 ? '' : 's'}</span></button>
-    <button type="button" class="lib-sum-i${gda ? ' is-ok' : ''}" data-go="gda"><small>GDA</small><b>${gda ? 'Ready ♡' : '—'}</b><span>${gda ? 'find friends, exchange hearts' : 'add CHOEAEDOL, exchange hearts'}</span></button>
+    <button type="button" class="lib-sum-i${gda ? ' is-ok' : ''}" data-go="gda"><small>GDA</small><b>${gda ? 'Added ♡' : '—'}</b><span>${gda ? 'find friends, exchange hearts' : 'add CHOEAEDOL, exchange hearts'}</span></button>
   </section>`
 }
 
@@ -544,7 +544,7 @@ function debatePanel(v) {
 // ── GDA ──────────────────────────────────────────────────────────────
 
 function gdaPanel() {
-  // The Friend Exchange itself is gda-exchange.js (also its own screen from
+  // ARMY Connect itself is gda-exchange.js (also its own screen from
   // the City map), mounted here so the event tab and the City share it.
   return '<div data-gda-slot></div>'
 }

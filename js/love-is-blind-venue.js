@@ -58,11 +58,11 @@ export function feedHtml(feed, fresh = () => true) {
     if (l.kind === 'pass') {
       return `<li class="lv-w is-pass${anim}">${pin}<span class="lv-w-stub">${faces(l)}<span class="lib-venue-feed-t">${esc(l.text)}</span></span>${time}</li>`
     }
-    return `<li class="lv-w is-${esc(l.kind)}${anim}">${pin}<span class="lv-w-plain">${faces(l)}<span class="lv-w-tx"><span class="lib-venue-feed-t">${esc(l.text)}</span>${l.find ? `<button type="button" class="lib-venue-find" data-find="${esc(l.find)}">Find in GDA ›</button>` : ''}</span></span>${time}</li>`
+    return `<li class="lv-w is-${esc(l.kind)}${anim}">${pin}<span class="lv-w-plain">${faces(l)}<span class="lv-w-tx"><span class="lib-venue-feed-t">${esc(l.text)}</span>${l.find ? `<button type="button" class="lib-venue-find" data-find="${esc(l.find)}">Find in ARMY Connect ›</button>` : ''}</span></span>${time}</li>`
   }).join('')}</ul>`
 }
 
-/** "Find in GDA" opens the Friend Exchange searching for that username. */
+/** "Find in ARMY Connect" opens it searching for that username. */
 export function wireFeed(box) {
   for (const b of box.querySelectorAll('[data-find]')) b.onclick = () => {
     try { sessionStorage.setItem('rc_gda_q', b.dataset.find) } catch { /* ok */ }

@@ -200,10 +200,10 @@ export function hallSvg(d) {
   box(1.4, 5.9, 0.75, 0.18, 0.5, 0, 'dk'); box(1.4, 8.12, 0.75, 0.18, 0.5, 0, 'dk')
   if (pre) { box(0.4, 8.0, 0.45, 0.45, 0.4, 0, 'sh') }
 
-  // ── GDA Friend Exchange: a wall of polaroids with its own sign, a long table ──
+  // ── ARMY Connect: a wall of polaroids with its own sign, a long table ──
   box(2.6, 4.75, 1.8, 0.12, 2.55, 0, 'o')
   onY(4.87, 2.6, 4.4, 2.15, 2.55, 'iv-l')
-  txtY(4.87, 3.5, 2.24, 'GDA FRIEND EXCHANGE', 3.1, 'hl-t is-ink')
+  txtY(4.87, 3.5, 2.24, 'ARMY CONNECT', 3.4, 'hl-t is-ink')
   const pol = []; for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) pol.push([2.7 + c * 0.42, 0.25 + r * 0.62])
   pol.slice(0, pre ? 5 : live ? 12 : 11).forEach(([x, z], i) => { onY(4.87, x, x + 0.34, z, z + 0.48, i % 5 === 2 ? 'lil-l' : 'iv-l'); onY(4.87, x + 0.04, x + 0.3, z + 0.14, z + 0.44, 'dk-l') })
   box(3.0, 6.0, 1.0, 1.9, 0.52, 0, 'o')

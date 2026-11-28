@@ -2,7 +2,7 @@
 // ?screen=libvenue). One connected hall with six spaces; tapping a space
 // shows a small preview with one way in to the feature that already exists:
 // the pass, playlists, the debate room, the streaming battle, the GDA
-// Friend Exchange and invites. Nothing here scores, counts or saves — it
+// ARMY Connect and invites. Nothing here scores, counts or saves — it
 // only reads the event view and the venue feed.
 import { el, esc } from './state.js'
 import { goWorld, goLoveIsBlind, goGda, goLibDebate, goLibBattle } from './router.js'
@@ -20,7 +20,7 @@ const PLATFORM_ICON = {
   apple: '<svg class="lv-pl-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 16.2V8.4l6-1.4v7.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="8.6" cy="16.3" r="1.6" fill="currentColor"/><circle cx="14.6" cy="14.8" r="1.6" fill="currentColor"/></svg>',
 }
 
-const NAMES = { ticket: 'Ticket Counter', playlist: 'Playlist Corner', debate: 'Debate Area', battle: 'Streaming Battle', gda: 'GDA Friend Exchange', invite: 'Invite ARMYs', gifts: 'After-Party Gifts' }
+const NAMES = { ticket: 'Ticket Counter', playlist: 'Playlist Corner', debate: 'Debate Area', battle: 'Streaming Battle', gda: 'ARMY Connect', invite: 'Invite ARMYs', gifts: 'After-Party Gifts' }
 const ICONS = {
   ticket: '<path d="M4 8h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4z"/><path d="M14 8v10" stroke-dasharray="2 2"/>',
   playlist: '<path d="M4 7h10M4 12h10M4 17h6"/><circle cx="17" cy="17" r="2.5"/><path d="M19.5 17V7l2 1"/>',
@@ -73,7 +73,7 @@ export function venueSpaces(v, now = serverNow()) {
     copy: `Team score so far: ${L.short} ${fmt(t.total.love)}, ${Pp.short} ${fmt(t.total.people)}. Breakdown, rankings and team members inside. Not final until the hosts confirm it.`, act: 'Enter Streaming Battle', go: 'battle' } }
   else if (v.result) s.battle = { st: 'done', sub: 'Final score', copy: `Final team score: ${L.short} ${fmt(v.result.scores.total.love)}, ${Pp.short} ${fmt(v.result.scores.total.people)}. Confirmed by the hosts.`, act: 'Enter Streaming Battle', go: 'battle' }
   else { const t = teamScores(v); s.battle = { st: 'done', sub: 'Being checked', copy: `Streaming has closed. Some apps report streams late, so the final score is announced once everything is in. So far: ${fmt(t.total.love)} – ${fmt(t.total.people)}.`, act: 'Enter Streaming Battle', go: 'battle' } }
-  s.gda = { st: 'open', sub: me.choeaedol ? 'GDA ready' : 'Add your username', copy: mood === 'after' ? 'The party’s over. The exchange stays open.' : 'Swap CHOEAEDOL usernames and exchange hearts.', act: 'Open the exchange', go: 'gda' }
+  s.gda = { st: 'open', sub: me.choeaedol ? 'Username added' : 'Add your username', copy: mood === 'after' ? 'The party’s over. ARMY Connect stays open.' : 'Swap CHOEAEDOL usernames and exchange hearts.', act: 'Open ARMY Connect', go: 'gda' }
   s.invite = !has
     ? { st: 'open', sub: 'With your pass', copy: 'Your invite link comes with your Event Pass.', act: 'Get my pass', go: 'choose' }
     : mood === 'after'

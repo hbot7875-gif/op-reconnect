@@ -45,7 +45,7 @@ export function libCityCard() {
       <span class="lib-city-s" data-lib-city-cd>${esc(cdShort(v))}</span>
       ${v.party?.feed?.[0] && !v.result ? `<span class="lib-city-news">${esc(v.party.feed[0].text)} · ${esc(agoShort(v.party.feed[0].at))}</span>` : ''}
     </span>
-    <span class="lib-city-go">${v.result ? 'See results' : t ? 'Open my pass' : v.pickOpen ? 'Choose a side' : 'GDA Friend Exchange'}</span>`
+    <span class="lib-city-go">${v.result ? 'See results' : t ? 'Open my pass' : v.pickOpen ? 'Choose a side' : 'ARMY Connect'}</span>`
   a.setAttribute('aria-label', `IS LOVE BLIND? special event. ${t ? `You're on Team ${t.label}. Open your Event Pass.` : 'Choose your side.'}`)
   a.onclick = () => {
     // After the sides close, agents without one still get the GDA Friend

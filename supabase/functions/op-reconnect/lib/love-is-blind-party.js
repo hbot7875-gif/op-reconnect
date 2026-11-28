@@ -52,8 +52,8 @@ export function createLibParty(store, clock = () => Date.now()) {
       } else if (r.kind === 'gda') {
         const u = publicNames.get(r.agent_no)
         out.push(u
-          ? { kind: 'gda', at: r.at, text: `${names.get(r.agent_no) || 'An agent'} joined the GDA Friend Exchange`, find: u, who: names.get(r.agent_no) || null }
-          : { kind: 'gda', at: r.at, text: 'Someone new joined the GDA Friend Exchange' })
+          ? { kind: 'gda', at: r.at, text: `${names.get(r.agent_no) || 'An agent'} joined ARMY Connect`, find: u, who: names.get(r.agent_no) || null }
+          : { kind: 'gda', at: r.at, text: 'Someone new joined ARMY Connect' })
       } else if (r.kind === 'invite') {
         out.push({ kind: 'invite', at: r.at, text: `${names.get(r.agent_no) || 'An agent'} brought a friend to the party`, who: names.get(r.agent_no) || null })
       } else if (r.kind === 'playlists') {

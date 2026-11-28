@@ -43,8 +43,8 @@ test('feed: passes, stages, GDA (public only), invites, playlists — plain word
   const texts = p.feed.map((l) => l.text)
   assert.deepEqual(texts, [
     'Playlists are up',
-    'Someone new joined the GDA Friend Exchange',
-    'Moonlit Comet joined the GDA Friend Exchange',
+    'Someone new joined ARMY Connect',
+    'Moonlit Comet joined ARMY Connect',
     'The lights are on',
     'Spring Day got their pass',
     'Moonlit Comet got their pass',

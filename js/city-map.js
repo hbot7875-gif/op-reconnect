@@ -1077,11 +1077,11 @@ export function renderCityMap(wards, districts, onSelect, homeFraction, onCandyS
   // of Run ARMY's seam and free of every other marker.
   if (opts.onDjBooth) svg.appendChild(toolMarker(Math.PI / 4, '🎧', 'DJ Booth', opts.onDjBooth, 'is-dj-booth'))
 
-  // GDA Friends — the CHOEAEDOL Friend Exchange (screen-gda.js), on the
+  // ARMY Connect — the CHOEAEDOL friend list (screen-gda.js), on the
   // north-west diagonal: the last free seam, mirror of DJ Booth across the
   // map and clear of Candy Star / Magic Shop above it. Always on (GDA isn't
   // tied to any one event). Two words, so the label splits like Run ARMY's.
-  if (opts.onGda) svg.appendChild(toolMarker(-(Math.PI * 3) / 4, '💌', 'GDA Friends', opts.onGda, 'is-gda'))
+  if (opts.onGda) svg.appendChild(toolMarker(-(Math.PI * 3) / 4, '💌', 'ARMY Connect', opts.onGda, 'is-gda'))
 
   return svg
 }
