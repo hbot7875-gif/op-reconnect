@@ -6,6 +6,7 @@
 // and the debate room show their schedule and rules until they open.
 import { el, esc, toast } from './state.js'
 import { goLibVenue, goLibDebate } from './router.js'
+import { WHY_SONGS_HTML } from './love-is-blind-venue.js'
 import {
   loadLib, libView, onLibChange, libCall, patchLib, serverNow, liveCountdown, liveRounds,
   timeLine, dayLabel, at, pad, team as teamOf, wordPickOpenNow,
@@ -106,23 +107,6 @@ function timeline(v) {
     </li>`).join('')}</ol>`
 }
 
-/** Watch: a clip the HT team picked. Labelled honestly: "Official teaser"
- *  only when the admin marked it so; otherwise "Jungkook clip". YouTube
- *  plays inline after a tap (never autoplays); other links open outside. */
-function clipCard(v) {
-  const c = v.config.clip
-  if (!c) return ''
-  const poster = c.poster || (c.youtubeId ? `https://i.ytimg.com/vi/${c.youtubeId}/hqdefault.jpg` : '')
-  return `<section class="lib-clip" aria-label="Watch">
-    <div class="lib-row-sb"><p class="lib-eyebrow">Watch</p><span class="lib-clip-tag${c.kind === 'official' ? ' is-official' : ''}">${c.kind === 'official' ? 'Official teaser' : 'Jungkook clip'}</span></div>
-    <div class="lib-clip-frame" data-clip>
-      ${poster ? `<img src="${esc(poster)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}
-      <button type="button" class="lib-clip-play" data-lib="clip" aria-label="Play: ${esc(c.title)}"><i aria-hidden="true">▶</i></button>
-    </div>
-    <div class="lib-clip-cap"><b>${esc(c.title)}</b>${c.youtubeId ? '' : '<span class="lib-clip-tag">opens outside HT ↗</span>'}</div>
-  </section>`
-}
-
 // ── Pass ─────────────────────────────────────────────────────────────
 
 function sidePreview() {
@@ -147,7 +131,7 @@ function passCard(v) {
   const t = teamOf(v.me.team)
   const photo = passPhoto(v)
   const inv = v.invites || { points: 0 }
-  const plays = v.streaming?.me
+  const plays = v.phase === 'pre' ? null : v.streaming?.me
   const link = libInviteUrl(v.me.inviteCode)
   return `<article class="lib-pass lib-pass--${t.id}" aria-label="Your event pass">
     <div class="lib-pass-main">
@@ -169,7 +153,7 @@ function passCard(v) {
       <div class="lib-pass-invite">
         <p class="lib-pass-invite-k">${esc(LIB_INVITE.title)}</p>
         <p class="lib-pass-invite-lead">${esc(LIB_INVITE.short.lead)}</p>
-        <p class="lib-pass-invite-body">${esc(LIB_INVITE.short.body)}</p>
+        <p class="lib-pass-invite-body">${esc(LIB_INVITE.short.body).replace(esc(LIB_INVITE.short.highlight), `<b>${esc(LIB_INVITE.short.highlight)}</b>`)}</p>
       </div>
     </div>
     <div class="lib-pass-stub">
@@ -185,13 +169,13 @@ function passCard(v) {
 function summary(v) {
   const inv = v.invites || { qualified: 0, points: 0 }
   const c = liveCountdown(v)
-  const plays = v.streaming?.me
+  const plays = v.phase === 'pre' ? null : v.streaming?.me
   const gda = !!v.me.choeaedol
   return `<section class="lib-sum" aria-label="Your event at a glance">
     <button type="button" class="lib-sum-i" data-go="battle"><small>Streaming points</small><b>${plays ? fmt(plays.points) : '—'}</b><span>${plays ? `from ${fmt(plays.libCounted + plays.rapCounted)} streams` : c.kind === 'release' ? 'from 2:30 PM IST' : 'first count soon'}</span></button>
     <button type="button" class="lib-sum-i" data-go="debate"><small>Debate</small><b>${v.debate?.argued ?? 0}<em>/3</em></b><span>rounds argued</span></button>
     <button type="button" class="lib-sum-i" data-go="invite"><small>Qualified invites</small><b>${fmt(inv.qualified)}</b><span>+${fmt(inv.points)} team point${inv.points === 1 ? '' : 's'}</span></button>
-    <button type="button" class="lib-sum-i${gda ? ' is-ok' : ''}" data-go="gda"><small>GDA</small><b>${gda ? 'Ready ♡' : '—'}</b><span>${gda ? 'username added' : 'add CHOEAEDOL'}</span></button>
+    <button type="button" class="lib-sum-i${gda ? ' is-ok' : ''}" data-go="gda"><small>GDA</small><b>${gda ? 'Ready ♡' : '—'}</b><span>${gda ? 'find friends, exchange hearts' : 'add CHOEAEDOL, exchange hearts'}</span></button>
   </section>`
 }
 
@@ -221,25 +205,25 @@ function recapCard(v) {
 }
 
 function passPanel(v) {
-  if (!v.me.team) return `${chooseCard(v)}${countdownCard(v)}${clipCard(v)}<section class="lib-card"><p class="lib-eyebrow">The day</p>${timeline(v)}</section>`
+  if (!v.me.team) return `${chooseCard(v)}${countdownCard(v)}<section class="lib-card"><p class="lib-eyebrow">The day</p>${timeline(v)}</section>`
   return `${v.result ? resultBanner(v) : ''}${passCard(v)}
     <div class="lib-acts2">
       <button type="button" class="lib-btn lib-btn--primary" data-lib="share" data-kind="pass">Share my pass</button>
       <button type="button" class="lib-btn lib-btn--lilac" data-go="invite">Invite ARMYs</button>
     </div>
     ${v.result ? recapCard(v) : countdownCard(v)}
-    ${clipCard(v)}
     ${v.result ? '' : summary(v)}
     <section class="lib-card"><p class="lib-eyebrow">The day · IST${at(v.config.releaseAt).local ? ' & your time' : ''}</p>${timeline(v)}</section>`
 }
 
 // ── Battle ───────────────────────────────────────────────────────────
 
-const TRACKS = [
-  { name: 'Love Is Blind', by: 'CODE KUNST feat. Jung Kook', key: 'lib', id: 'lib', main: true },
-  { name: 'Haegeum', by: 'Agust D', key: 'rapline', id: 'haegeum' },
-  { name: 'Wild Flower (with youjeen)', by: 'RM', key: 'rapline', id: 'wildflower' },
-  { name: 'Killin’ It Girl (feat. GloRilla)', by: 'j-hope · original or clean', key: 'rapline', id: 'killin' },
+const LIB_TRACK = { name: 'Love Is Blind', by: 'CODE KUNST feat. Jung Kook', id: 'lib' }
+// The Rap Line Side Quest: one set = one stream of each of the three.
+const RAP_TRACKS = [
+  { name: 'Haegeum', by: 'Agust D', id: 'haegeum' },
+  { name: 'Wild Flower (with youjeen)', by: 'RM', id: 'wildflower' },
+  { name: 'Killin’ It Girl (feat. GloRilla)', by: 'j-hope · original or clean', id: 'killin' },
 ]
 function ago(iso) {
   if (!iso) return 'not yet'
@@ -280,15 +264,21 @@ function howItWorks(items) {
 
 function trackList(v) {
   const w = v.config.weights
-  const by = v.streaming?.byTrack
-  return `<ul class="lib-tracks">${TRACKS.map((t) => {
-    const pts = t.key === 'lib' ? w.lib : w.rapline
-    return `<li class="lib-track${t.main ? ' is-main' : ''}">
-      <span class="lib-track-art" aria-hidden="true">${t.main ? '❤️' : '♪'}</span>
-      <span class="lib-track-t"><b>${esc(t.name)}</b><small>${esc(t.by)} · +${pts} a stream</small></span>
-      <span class="lib-track-pts">${by ? fmt(by[t.id]) : '—'}<small>HT streams</small></span>
-    </li>`
-  }).join('')}</ul>`
+  // Nothing is counted before the song is out: dashes, whatever arrives.
+  const by = v.phase === 'pre' ? null : v.streaming?.byTrack
+  const n = (id) => (by ? fmt(by[id]) : '—')
+  return `<div class="lib-track is-main">
+      <span class="lib-track-art" aria-hidden="true">❤️</span>
+      <span class="lib-track-t"><b>${esc(LIB_TRACK.name)}</b><small>${esc(LIB_TRACK.by)}</small><em class="lib-track-rule">+${esc(w.lib)} per stream</em></span>
+      <span class="lib-track-pts">${n('lib')}<small>HT streams</small></span>
+    </div>
+    <div class="lib-quest">
+      <div class="lib-quest-h"><b>Rap Line Side Quest</b><em>+${esc(w.set)} per completed 3-song set</em></div>
+      <ul class="lib-tracks">${RAP_TRACKS.map((t) => `<li class="lib-track">
+        <span class="lib-track-t"><b>${esc(t.name)}</b><small>${esc(t.by)}</small></span>
+        <span class="lib-track-pts">${n(t.id)}<small>HT streams</small></span>
+      </li>`).join('')}</ul>
+    </div>`
 }
 
 function scoreboard(v) {
@@ -305,7 +295,7 @@ function scoreboard(v) {
       <span class="lib-board-t lib-board-t--people"><small>${LIB_TEAMS[1].mark} ${LIB_TEAMS[1].short}</small><b>${fmt(tp.points)}</b><em>${fmt((tp.lib || 0) + (tp.rapline || 0))} streams</em></span>
     </div>
     <div class="lib-bar" role="img" aria-label="Event points: ${tl.points} to ${tp.points}"><span style="width:${tot ? Math.round((tl.points / tot) * 100) : 50}%"></span></div>
-    <p class="lib-fine">Love Is Blind +2 · Rap Line +1 per HT-tracked stream · updated ${esc(ago(s.lastSyncAt))}</p>
+    <p class="lib-fine">Love Is Blind +${esc(v.config.weights.lib)} per stream · Rap Line +${esc(v.config.weights.set)} per completed set · updated ${esc(ago(s.lastSyncAt))}</p>
   </section>`
 }
 
@@ -314,12 +304,13 @@ function myPlays(v) {
   if (!me || !v.me.team) return ''
   const t = teamOf(v.me.team)
   return `<section class="lib-card lib-mine">
-    <p class="lib-eyebrow">Your streams for ${esc(t.short)}</p>
+    <p class="lib-eyebrow">Your part for ${esc(t.short)}</p>
     <div class="lib-stat3">
-      <span><b>${fmt(me.lib)}</b><small>Love Is Blind</small></span>
-      <span><b>${fmt(me.rapline)}</b><small>Rap Line</small></span>
+      <span><b>${fmt(me.lib)}</b><small>LIB streams</small></span>
+      <span><b>${fmt(me.sets || 0)}</b><small>Rap Line sets</small></span>
       <span><b>${fmt(me.points)}</b><small>Points</small></span>
     </div>
+    <p class="lib-fine lib-mine-rap">Rap Line streams: Haegeum ${fmt(me.byTrack?.haegeum || 0)} · Wild Flower ${fmt(me.byTrack?.wildflower || 0)} · Killin’ It Girl ${fmt(me.byTrack?.killin || 0)}</p>
   </section>`
 }
 
@@ -373,15 +364,16 @@ function battlePanel(v) {
       <div class="lib-row-sb"><p class="lib-eyebrow">${pre ? 'Streaming battle' : 'HT-tracked streams by song'}</p>${pre ? chip('Opens 2:30 PM IST', 'soft') : ''}</div>
       ${pre ? `<div class="lib-cd-mini" data-lib-cd="${esc(v.config.releaseAt)}">${clockHtml(Date.parse(v.config.releaseAt) - serverNow())}</div>` : ''}
       ${trackList(v)}
-      ${s?.combined ? `<p class="lib-fine">All HT agents: ${fmt(s.combined.lib)} Love Is Blind · ${fmt(s.combined.rapline)} Rap Line streams, tracked by HopeTrackers. Not official Spotify chart numbers.</p>` : '<p class="lib-fine">Streams tracked by HopeTrackers, not official Spotify chart numbers.</p>'}
+      ${s?.combined && !pre ? `<p class="lib-fine">All HT agents: ${fmt(s.combined.lib)} Love Is Blind · ${fmt(s.combined.rapline)} Rap Line streams, tracked by HopeTrackers. Not official Spotify chart numbers.</p>` : '<p class="lib-fine">Streams tracked by HopeTrackers, not official Spotify chart numbers.</p>'}
     </section>
     <section class="lib-card lib-goal">
       <p class="lib-eyebrow">Community goal · first day</p>
       <p class="lib-goal-n">${esc(v.config.ambition.firstDay)} <small>Global Spotify streams · stretch ${esc(v.config.ambition.stretch)}</small></p>
     </section>
     ${howItWorks([
-      '<b>Team score = streaming points + debate points + invite points.</b> Streaming: Love Is Blind +2, Haegeum / Wild Flower / Killin’ It Girl +1 for every valid HT-tracked stream. Debate: +10 for each round your side wins, +5 each for a tie, −1 for each SPLASH (debate points never below 0). Invites: +1 for each qualified invite. No limits anywhere.',
-      `<b>Every valid stream counts.</b> Love Is Blind = ${v.config.weights.lib} points a stream, Rap Line tracks = ${v.config.weights.rapline} point a stream. There’s no per-agent limit.`,
+      '<b>Team score = streaming points + debate points + invite points.</b> Streaming: Love Is Blind +3 for every valid HT-tracked stream; Rap Line Side Quest +1 for every completed set of Haegeum, Wild Flower and Killin’ It Girl. Debate: +10 for each round your side wins, +5 each for a tie, −1 for each SPLASH (debate points never below 0). Invites: +1 for each qualified invite. No limits anywhere.',
+      `<b>Every valid stream counts.</b> Love Is Blind = +${v.config.weights.lib} a stream. Rap Line Side Quest = +${v.config.weights.set} for each completed set: one stream each of Haegeum, Wild Flower and Killin’ It Girl. Extra streams of one song wait for the next set; sets are counted for each agent, not pooled across the team. No limit on either.`,
+      WHY_SONGS_HTML,
       `<b>Window:</b> ${esc(timeLine(v.config.releaseAt))} until ${esc(at(v.config.trackingEndsAt).ist)} (${esc(dayLabel(v.config.trackingEndsAt))}).`,
       '<b>HT-tracked streams</b> come from the apps you linked (ListenBrainz, Musicat, stats.fm, Pano, Web Scrobbler). A stream reported by two apps counts once, and one account streams one song at a time. These are HopeTrackers numbers, not official Spotify chart numbers.',
       'Counts refresh about every 5 minutes. Some apps report late, so numbers can still grow after the window ends.',
@@ -608,14 +600,6 @@ function wire() {
   if (again) again.onclick = () => openLibReveal(libView(), { onOpen: () => setTab('battle') })
   const photoBtn = root.querySelector('[data-lib="photo"]')
   if (photoBtn) photoBtn.onclick = () => openPhotoPicker(libView().config.photos || [], () => paint())
-  const clipBtn = root.querySelector('[data-lib="clip"]')
-  if (clipBtn) clipBtn.onclick = () => {
-    const c = libView().config.clip
-    if (!c) return
-    if (!c.youtubeId) { window.open(c.url, '_blank', 'noopener,noreferrer'); return }
-    // Plays only after this tap; privacy-enhanced embed, no related videos.
-    root.querySelector('[data-clip]').innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${c.youtubeId}?autoplay=1&playsinline=1&rel=0&modestbranding=1" title="${esc(c.title)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`
-  }
   const copyLink = root.querySelector('[data-lib="copy-link"]')
   if (copyLink) copyLink.onclick = async () => { const l = libInviteUrl(libView().me.inviteCode); try { await navigator.clipboard.writeText(l); toast('Invite link copied') } catch { toast(l, 6000) } }
 

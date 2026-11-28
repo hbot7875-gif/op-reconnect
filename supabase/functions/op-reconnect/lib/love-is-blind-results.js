@@ -15,7 +15,7 @@
 //
 // Scores are computed by overallScores (streaming + debate − penalties, added up directly) from the
 // same data the live screens use; nothing here changes plays, XP or goals.
-import { libConfig, roundsAt, overallScores, debateRound } from './love-is-blind-rules.js'
+import { libConfig, roundsAt, overallScores, debateRound, raplineSets } from './love-is-blind-rules.js'
 
 const fail = (error, extra = {}) => ({ success: false, error, ...extra })
 const LATE_SAFE_HOURS = 24
@@ -26,7 +26,7 @@ export function createLibResults(store, clock, live) {
   /** Everything the result is made of, right now. */
   async function compute(cfg, now) {
     const [sync, rounds] = await Promise.all([store.sync(), Promise.all(roundsAt(cfg, now).list.map(async (r) => ({ r, c: await store.roundCounts(r.n, r.closesAt) })))])
-    const s = sync?.summary?.teams ? sync.summary : { teams: { love: { points: 0, lib: 0, rapline: 0, agents: 0 }, people: { points: 0, lib: 0, rapline: 0, agents: 0 } }, combined: { lib: 0, rapline: 0 }, byTrack: {} }
+    const s = sync?.summary?.teams ? sync.summary : { teams: { love: { points: 0, lib: 0, rapline: 0, sets: 0, agents: 0 }, people: { points: 0, lib: 0, rapline: 0, sets: 0, agents: 0 } }, combined: { lib: 0, rapline: 0, sets: 0 }, byTrack: {} }
     // Forbidden-word penalties of every round that has opened.
     const penalties = { love: 0, people: 0 }
     for (const { r, c } of rounds) if (r.status !== 'upcoming' && c.penalties) { penalties.love += c.penalties.love; penalties.people += c.penalties.people }
@@ -96,7 +96,7 @@ export function createLibResults(store, clock, live) {
       const t = byAgent.get(a)
       const mine = invites.filter((i) => i.inviter === a && i.status === 'qualified')
       return {
-        result_id: result.id, agent_no: a, team: teams.get(a) || null, lib: t?.lib || 0, rapline: t?.rapline || 0, points: t?.points || 0,
+        result_id: result.id, agent_no: a, team: teams.get(a) || null, lib: t?.lib || 0, rapline: t?.rapline || 0, rap_sets: raplineSets(t?.by_track), points: t?.points || 0,
         argued: argued.get(a) || [], invites: mine.length, invite_points: mine.filter((i) => i.status === 'qualified').length * cfg.invite.pointsEach,
       }
     })
@@ -126,7 +126,7 @@ export function createLibResults(store, clock, live) {
     const me = agentNo ? await store.recapOf(r.id, agentNo) : null
     return {
       approvedAt: r.approved_at, winner: r.winner, scores: r.scores, rounds: r.rounds, streaming: r.streaming,
-      me: me ? { team: me.team, lib: me.lib, rapline: me.rapline, points: me.points, argued: me.argued || [], invites: me.invites, invitePoints: me.invite_points } : null,
+      me: me ? { team: me.team, lib: me.lib, rapline: me.rapline, sets: me.rap_sets || 0, points: me.points, argued: me.argued || [], invites: me.invites, invitePoints: me.invite_points } : null,
     }
   }
 

@@ -26,7 +26,7 @@ test('getting ready: a few early arrivals, no one in the debate seats; after: al
   assert.match(pre, /STREAMING BATTLE/)
   assert.match(pre, /2:30 PM/)
   assert.doesNotMatch(pre, />70\.6</, 'no scores before the release')
-  assert.match(live, /STREAMING BATTLE · LIVE/)
+  assert.match(live, /TEAM SCORE · LIVE/)
   assert.match(live, />70\.6</)
   assert.match(after, /FINAL SCORE/)
 })
@@ -43,12 +43,13 @@ test('every space has a marker and a tap area; gifts only when they exist', () =
 })
 
 test('playlist covers match the playlists added; text is escaped', () => {
-  const covers = (svg) => (svg.match(/class="dk-l"/g) || []).length
+  const covers = (svg) => (svg.match(/hl-cover/g) || []).length
   const none = hallSvg({ ...base, playlists: 0 }).svg
   assert.match(none, />COMING SOON</)
   assert.doesNotMatch(hallSvg({ ...base, playlists: 2 }).svg, /COMING SOON/)
   assert.equal(covers(hallSvg({ ...base, playlists: 2 }).svg) - covers(none), 2)
-  assert.equal(covers(hallSvg({ ...base, playlists: 6 }).svg) - covers(none), 3, 'three covers on the wall at most')
+  assert.equal(covers(hallSvg({ ...base, playlists: 6 }).svg) - covers(none), 6)
+  assert.equal(covers(hallSvg({ ...base, playlists: 9 }).svg) - covers(none), 6, 'six covers on the wall at most')
   const odd = hallSvg({ ...base, board: { top: '<b>', big: '"x"&' } }).svg
   assert.ok(!odd.includes('<b>') && odd.includes('&lt;b&gt;') && odd.includes('&quot;x&quot;&amp;'))
 })
@@ -63,4 +64,23 @@ test('screen says what its numbers are; the winner is marked only once the resul
   assert.match(fin, /hl-ban-people is-win/)
   assert.doesNotMatch(fin, /hl-ban-love is-win/)
   assert.equal((hallSvg({ ...base, mood: 'after', winner: 'tie' }).svg.match(/>WINNER</g) || []).length, 0)
+})
+
+test('getting ready: some bulbs glow before the release, more with more passes; the party lights wait', () => {
+  const warm = (svg) => (svg.match(/hl-bulb is-warm/g) || []).length
+  const pre = (stage) => hallSvg({ ...base, mood: 'pre', stage, scores: null }).svg
+  assert.deepEqual([0, 1, 2, 3, 4].map((s) => warm(pre(s))), [4, 9, 15, 22, 30])
+  assert.equal(warm(hallSvg(base).svg), 0, 'live: every bulb is lit by the party styles instead')
+  assert.equal((pre(2).match(/class="hl-welcome"/g) || []).length, 2, 'ticket counter + way in')
+  assert.doesNotMatch(hallSvg(base).svg, /hl-welcome/)
+})
+
+test('no figures in the Playlist Corner or the score zone, in any phase', () => {
+  for (const mood of ['pre', 'live', 'after']) {
+    const svg = hallSvg({ ...base, mood }).svg
+    const feet = [...svg.matchAll(/<ellipse class="hl-shadow" cx="([\d.]+)" cy="([\d.]+)"/g)].map((m) => [Number(m[1]), Number(m[2])])
+    // Back to floor coordinates: x - y = (px - 228) / 18.5, x + y = (py - 62) / 12.4.
+    const inCorner = feet.some(([px, py]) => { const a = (px - 228) / 18.5, b = (py - 62) / 12.4, x = (a + b) / 2, y = (b - a) / 2; return y > 4.6 && y < 9.0 && (x < 2.4 || x > 4.6) })
+    assert.equal(inCorner, false, mood)
+  }
 })

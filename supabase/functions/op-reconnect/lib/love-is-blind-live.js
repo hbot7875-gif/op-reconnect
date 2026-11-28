@@ -16,6 +16,7 @@
 //     agent per round, decided in SQL), the message stays.
 import { checkChatText } from './battle-text-filter.js'
 import {
+  raplineSets,
   libConfig, roundsAt, eventPhase, isQualifyingArgument, argumentKey, debateRound, overallScores, REACTIONS,
   checkForbiddenWord, wordWindow, teamWord, saysWord, WORD_CHANGES, PENALTY_MAX_PER_AGENT,
 } from './love-is-blind-rules.js'
@@ -114,7 +115,7 @@ export function createLibLive(store, clock = () => Date.now()) {
         scores: s?.scores || null,
         lastSyncAt: sync?.last_ok_at || null,
         latestPlayAt: sync?.latest_play_at || null,
-        me: mine ? { lib: mine.lib, rapline: mine.rapline, byTrack: mine.by_track, points: mine.points, libCounted: mine.lib_counted, rapCounted: mine.rap_counted } : { lib: 0, rapline: 0, byTrack: {}, points: 0, libCounted: 0, rapCounted: 0 },
+        me: mine ? { lib: mine.lib, rapline: mine.rapline, byTrack: mine.by_track, sets: raplineSets(mine.by_track), points: mine.points, libCounted: mine.lib_counted, rapCounted: mine.rap_counted } : { lib: 0, rapline: 0, byTrack: {}, sets: 0, points: 0, libCounted: 0, rapCounted: 0 },
       },
       debate: { ...debate, room: cfg.debateEnabled ? { topic: room?.topic || null, paused: !!room?.paused, closedRounds: room?.closed_rounds || [] } : null },
       overall: overall ? { total: overall.total, streaming: overall.streaming, debate: overall.debate, earned: overall.earned, penalties: overall.penalties, invites: overall.invites, leader: overall.winner, final: phase === 'final' } : null,
@@ -389,7 +390,7 @@ export function createLibLive(store, clock = () => Date.now()) {
       success: true,
       lastRunAt: sync?.last_run_at || null, lastOkAt: sync?.last_ok_at || null, latestPlayAt: sync?.latest_play_at || null,
       error: sync?.error || null, summary: sync?.summary || null,
-      top: top.map((t) => ({ agentNo: t.agent_no, codename: names.get(t.agent_no)?.name || 'Agent', team: t.team, lib: t.lib, rapline: t.rapline, points: t.points, byTrack: t.by_track })),
+      top: top.map((t) => ({ agentNo: t.agent_no, codename: names.get(t.agent_no)?.name || 'Agent', team: t.team, lib: t.lib, rapline: t.rapline, sets: raplineSets(t.by_track), points: t.points, byTrack: t.by_track })),
     }
   }
 

@@ -66,7 +66,7 @@ function sidesHtml(v, sc, locked) {
 function howHtml(v) {
   const sc = teamScores(v)
   const tm = v.streaming?.teams || {}
-  const w = v.config.weights || { lib: 2, rapline: 1 }
+  const w = v.config.weights || { lib: 3, set: 1 }
   const [L, P] = LIB_TEAMS
   const live = v.phase !== 'pre'
   const row = (label, k, sign = '') => `<tr><td>${label}</td><td data-bt-cell="${k}-love">${sign}${fmt(sc[k].love)}</td><td data-bt-cell="${k}-people">${sign}${fmt(sc[k].people)}</td></tr>`
@@ -78,7 +78,8 @@ function howHtml(v) {
       ${row('Invite points', 'invites', '+')}
       <tr class="bt-sum"><td>Team score</td><td data-bt-cell="total-love">${fmt(sc.total.love)}</td><td data-bt-cell="total-people">${fmt(sc.total.people)}</td></tr></tbody></table>
     <p class="bt-note">Debate points already have SPLASH taken off${sc.penalties.love || sc.penalties.people ? ` (♡ −${sc.penalties.love}, 🙈 −${sc.penalties.people})` : ''}. Streams counted, not points: ${esc(L.mark)} ${streams(L)} · ${esc(P.mark)} ${streams(P)}.</p>` : ''}
-    <p><b>Streaming:</b> Love Is Blind +${esc(w.lib)}, Haegeum / Wild Flower / Killin’ It Girl +${esc(w.rapline)} for every valid stream. No limit.</p>
+    <p><b>Love Is Blind:</b> +${esc(w.lib)} per valid stream. No limit.</p>
+    <p><b>Rap Line Side Quest:</b> +${esc(w.set)} per completed 3-song set (one stream each of Haegeum, Wild Flower and Killin’ It Girl). Extras carry forward. No limit.</p>
     <p><b>Debate:</b> +10 for each round your side wins, +5 each for a tie, −1 for each SPLASH (max 3 per agent per round; never below 0).</p>
     <p><b>Invites:</b> +1 for each qualified invite, to the inviter’s team. No limit.</p>
     <p>Streams are tracked by HopeTrackers from the apps you linked. A stream reported twice counts once. These aren’t official Spotify chart numbers.${v.streaming?.lastSyncAt ? ` Last count ${esc(at(v.streaming.lastSyncAt).ist)}.` : ''}</p>

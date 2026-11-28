@@ -127,6 +127,9 @@ test('tally run: totals, invite points, live summary, provisional overall; never
   store.s.scrobbles = [
     ...Array.from({ length: 6 }, (_, i) => ({ agent_no: 'LOVE0', track_name: 'Love Is Blind (feat. Jung Kook)', artist_name: 'CODE KUNST', listened_at: t0 + i * 200, source: 'musicat' })),
     ...Array.from({ length: 3 }, (_, i) => ({ agent_no: 'PPL0', track_name: 'Haegeum', artist_name: 'Agust D', listened_at: t0 + i * 200, source: 'statsfm' })),
+    // PPL0 completes 2 Rap Line sets (3 Haegeum, 2 Wild Flower, 2 Killin' It Girl).
+    ...Array.from({ length: 2 }, (_, i) => ({ agent_no: 'PPL0', track_name: 'Wild Flower (with youjeen)', artist_name: 'RM', listened_at: t0 + 1000 + i * 200, source: 'statsfm' })),
+    ...Array.from({ length: 2 }, (_, i) => ({ agent_no: 'PPL0', track_name: "Killin' It Girl (feat. GloRilla)", artist_name: 'j-hope, GloRilla', listened_at: t0 + 2000 + i * 200, source: 'statsfm' })),
     { agent_no: 'NEW1', track_name: 'Love Is Blind', artist_name: 'CODE KUNST', listened_at: t0, source: 'lb-like' },
     ...Array.from({ length: 4 }, (_, i) => ({ agent_no: 'NEW1', track_name: 'Wild Flower (with youjeen)', artist_name: 'RM', listened_at: t0 + 300 + i * 300, source: 'lb-like' })),
   ]
@@ -135,16 +138,18 @@ test('tally run: totals, invite points, live summary, provisional overall; never
   assert.equal(r.success, true); assert.equal(r.inviteChanges, 1)
   assert.deepEqual([store.s.invites.get('NEW1').status, store.s.invites.get('NEW1').points], ['qualified', 1])
   const v = await svc.getEvent({ agentNo: 'LOVE0' })
-  assert.equal(v.streaming.teams.love.points, 12); assert.equal(v.streaming.teams.people.points, 3)
+  assert.equal(v.streaming.teams.love.points, 18, '6 Love Is Blind × 3'); assert.equal(v.streaming.teams.people.points, 2, '2 completed sets')
+  assert.equal(v.streaming.teams.people.rapline, 7, 'raw Rap Line streams kept apart'); assert.equal(v.streaming.teams.people.sets, 2)
+  assert.equal((await svc.getEvent({ agentNo: 'PPL0' })).streaming.me.sets, 2)
   assert.equal(v.streaming.me.lib, 6)
   assert.equal(v.streaming.combined.lib, 7, 'a player without a side still shows in the combined plays')
   assert.ok(v.streaming.lastSyncAt)
   assert.equal(v.invites.points, 1)
   assert.deepEqual(v.overall.invites, { love: 1, people: 0 }, 'LOVE0 invited NEW1: +1 to Love')
-  assert.equal(v.overall.final, false); assert.equal(v.overall.streaming.love, 12); assert.equal(v.overall.streaming.people, 3)
+  assert.equal(v.overall.final, false); assert.equal(v.overall.streaming.love, 18); assert.equal(v.overall.streaming.people, 2)
   assert.equal(v.overall.total.love, v.overall.streaming.love + v.overall.debate.love + v.overall.invites.love, 'team score = streaming + debate + invites')
   await svc.runTally()
-  assert.equal((await svc.getEvent({ agentNo: 'LOVE0' })).streaming.teams.love.points, 12)
+  assert.equal((await svc.getEvent({ agentNo: 'LOVE0' })).streaming.teams.love.points, 18)
   setNow('2026-12-03T12:00:00+05:30')
   assert.equal((await svc.getEvent({ agentNo: 'LOVE0' })).streaming, null)
   assert.equal((await svc.runTally()).skipped, true)

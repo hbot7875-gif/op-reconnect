@@ -65,7 +65,7 @@ body.lib-on::after { content: ''; position: fixed; inset: 0; z-index: 4; pointer
 .lib-btn--ghost { background: transparent; border-color: var(--lib-line-2); color: var(--lib-ink); }
 .lib-btn--lilac { background: var(--lib-accent); color: var(--lib-on-ink); }
 .lib-btn--wide { width: 100%; }
-.lib-btn:focus-visible, .lib-chipbtn:focus-visible, .lib-seg button:focus-visible, .lib-side:focus-visible, .lib-check:focus-visible, .lib-sum-i:focus-visible, .lib-pass-photo:focus-visible, .lib-clip-play:focus-visible {
+.lib-btn:focus-visible, .lib-chipbtn:focus-visible, .lib-seg button:focus-visible, .lib-side:focus-visible, .lib-check:focus-visible, .lib-sum-i:focus-visible, .lib-pass-photo:focus-visible {
   outline: 2px solid var(--lib-accent); outline-offset: 3px; }
 .lib-chipbtn { display: inline-flex; align-items: center; justify-content: center; min-height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--lib-line-2);
   background: transparent; color: var(--lib-ink); font: 600 13px/1 var(--lib-sans); text-decoration: none; cursor: pointer; }
@@ -168,18 +168,6 @@ body.lib-on::after { content: ''; position: fixed; inset: 0; z-index: 4; pointer
 .lib-cd--tracking .lib-cell b { color: var(--lib-accent); }
 .lib-cd-mini { margin: 12px 0 2px; text-align: center; }
 
-/* ── Watch clip ─────────────────────────────────────────────────────── */
-.lib-clip { margin: 0 0 18px; }
-.lib-clip-frame { position: relative; aspect-ratio: 16 / 9; border-radius: 4px; overflow: hidden; background: #000; border: 1px solid var(--lib-line); }
-.lib-clip-frame img { width: 100%; height: 100%; object-fit: cover; display: block; filter: grayscale(1) contrast(1.05) brightness(.82); }
-.lib-clip-frame iframe { width: 100%; height: 100%; border: 0; display: block; }
-.lib-clip-play { position: absolute; inset: 0; display: grid; place-items: center; border: 0; padding: 0; background: linear-gradient(180deg, transparent 50%, rgba(0, 0, 0, .55)); cursor: pointer; color: #f1efea; }
-.lib-clip-play i { display: grid; place-items: center; width: 62px; height: 62px; border-radius: 50%; background: rgba(241, 239, 234, .92); color: #121212; font-style: normal; font-size: 20px; padding-left: 4px; box-shadow: 0 8px 26px rgba(0, 0, 0, .5); transition: transform .15s; }
-.lib-clip-play:hover i { transform: scale(1.06); }
-.lib-clip-cap { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-top: 10px; }
-.lib-clip-cap b { font: italic 600 20px/1.15 var(--lib-serif); }
-.lib-clip-tag { flex: 0 0 auto; font: 500 11px/1 var(--lib-sans); letter-spacing: .08em; text-transform: uppercase; color: var(--lib-ink-3); }
-.lib-clip-tag.is-official { color: var(--lib-accent); }
 
 /* ── Glance tiles + timeline ────────────────────────────────────────── */
 .lib-sum { display: grid; grid-template-columns: 1fr 1fr; margin: 0 0 18px; border: 1px solid var(--lib-line); border-radius: 6px; overflow: hidden; }
@@ -690,6 +678,7 @@ body.lib-room #tabbar { display: none; }
 .lib-pass-invite-k { margin: 0; font: 700 10.5px/1.2 var(--lib-sans); letter-spacing: .16em; color: #7d6492; }
 .lib-pass-invite-lead { margin: 0; font: italic 600 19px/1.2 var(--lib-serif); color: #121212; }
 .lib-pass-invite-body { margin: 0; font: 500 12.5px/1.45 var(--lib-sans); color: #3a3936; }
+.lib-pass-invite-body b, .lib-keepsake-join-b b { font-weight: 700; color: #1d1c1a; }
 .lib-pass-stub dd.lib-pass-cta { margin-top: 4px; font: 700 13px/1.3 var(--lib-sans); color: #7d6492; }
 
 /* ── The venue's progress + "At the venue" feed ──────────────────────── */
@@ -746,8 +735,6 @@ body.lib-room #tabbar { display: none; }
 .lv-legend em i { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid color-mix(in srgb, var(--lib-ink) 75%, transparent); }
 .lv-legend em.is-live i { border-color: var(--lib-accent); box-shadow: 0 0 0 2px var(--lib-accent-soft); }
 .lv-legend em.is-later i { border-style: dashed; border-color: var(--lib-line-2); }
-.lv-feed-box { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--lib-line); }
-.lv-feed-more { display: block; width: 100%; margin-top: 10px; padding: 11px; border-radius: 10px; border: 1px solid var(--lib-line-2); background: transparent; color: var(--lib-ink); font: 600 13px/1.2 var(--lib-sans); cursor: pointer; }
 .lv-result { margin: 14px 0 4px; padding: 16px 16px 14px; border-radius: 14px; border: 1px solid var(--lib-line-2); background: var(--lib-surface); text-align: center; }
 .lv-result[hidden] { display: none; }
 .lv-res-h { margin: 6px 0 0; font: italic 700 clamp(26px, 8.4vw, 34px)/1.05 var(--lib-serif); }
@@ -762,7 +749,7 @@ body.lib-room #tabbar { display: none; }
 .lv-res-t.is-win small { color: var(--lib-ink); }
 .lv-result .lv-res-go { width: 100%; }
 .lv-pv { position: fixed; z-index: 30; left: 50%; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); width: calc(100% - 24px); max-width: 496px; transform: translate(-50%, 12px); opacity: 0; visibility: hidden; transition: opacity .18s ease, transform .18s ease, visibility 0s linear .18s;
-  padding: 14px 14px 14px 16px; border-radius: 16px; background: color-mix(in srgb, var(--lib-surface) 96%, transparent); border: 1px solid var(--lib-line-2); box-shadow: 0 18px 40px rgba(0,0,0,.6); }
+  padding: 14px 14px 14px 16px; border-radius: 16px; background: var(--lib-surface); border: 1px solid var(--lib-line-2); box-shadow: 0 18px 40px rgba(0,0,0,.6); }
 .lv-pv.is-open { opacity: 1; visibility: visible; transform: translate(-50%, 0); transition: opacity .18s ease, transform .18s ease; }
 .lv-pv { font-family: var(--lib-sans); color: var(--lib-ink); }
 .lv-pv-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
@@ -1018,3 +1005,85 @@ details.bt-how[open] summary::after { content: '–'; }
   .lib-reveal-fx, .lib-pop-done.is-cheer::after { display: none; }
   .lib-reveal-row.is-win { animation: none; }
 }
+
+/* Streaming: Love Is Blind featured; the Rap Line grouped as a side quest. */
+.lib-battle > .lib-track.is-main { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; margin: 6px 0 4px; padding: 14px 14px; border-radius: 12px; background: color-mix(in srgb, var(--lib-accent) 9%, transparent); border: 1px solid color-mix(in srgb, var(--lib-accent) 28%, transparent); }
+.lib-track-rule { display: inline-block; margin-top: 6px; font: 700 12px/1 var(--lib-sans); font-style: normal; color: var(--lib-accent); letter-spacing: .02em; }
+.lib-quest { margin-top: 14px; }
+.lib-quest-h { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 10px; padding-bottom: 6px; border-bottom: 1px solid var(--lib-line); }
+.lib-quest-h b { font: 600 11px/1.3 var(--lib-sans); letter-spacing: .14em; text-transform: uppercase; color: var(--lib-ink-2); }
+.lib-quest-h em { font: 600 12px/1.3 var(--lib-sans); font-style: normal; color: var(--lib-ink-3); }
+.lib-quest .lib-track b { font-size: 15px; }
+.lib-mine-rap { margin-top: 10px; }
+
+/* ── "At the venue": the Walkway ────────────────────────────────────── */
+.lv-feed-box { margin-top: 10px; padding-top: 14px; }
+.lv-feed-head { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; }
+.lv-feed-head .lib-eyebrow { margin: 0; }
+.lv-feed-dot { width: 7px; height: 7px; margin-left: 1px; border-radius: 50%; background: var(--lib-accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--lib-accent) 16%, transparent); }
+.lib-venue-feed.lv-walk { position: relative; border-top: 0; margin: 0; padding: 0 0 0 22px; display: flex; flex-direction: column; gap: 12px; }
+.lv-walk::before { content: ''; position: absolute; left: 4px; top: -18px; bottom: 8px; border-left: 1.5px dotted color-mix(in srgb, var(--lib-accent) 32%, var(--lib-line-2)); }
+.lib-venue-feed.lv-walk li.lv-w { position: relative; display: flex; flex-wrap: wrap; align-items: center; column-gap: 10px; row-gap: 3px; padding: 0; border: 0; }
+.lv-w > time { margin-left: auto; font: 400 10.5px/1.2 var(--lib-mono); color: var(--lib-ink-3); white-space: nowrap; }
+.lv-w-pin { position: absolute; left: -21.5px; top: 12px; width: 8px; height: 8px; transform: rotate(45deg); background: var(--lib-bg); border: 1.5px solid color-mix(in srgb, var(--lib-ink-3) 70%, transparent); }
+.lv-w-pin.is-new { background: var(--lib-accent); border-color: var(--lib-accent); box-shadow: 0 0 8px color-mix(in srgb, var(--lib-accent) 50%, transparent); }
+.lv-w .lib-venue-feed-t { font: 500 13.5px/1.35 var(--lib-sans); color: inherit; }
+/* Arrivals: a small ivory ticket stub. */
+.lv-w-stub { display: inline-flex; align-items: center; gap: 10px; max-width: 100%; padding: 7px 14px 7px 9px; border-radius: 6px; background: #ece9e2; color: #1d1c1a;
+  -webkit-mask: radial-gradient(circle 5px at 0 50%, transparent 98%, #000), radial-gradient(circle 5px at 100% 50%, transparent 98%, #000);
+  -webkit-mask-composite: source-in; mask: radial-gradient(circle 5px at 0 50%, transparent 98%, #000), radial-gradient(circle 5px at 100% 50%, transparent 98%, #000); mask-composite: intersect; }
+.lv-w-stub .lib-venue-feed-t { font-weight: 600; font-size: 13px; }
+/* GDA / invites: overlapping initials, no box. */
+.lv-w-plain { display: flex; align-items: center; gap: 10px; min-width: 0; color: var(--lib-ink); }
+.lv-w-tx { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; }
+.lv-walk .lib-venue-find { margin: 0; padding: 0; border: 0; background: none; color: var(--lib-accent); font: 600 12px/1.2 var(--lib-sans); }
+/* Venue announcements: a soft lilac pill. */
+.lv-w-say { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; margin-left: -4px; padding: 5px 12px; border-radius: 999px;
+  background: color-mix(in srgb, var(--lib-accent) 10%, transparent); color: var(--lib-accent); }
+.lv-w-say .lib-venue-feed-t { font: italic 600 15.5px/1.25 var(--lib-serif); }
+.lv-w-sym { display: grid; flex: 0 0 auto; width: 14px; height: 14px; } .lv-w-sym svg { width: 100%; height: 100%; }
+.lv-w-ava { position: relative; display: inline-flex; flex: 0 0 auto; }
+.lv-w-ava i { position: relative; z-index: 1; display: grid; place-items: center; width: 27px; height: 27px; border-radius: 50%; font: 700 11.5px/1 var(--lib-sans); font-style: normal;
+  background: var(--lib-ink); color: var(--lib-bg); border: 2px solid var(--lib-bg); }
+.lv-w-ava i.is-anon { background: var(--lib-ink-3); }
+.lv-w-ava i.is-mark { z-index: 0; margin-left: -8px; background: var(--lib-accent); color: #1b1720; font-size: 12.5px; }
+.lv-w-stub .lv-w-ava i { border-color: #ece9e2; }
+.lv-w-tk { position: absolute; z-index: 2; right: -7px; bottom: -5px; width: 17px; height: 17px; padding: 2.5px; border-radius: 50%; background: var(--lib-accent); color: #1b1720; box-shadow: 0 0 0 2px #ece9e2; }
+.lv-w-tk svg { display: block; width: 100%; height: 100%; }
+.lv-w-tix { position: relative; flex: 0 0 auto; width: 30px; height: 26px; color: #1d1c1a; }
+.lv-w-tix svg { position: absolute; width: 22px; height: 22px; }
+.lv-w-tix svg + svg { left: 7px; top: 5px; transform: rotate(-12deg); color: #6f5a86; }
+.lv-w-tix b { position: absolute; right: -5px; top: -5px; min-width: 16px; padding: 1px 4px; border-radius: 999px; background: var(--lib-accent); color: #1b1720; font: 700 10px/14px var(--lib-sans); text-align: center; }
+.lv-feed-more-row { display: flex; justify-content: flex-end; }
+.lv-feed-more { margin: 10px 0 0; padding: 6px 0; border: 0; background: none; color: var(--lib-ink-3); font: 500 12.5px/1.2 var(--lib-sans); text-decoration: underline; text-decoration-color: var(--lib-line-2); text-underline-offset: 3px; cursor: pointer; }
+.lv-feed-more:hover, .lv-feed-more:focus-visible { color: var(--lib-ink); }
+@keyframes lv-w-in { from { opacity: 0; transform: translateY(6px); } }
+.lv-w.is-in { animation: lv-w-in .4s cubic-bezier(.2,.7,.3,1) both; animation-delay: calc(var(--i, 0) * 80ms); }
+@media (prefers-reduced-motion: reduce) { .lv-w.is-in { animation: none; } }
+@media (max-width: 359px) {
+  .lib-venue-feed.lv-walk { padding-left: 18px; }
+  .lv-walk::before { left: 3px; }
+  .lv-w-pin { left: -18.5px; }
+  .lv-w-stub { padding-right: 12px; }
+}
+
+/* Venue lighting: getting ready (before Dec 3) vs the party (from release). */
+.hl-art.is-pre .hl-bulb.is-warm { fill: #d9cfbd; filter: drop-shadow(0 0 1.6px rgba(239, 230, 212, .75)); }
+.hl-art.is-live .hl-bulb { filter: drop-shadow(0 0 2.2px rgba(239, 230, 212, .9)); }
+/* Nothing can be live before the release: no "Live" key yet. */
+.lv-screen.is-pre .lv-legend em.is-live { display: none; }
+
+/* "Why these songs? ♡" — in the event rules (How it works). */
+.lv-why { margin: 2px 0 10px; padding: 12px 14px; border-radius: 12px; background: color-mix(in srgb, var(--lib-accent) 8%, transparent); border: 1px solid color-mix(in srgb, var(--lib-accent) 22%, transparent); }
+.lv-why p { margin: 0 0 6px; font: 400 13px/1.45 var(--lib-sans); color: var(--lib-ink-2); }
+.lv-why p:last-child { margin-bottom: 0; }
+.lv-why .lv-why-h { margin-bottom: 6px; font: italic 600 17px/1.2 var(--lib-serif); color: var(--lib-ink); }
+
+/* Playlist Corner: playlists grouped by platform. */
+.lv-pl { margin: 0 0 12px; }
+.lv-pl-h { display: flex; align-items: center; gap: 7px; margin: 0 0 7px; font: 600 11px/1.2 var(--lib-sans); letter-spacing: .12em; text-transform: uppercase; color: var(--lib-ink-2); }
+.lv-pl-i { width: 15px; height: 15px; flex: 0 0 auto; color: var(--lib-accent); }
+.lv-pl .lv-pv-links { margin: 0; }
+.lv-pl-soon { margin: 0; padding: 10px 12px; border-radius: 10px; border: 1px dashed var(--lib-line-2); font: 500 13px/1.2 var(--lib-sans); color: var(--lib-ink-3); }
+.lib-rules li:has(> .lv-why) { list-style: none; margin-left: -18px; }
+.lib-rules .lv-why { margin: 4px 0; }

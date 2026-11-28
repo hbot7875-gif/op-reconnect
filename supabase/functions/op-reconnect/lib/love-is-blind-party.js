@@ -45,17 +45,17 @@ export function createLibParty(store, clock = () => Date.now()) {
         }
         if (burst.length >= GROUP_MIN) {
           burst.forEach((j) => used.add(j))
-          out.push({ kind: 'pass', at: r.at, text: `${burst.length} ARMYs got their pass` })
+          out.push({ kind: 'pass', at: r.at, text: `${burst.length} ARMYs got their pass`, count: burst.length })
           continue
         }
-        out.push({ kind: 'pass', at: r.at, text: `${names.get(r.agent_no) || 'An agent'} got their pass` })
+        out.push({ kind: 'pass', at: r.at, text: `${names.get(r.agent_no) || 'An agent'} got their pass`, who: names.get(r.agent_no) || null })
       } else if (r.kind === 'gda') {
         const u = publicNames.get(r.agent_no)
         out.push(u
-          ? { kind: 'gda', at: r.at, text: `${names.get(r.agent_no) || 'An agent'} joined the GDA Friend Exchange`, find: u }
+          ? { kind: 'gda', at: r.at, text: `${names.get(r.agent_no) || 'An agent'} joined the GDA Friend Exchange`, find: u, who: names.get(r.agent_no) || null }
           : { kind: 'gda', at: r.at, text: 'Someone new joined the GDA Friend Exchange' })
       } else if (r.kind === 'invite') {
-        out.push({ kind: 'invite', at: r.at, text: `${names.get(r.agent_no) || 'An agent'} brought a friend to the party` })
+        out.push({ kind: 'invite', at: r.at, text: `${names.get(r.agent_no) || 'An agent'} brought a friend to the party`, who: names.get(r.agent_no) || null })
       } else if (r.kind === 'playlists') {
         out.push({ kind: 'playlists', at: r.at, text: 'Playlists are up' })
       } else if (r.kind === 'stage') {

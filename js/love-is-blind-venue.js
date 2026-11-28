@@ -24,11 +24,51 @@ export function agoShort(iso) {
   return h < 24 ? `${h}h ago` : `${Math.round(h / 24)}d ago`
 }
 
-export function feedHtml(feed) {
-  if (!feed?.length) return '<p class="lib-venue-empty">Quiet so far. Be the first one here.</p>'
-  return `<ul class="lib-venue-feed">${feed.map((l) => `
-    <li class="is-${esc(l.kind)}"><span class="lib-venue-feed-t">${esc(l.text)}</span><time>${esc(agoShort(l.at))}</time>${l.find ? `<button type="button" class="lib-venue-find" data-find="${esc(l.find)}">Find in GDA</button>` : ''}</li>`).join('')}</ul>`
+// ── "At the venue": the Walkway ──────────────────────────────────────
+// Moments placed along a dotted path that leaves the venue drawing: ivory
+// ticket stubs for arrivals, overlapping initials for GDA / invites, soft
+// lilac pills for the venue's own announcements. Same rows, same wording.
+const SVG = {
+  ticket: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M15 7v10" stroke="currentColor" stroke-width="1.3" stroke-dasharray="1.6 1.8"/></svg>',
+  note: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17V6l10-2v11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="7" cy="17" r="2.2" fill="currentColor"/><circle cx="17" cy="15" r="2.2" fill="currentColor"/></svg>',
+  spark: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 6.2L20 12l-6.2 1.8L12 21l-1.8-7.2L4 12l6.2-2.8z" fill="currentColor"/></svg>',
 }
+const SAYS = { stage: 'spark', doors: 'note', playlists: 'note' }
+const initial = (name) => esc((String(name || '').trim()[0] || '?').toUpperCase())
+
+function faces(l) {
+  if (l.count) return `<span class="lv-w-tix" aria-hidden="true">${SVG.ticket}${SVG.ticket}<b>${esc(l.count)}</b></span>`
+  const face = l.who ? `<i>${initial(l.who)}</i>` : '<i class="is-anon">?</i>'
+  if (l.kind === 'pass') return `<span class="lv-w-ava" aria-hidden="true">${face}<em class="lv-w-tk">${SVG.ticket}</em></span>`
+  return `<span class="lv-w-ava is-pair" aria-hidden="true">${face}<i class="is-mark">${l.kind === 'invite' ? '+' : '♡'}</i></span>`
+}
+
+/** The walkway. `fresh(l)` says whether a line is new since the last paint
+ *  (only those slide in). */
+export function feedHtml(feed, fresh = () => true) {
+  if (!feed?.length) return '<p class="lib-venue-empty">Quiet so far. Be the first one here.</p>'
+  let k = 0
+  return `<ul class="lib-venue-feed lv-walk">${feed.map((l, i) => {
+    const anim = fresh(l) ? ` is-in" style="--i:${k++}` : ''
+    const pin = `<span class="lv-w-pin${i === 0 ? ' is-new' : ''}" aria-hidden="true"></span>`
+    const time = `<time>${esc(agoShort(l.at))}</time>`
+    if (SAYS[l.kind]) {
+      return `<li class="lv-w is-${esc(l.kind)} is-say${anim}">${pin}<span class="lv-w-say"><span class="lv-w-sym" aria-hidden="true">${SVG[SAYS[l.kind]]}</span><span class="lib-venue-feed-t">${esc(l.text)}</span></span>${time}</li>`
+    }
+    if (l.kind === 'pass') {
+      return `<li class="lv-w is-pass${anim}">${pin}<span class="lv-w-stub">${faces(l)}<span class="lib-venue-feed-t">${esc(l.text)}</span></span>${time}</li>`
+    }
+    return `<li class="lv-w is-${esc(l.kind)}${anim}">${pin}<span class="lv-w-plain">${faces(l)}<span class="lv-w-tx"><span class="lib-venue-feed-t">${esc(l.text)}</span>${l.find ? `<button type="button" class="lib-venue-find" data-find="${esc(l.find)}">Find in GDA ›</button>` : ''}</span></span>${time}</li>`
+  }).join('')}</ul>`
+}
+
+/** "Why these songs? ♡" — shown once, in the event rules (owner's wording). */
+export const WHY_SONGS_HTML = `<div class="lv-why" id="lib-why-songs">
+    <p class="lv-why-h">Why these songs? ♡</p>
+    <p>This is a one-day event to celebrate Jungkook's <i>Love Is Blind</i> release, with a small Rap Line side quest.</p>
+    <p>ARMYs can absolutely include ARIRANG and other BTS songs in their playlists! Event points are just for the featured tracks, not a restriction on what to stream. 💜</p>
+    <p>An ARMY-only event. We support all seven members here.</p>
+  </div>`
 
 /** "Find in GDA" opens the Friend Exchange searching for that username. */
 export function wireFeed(box) {
@@ -74,7 +114,7 @@ export function libKeepsake() {
         <span class="lib-keepsake-join">
           <span class="lib-keepsake-join-t">${esc(LIB_INVITE.title)}</span>
           <span class="lib-keepsake-join-a">${esc(LIB_INVITE.short.lead)}</span>
-          <span class="lib-keepsake-join-b">${esc(LIB_INVITE.short.body)}</span>
+          <span class="lib-keepsake-join-b">${esc(LIB_INVITE.short.body).replace(esc(LIB_INVITE.short.highlight), `<b>${esc(LIB_INVITE.short.highlight)}</b>`)}</span>
         </span>
       </span>
       <span class="lib-keepsake-stub">

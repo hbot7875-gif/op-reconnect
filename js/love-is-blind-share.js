@@ -39,7 +39,7 @@ export const SHARE_KINDS = Object.freeze({
 function captionFor(kind, v, { short = false } = {}) {
   if (kind === 'pass' || kind === 'event') {
     return short
-      ? `${LIB_INVITE.title} ${LIB_INVITE.short.lead} ${LIB_INVITE.short.body}`
+      ? `${LIB_INVITE.short.lead} ${LIB_INVITE.short.body}`
       : inviteMessage()
   }
   return SHARE_KINDS[kind]?.caption || SHARE_KINDS.event.caption
@@ -305,10 +305,11 @@ function cardEvent(ctx, th, v) {
 // ── Scoreboard ───────────────────────────────────────────────────────
 function cardProgress(ctx, th, v) {
   ctx.fillStyle = th.bg; ctx.fillRect(0, 0, W, H)
-  const s = v.streaming?.teams
+  // Team score (streaming + debate + invites), the number on the battle screen.
+  const s = v.overall?.total || (v.streaming?.teams ? { love: v.streaming.teams.love.points, people: v.streaming.teams.people.points } : null)
   const live = !!s
-  const na = live ? s.love.points : v.teams?.love ?? 0
-  const nb = live ? s.people.points : v.teams?.people ?? 0
+  const na = live ? s.love : v.teams?.love ?? 0
+  const nb = live ? s.people : v.teams?.people ?? 0
   kicker(ctx, th, 'Is Love Blind? · live scoreboard', 80, SAFE_TOP - 10)
   ctx.textAlign = 'left'; ctx.fillStyle = th.ink; ctx.font = `italic 600 86px ${SERIF}`
   ctx.fillText(live ? 'The battle so far' : 'Who’s on which side', 74, 280)
@@ -316,7 +317,7 @@ function cardProgress(ctx, th, v) {
   ctx.fillStyle = '#121212'; ctx.font = `italic 700 58px ${SERIF}`; ctx.fillText(`${LIB_TEAMS[0].mark} ${LIB_TEAMS[0].short}`, 110, 400)
   const fa = Number(na).toLocaleString('en-US')
   ctx.font = `700 ${fa.length > 6 ? 170 : 230}px ${MONO}`; ctx.fillText(fa, 100, 640)
-  ctx.font = `500 24px ${SANS}`; spaced(ctx, live ? 'EVENT POINTS' : 'AGENTS', 110, 708, 6)
+  ctx.font = `500 24px ${SANS}`; spaced(ctx, live ? 'TEAM POINTS' : 'AGENTS', 110, 708, 6)
   ctx.save(); ctx.translate(W - 210, 752); ctx.rotate(-0.2)
   ctx.beginPath(); ctx.arc(0, 0, 84, 0, Math.PI * 2); ctx.fillStyle = th.accent; ctx.fill()
   ctx.fillStyle = '#121212'; ctx.font = `italic 700 80px ${SERIF}`; ctx.textAlign = 'center'; ctx.fillText('vs', 0, 22)
@@ -326,7 +327,7 @@ function cardProgress(ctx, th, v) {
   ctx.fillStyle = th.ink; ctx.font = `italic 700 58px ${SERIF}`; ctx.fillText(`${LIB_TEAMS[1].mark} ${LIB_TEAMS[1].short}`, 110, 846)
   const fb = Number(nb).toLocaleString('en-US')
   ctx.font = `700 ${fb.length > 6 ? 150 : 200}px ${MONO}`; ctx.fillText(fb, 100, 1030)
-  ctx.font = `500 24px ${SANS}`; spaced(ctx, live ? 'EVENT POINTS' : 'AGENTS', 110, 1086, 6)
+  ctx.font = `500 24px ${SANS}`; spaced(ctx, live ? 'TEAM POINTS' : 'AGENTS', 110, 1086, 6)
   ctx.fillStyle = th.accent; ctx.font = `italic 700 54px ${SERIF}`
   ctx.fillText('Your side needs you.', 74, 1172)
   grain(ctx, 0.07)

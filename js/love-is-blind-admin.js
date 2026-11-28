@@ -2,7 +2,7 @@
 // Phase 1: who joined which side, invites (with reject / restore), GDA
 // opt-ins, event settings and the audit log. Moderation, streaming checks
 // and result approval arrive with Phases 2 and 3.
-import { LIB_TEAMS, teamById } from '../supabase/functions/op-reconnect/lib/love-is-blind-rules.js'
+import { PLAYLIST_PLATFORMS, LIB_TEAMS, teamById } from '../supabase/functions/op-reconnect/lib/love-is-blind-rules.js'
 
 const esc = (s) => String(s ?? '').replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]))
 const istInput = (iso) => (iso ? new Date(Date.parse(iso) + 5.5 * 3600_000).toISOString().slice(0, 16) : '')
@@ -76,8 +76,6 @@ export function mountLibAdmin(root, call) {
           </div>
           <label class="adm-field"><span>Round ${r.n} question</span><textarea class="ob-input" rows="2" data-round="${i}" data-rk="question">${esc(r.question)}</textarea></label>`).join('')}
         <div class="adm-grid2">
-          <label class="adm-field"><span>Love Is Blind points / stream</span><input class="ob-input" type="number" min="0" data-k="weights.lib" value="${c.weights.lib}"></label>
-          <label class="adm-field"><span>Rap Line points / stream</span><input class="ob-input" type="number" min="0" data-k="weights.rapline" value="${c.weights.rapline}"></label>
           <label class="adm-field"><span>Min. arguers to win a round</span><input class="ob-input" type="number" min="1" data-k="minParticipantsToWin" value="${c.minParticipantsToWin}"></label>
           <label class="adm-field"><span>Live debate room</span><span><input type="checkbox" data-k="debateEnabled"${c.debateEnabled ? ' checked' : ''}> On (rooms still open only at the round times)</span></label>
           <label class="adm-field"><span>Forbidden words</span><span><input type="checkbox" data-k="forbiddenWords"${c.forbiddenWords ? ' checked' : ''}> On (−1 debate point per use, max 3 per agent per round)</span></label>
@@ -87,17 +85,9 @@ export function mountLibAdmin(root, call) {
         <label class="adm-field"><span>Jungkook photos agents can pick for their pass (optional)</span>
           <textarea class="ob-input" rows="4" data-media="photos" placeholder="https://…/photo.jpg | credit">${esc((c.photos || []).map((p) => `${p.url}${p.credit ? ` | ${p.credit}` : ''}`).join('\n'))}</textarea>
           <small>One image link per line (https), up to 12. Only add photos HT may share. Agents can also upload their own; uploads stay on their phone.</small></label>
-        <label class="adm-field"><span>Streaming playlists (venue “Get ready” list)</span>
-          <textarea class="ob-input" rows="3" data-media="playlists" placeholder="Love Is Blind focus | https://open.spotify.com/playlist/…">${esc((c.playlists || []).map((p) => `${p.title} | ${p.url}`).join('\n'))}</textarea>
-          <small>One per line: title | https link, up to 6. Until you add one, agents see “Coming soon”.</small></label>
-        <label class="adm-field"><span>Watch: clip link (optional)</span>
-          <input class="ob-input" type="url" data-media="clipUrl" placeholder="https://www.youtube.com/watch?v=…" value="${esc(c.clip?.url || '')}">
-          <small>YouTube plays inside the event after a tap; other links open outside HT. Blank = no Watch section.</small></label>
-        <div class="adm-grid2">
-          <label class="adm-field"><span>Clip title</span><input class="ob-input" type="text" data-media="clipTitle" value="${esc(c.clip?.title || '')}" placeholder="Latest Jungkook clip"></label>
-          <label class="adm-field"><span>Preview image (optional)</span><input class="ob-input" type="url" data-media="clipPoster" value="${esc(c.clip?.poster || '')}" placeholder="https://…"></label>
-        </div>
-        <label class="adm-field"><span>Label</span><span><input type="checkbox" data-media="clipOfficial"${c.clip?.kind === 'official' ? ' checked' : ''}> This is the OFFICIAL Love Is Blind teaser (otherwise it shows as “Jungkook clip”)</span></label>
+        ${PLAYLIST_PLATFORMS.map((pf) => `<label class="adm-field"><span>Playlist Corner · ${esc(pf.label)}</span>
+          <textarea class="ob-input" rows="3" data-media="playlists-${pf.id}" placeholder="Playlist name | https://${pf.id === 'apple' ? 'music.apple.com' : 'open.spotify.com'}/…">${esc((c.playlists || []).filter((p) => p.platform === pf.id).map((p) => `${p.title} | ${p.url}`).join('\n'))}</textarea>
+          <small>One per line: name | https link, up to 6. Delete a line to remove it. None = “Coming soon”.</small></label>`).join('')}
         <div class="adm-field"><span>Colours</span><small>Black / ivory / grey with a lilac accent (from your references). Change these if an official cover or teaser sets a different look.</small></div>
         <div class="adm-grid2">${[['bg', 'Background'], ['surface', 'Cards'], ['ink', 'Text'], ['muted', 'Quiet text'], ['accent', 'Buttons / highlights'], ['love', `${LIB_TEAMS[0].mark} ${LIB_TEAMS[0].short} team`], ['people', '🙈 People Are Blind in Love team']].map(([k, label]) => `
           <label class="adm-field"><span>${label}</span><input class="ob-input" type="color" data-theme="${k}" value="${esc(c.theme[k])}" style="height:44px;padding:4px"></label>`).join('')}</div>
@@ -131,7 +121,7 @@ export function mountLibAdmin(root, call) {
   }
 
   function readPatch() {
-    const patch = { rounds: data.config.rounds.map((r) => ({ ...r })), weights: { ...data.config.weights } }
+    const patch = { rounds: data.config.rounds.map((r) => ({ ...r })) }
     for (const elx of root.querySelectorAll('[data-k]')) {
       if (elx.disabled) continue
       const k = elx.dataset.k
@@ -145,8 +135,7 @@ export function mountLibAdmin(root, call) {
     patch.photos = media('photos').value.split('\n').map((l) => l.trim()).filter(Boolean).map((l, i) => { const [url, credit] = l.split('|').map((x) => x.trim()); return { id: `p${i + 1}`, url, credit: credit || '' } })
     const vs = root.querySelector('[data-venue-stages]')
     if (vs) patch.venueStages = vs.value.split(/[^0-9]+/).filter(Boolean).map(Number)
-    patch.playlists = media('playlists').value.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => { const i = l.lastIndexOf('|'); return i < 0 ? { title: '', url: l } : { title: l.slice(0, i).trim(), url: l.slice(i + 1).trim() } })
-    patch.clip = media('clipUrl').value.trim() ? { url: media('clipUrl').value.trim(), title: media('clipTitle').value.trim(), poster: media('clipPoster').value.trim() || null, kind: media('clipOfficial').checked ? 'official' : 'clip' } : null
+    patch.playlists = PLAYLIST_PLATFORMS.flatMap((pf) => media(`playlists-${pf.id}`).value.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => { const i = l.lastIndexOf('|'); return i < 0 ? { platform: pf.id, title: '', url: l } : { platform: pf.id, title: l.slice(0, i).trim(), url: l.slice(i + 1).trim() } }))
     patch.theme = { ...data.config.theme }
     for (const elx of root.querySelectorAll('[data-theme]')) patch.theme[elx.dataset.theme] = elx.value
     for (const elx of root.querySelectorAll('[data-round]')) {
@@ -229,13 +218,13 @@ export function mountLibAdmin(root, call) {
         <div class="adm-kv">
           <div><span class="k">Last count</span><span class="v">${esc(when(st?.lastOkAt))}</span></div>
           <div><span class="k">Newest play seen</span><span class="v">${esc(when(st?.latestPlayAt))}</span></div>
-          <div><span class="k">♡ streaming points (LIB / Rap Line streams)</span><span class="v">${sum?.teams ? `${sum.teams.love.points} (${sum.teams.love.lib} / ${sum.teams.love.rapline})` : '—'}</span></div>
-          <div><span class="k">🙈 streaming points (LIB / Rap Line streams)</span><span class="v">${sum?.teams ? `${sum.teams.people.points} (${sum.teams.people.lib} / ${sum.teams.people.rapline})` : '—'}</span></div>
+          <div><span class="k">♡ streaming points (LIB streams × 3 + Rap Line sets)</span><span class="v">${sum?.teams ? `${sum.teams.love.points} (${sum.teams.love.lib} × 3 + ${sum.teams.love.sets ?? 0} sets · ${sum.teams.love.rapline} Rap Line streams)` : '—'}</span></div>
+          <div><span class="k">🙈 streaming points (LIB streams × 3 + Rap Line sets)</span><span class="v">${sum?.teams ? `${sum.teams.people.points} (${sum.teams.people.lib} × 3 + ${sum.teams.people.sets ?? 0} sets · ${sum.teams.people.rapline} Rap Line streams)` : '—'}</span></div>
           <div><span class="k">Rows read / matched songs</span><span class="v">${sum?.stats ? `${sum.stats.rowsRead} / ${sum.stats.matched}` : '—'}</span></div>
           <div><span class="k">Copies removed / too-close removed</span><span class="v">${sum?.stats ? `${sum.stats.copiesRemoved} / ${sum.stats.tooCloseRemoved}` : '—'}</span></div>
         </div>
         ${st?.error ? `<p class="adm-note" style="color:#ff8095">Last error: ${esc(st.error)}</p>` : ''}
-        ${(st?.top || []).length ? `<div class="adm-table-wrap" style="margin-top:10px"><table class="adm-table"><thead><tr><th>Agent</th><th>LIB</th><th>Rap</th><th>Pts</th></tr></thead><tbody>${st.top.map((t) => `<tr><td>${esc(t.codename)}<br><small>${esc(t.agentNo)} · ${t.team === 'love' ? '♡' : t.team === 'people' ? '🙈' : 'no side'}</small></td><td>${t.lib}</td><td>${t.rapline}</td><td>${t.points}</td></tr>`).join('')}</tbody></table></div>` : '<p class="adm-note">No event plays counted yet. Counting runs every 5 minutes from release.</p>'}
+        ${(st?.top || []).length ? `<div class="adm-table-wrap" style="margin-top:10px"><table class="adm-table"><thead><tr><th>Agent</th><th>LIB</th><th>Rap streams</th><th>Sets</th><th>Pts</th></tr></thead><tbody>${st.top.map((t) => `<tr><td>${esc(t.codename)}<br><small>${esc(t.agentNo)} · ${t.team === 'love' ? '♡' : t.team === 'people' ? '🙈' : 'no side'}</small></td><td>${t.lib}</td><td>${t.rapline}</td><td>${t.sets ?? 0}</td><td>${t.points}</td></tr>`).join('')}</tbody></table></div>` : '<p class="adm-note">No event plays counted yet. Counting runs every 5 minutes from release.</p>'}
       </section>`
     for (const b of box.querySelectorAll('[data-lr]')) b.onclick = () => { liveRound = Number(b.dataset.lr); paintLive() }
     for (const b of box.querySelectorAll('[data-veto]')) b.onclick = async () => {

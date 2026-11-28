@@ -68,12 +68,14 @@ test('every valid stream counts (no per-agent limit); weights; team totals; lead
   const teams = new Map([['W', 'love'], ...Array.from({ length: 20 }, (_, a) => [`P${a}`, 'people'])])
   const r = tallyEvent({ rows, teams, startSec: START, endSec: END })
   const w = r.agents.get('W')
-  assert.deepEqual([w.lib, w.libCounted, w.points], [400, 400, 800], 'all 400 count, 2 points each')
-  assert.equal(r.summary.teams.love.points, 800)
-  assert.equal(r.summary.teams.people.points, 20 * (20 * 2 + 10))
+  assert.deepEqual([w.lib, w.libCounted, w.points], [400, 400, 1200], 'all 400 count, 3 points each')
+  assert.equal(r.summary.teams.love.points, 1200)
+  // Haegeum alone never completes a set: 0 Rap Line points, streams still tracked.
+  assert.equal(r.summary.teams.people.points, 20 * (20 * 3))
+  assert.equal(r.summary.teams.people.rapline, 200, 'raw Rap Line streams still counted')
+  assert.equal(r.summary.teams.people.sets, 0)
   assert.equal(r.summary.combined.lib, 400 + 400)
-  assert.equal(r.summary.scores.leader, 'people')
-  assert.deepEqual(r.summary.scores, { love: 800, people: 1000, leader: 'people' }, 'streaming points as they are, no scaling')
+  assert.deepEqual(r.summary.scores, { love: 1200, people: 1200, leader: 'tie' }, 'streaming points as they are, no scaling')
 })
 
 test('500, 1,000 and 1,500 valid streams all count; copies and impossible plays still do not', () => {
@@ -88,14 +90,14 @@ test('500, 1,000 and 1,500 valid streams all count; copies and impossible plays 
   rows.push(row('A500', ...LIB, START), row('A500', ...LIB, START + 10))
   const teams = new Map([['A500', 'love'], ['A1000', 'love'], ['A1500', 'people'], ['MIX', 'people']])
   const r = tallyEvent({ rows, teams, startSec: START, endSec: START + 30 * 3600 })
-  assert.deepEqual([r.agents.get('A500').libCounted, r.agents.get('A500').points], [500, 1000], 'copies and too-close plays removed, the rest all count')
-  assert.deepEqual([r.agents.get('A1000').libCounted, r.agents.get('A1000').points], [1000, 2000])
-  assert.deepEqual([r.agents.get('A1500').libCounted, r.agents.get('A1500').points], [1500, 3000])
+  assert.deepEqual([r.agents.get('A500').libCounted, r.agents.get('A500').points], [500, 1500], 'copies and too-close plays removed, the rest all count')
+  assert.deepEqual([r.agents.get('A1000').libCounted, r.agents.get('A1000').points], [1000, 3000])
+  assert.deepEqual([r.agents.get('A1500').libCounted, r.agents.get('A1500').points], [1500, 4500])
   const mix = r.agents.get('MIX')
-  assert.deepEqual([mix.libCounted, mix.rapCounted, mix.points], [600, 400, 600 * 2 + 400 * 1])
-  assert.equal(r.summary.teams.love.points, 1000 + 2000)
-  assert.equal(r.summary.teams.people.points, 3000 + 1600)
-  assert.deepEqual(r.summary.scores, { love: 3000, people: 4600, leader: 'people' })
+  assert.deepEqual([mix.libCounted, mix.rapCounted, mix.sets, mix.points], [600, 400, 0, 600 * 3], '400 Haegeum alone: no set')
+  assert.equal(r.summary.teams.love.points, 1500 + 3000)
+  assert.equal(r.summary.teams.people.points, 4500 + 1800)
+  assert.deepEqual(r.summary.scores, { love: 4500, people: 6300, leader: 'people' })
 })
 
 test('plays by agents without a side still count for invites, not for teams', () => {
@@ -215,4 +217,64 @@ test('referral checks flag (never reject) obvious abuse; genuine friends still c
   // Self-invite (should never be stored, but if it is): flagged, never counted.
   const self = inviteUpdates([{ invitee: 'INV', inviter: 'INV', status: 'pending', attributed_at: new Date(t0).toISOString() }], agents)
   assert.equal(self[0].status, 'flagged'); assert.equal(self[0].points, 0)
+})
+
+// ── Rap Line Side Quest: completed sets (owner, Nov 28) ────────────────
+const HAE = ['Haegeum', 'Agust D']
+const WF = ['Wild Flower (with youjeen)', 'RM, youjeen']
+const KIG = ["Killin' It Girl (feat. GloRilla)", 'j-hope, GloRilla']
+const plays = (agent, song, n, from) => Array.from({ length: n }, (_, i) => row(agent, ...song, from + i * 90))
+
+test('owner example: 10 Love Is Blind + 10 Haegeum / 7 Wild Flower / 5 Killin\' It Girl = 30 + 5 sets = 35', () => {
+  const rows = [...plays('E', LIB, 10, START), ...plays('E', HAE, 10, START + 2000), ...plays('E', WF, 7, START + 4000), ...plays('E', KIG, 5, START + 6000)]
+  const e = tallyEvent({ rows, teams: new Map([['E', 'love']]), startSec: START, endSec: END }).agents.get('E')
+  assert.deepEqual(e.byTrack, { lib: 10, haegeum: 10, wildflower: 7, killin: 5 }, 'every song count still tracked')
+  assert.deepEqual([e.libCounted, e.rapCounted, e.sets, e.points], [10, 22, 5, 35])
+})
+
+test('incomplete sets earn nothing until the missing song arrives; extras carry forward', () => {
+  const two = [...plays('I', HAE, 4, START), ...plays('I', WF, 4, START + 1000)]
+  let a = tallyEvent({ rows: two, teams: new Map(), startSec: START, endSec: END }).agents.get('I')
+  assert.deepEqual([a.rapCounted, a.sets, a.points], [8, 0, 0], 'two of three songs: no set yet')
+  // One Killin' It Girl completes exactly one set; the other 3 + 3 wait.
+  a = tallyEvent({ rows: [...two, ...plays('I', KIG, 1, START + 3000)], teams: new Map(), startSec: START, endSec: END }).agents.get('I')
+  assert.deepEqual([a.sets, a.points], [1, 1])
+  // Three more Killin' It Girl: the carried-forward streams complete sets 2-4.
+  a = tallyEvent({ rows: [...two, ...plays('I', KIG, 4, START + 3000)], teams: new Map(), startSec: START, endSec: END }).agents.get('I')
+  assert.deepEqual([a.sets, a.points], [4, 4])
+  // No cap: 60 full sets.
+  const big = [...plays('B', HAE, 60, START), ...plays('B', WF, 60, START + 6000), ...plays('B', KIG, 60, START + 12000)]
+  assert.equal(tallyEvent({ rows: big, teams: new Map(), startSec: START, endSec: END }).agents.get('B').points, 60)
+})
+
+test('sets are per agent, never pooled across a team', () => {
+  // Three teammates, one Rap Line song each: three songs on the team, zero sets.
+  const rows = [...plays('T1', HAE, 5, START), ...plays('T2', WF, 5, START), ...plays('T3', KIG, 5, START)]
+  const teams = new Map([['T1', 'people'], ['T2', 'people'], ['T3', 'people']])
+  const r = tallyEvent({ rows, teams, startSec: START, endSec: END })
+  assert.equal(r.summary.teams.people.rapline, 15)
+  assert.equal(r.summary.teams.people.sets, 0)
+  assert.equal(r.summary.teams.people.points, 0)
+})
+
+test('a stream reported twice counts once; order of arrival and late arrivals never change the result', () => {
+  const rows = [...plays('D', LIB, 6, START), ...plays('D', HAE, 3, START + 1000), ...plays('D', WF, 3, START + 2000), ...plays('D', KIG, 3, START + 3000)]
+  const base = tallyEvent({ rows, teams: new Map([['D', 'love']]), startSec: START, endSec: END }).agents.get('D')
+  assert.deepEqual([base.lib, base.sets, base.points], [6, 3, 6 * 3 + 3])
+  // The same plays reported again by a second app (and the same app twice).
+  const dupes = [...rows.map((r) => ({ ...r, source: 'listenbrainz' })), ...rows.slice(0, 4)]
+  const d = tallyEvent({ rows: [...rows, ...dupes], teams: new Map([['D', 'love']]), startSec: START, endSec: END }).agents.get('D')
+  assert.deepEqual([d.lib, d.byTrack, d.sets, d.points], [base.lib, base.byTrack, base.sets, base.points], 'copies removed')
+  // Out of order: reversed and shuffled rows give the same counts.
+  const shuffled = [...rows].reverse().sort((x, y) => (x.track_name > y.track_name ? 1 : -1))
+  const o = tallyEvent({ rows: shuffled, teams: new Map([['D', 'love']]), startSec: START, endSec: END }).agents.get('D')
+  assert.deepEqual([o.byTrack, o.points], [base.byTrack, base.points])
+  // Delayed tracking: the first run sees only part; the next run recounts
+  // everything from the source rows, so a late Killin' It Girl completes a set
+  // without anything being counted twice.
+  const early = rows.filter((r) => r.track_name !== KIG[0])
+  const first = tallyEvent({ rows: early, teams: new Map([['D', 'love']]), startSec: START, endSec: END }).agents.get('D')
+  assert.deepEqual([first.sets, first.points], [0, 18])
+  const later = tallyEvent({ rows: [...early, ...rows.filter((r) => r.track_name === KIG[0])], teams: new Map([['D', 'love']]), startSec: START, endSec: END }).agents.get('D')
+  assert.deepEqual([later.sets, later.points], [3, 21])
 })

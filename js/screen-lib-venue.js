@@ -12,7 +12,13 @@ import { feedHtml, wireFeed } from './love-is-blind-venue.js'
 import { fmtLeftShort } from './countdown.js'
 import { hallSvg } from './love-is-blind-hall.js'
 import { teamScores } from './screen-lib-battle.js'
-import { VENUE_STAGES, LIB_TEAMS } from '../supabase/functions/op-reconnect/lib/love-is-blind-rules.js'
+import { PLAYLIST_PLATFORMS, VENUE_STAGES, LIB_TEAMS } from '../supabase/functions/op-reconnect/lib/love-is-blind-rules.js'
+
+// Small monochrome platform marks for the Playlist Corner.
+const PLATFORM_ICON = {
+  spotify: '<svg class="lv-pl-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M7 9.6c3.4-1 7.2-.7 10 .9M7.6 12.6c2.8-.8 5.8-.5 8.2.8M8.2 15.4c2.2-.6 4.4-.4 6.3.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+  apple: '<svg class="lv-pl-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 16.2V8.4l6-1.4v7.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="8.6" cy="16.3" r="1.6" fill="currentColor"/><circle cx="14.6" cy="14.8" r="1.6" fill="currentColor"/></svg>',
+}
 
 const NAMES = { ticket: 'Ticket Counter', playlist: 'Playlist Corner', debate: 'Debate Area', battle: 'Streaming Battle', gda: 'GDA Friend Exchange', invite: 'Invite ARMYs', gifts: 'After-Party Gifts' }
 const ICONS = {
@@ -53,9 +59,7 @@ export function venueSpaces(v, now = serverNow()) {
   s.ticket = has
     ? { st: mood === 'after' ? 'done' : 'open', sub: mood === 'after' ? 'Keepsake' : 'Your pass', copy: mood === 'after' ? 'Your Event Pass stays in your Pack.' : 'Your Event Pass. Share it so your people can find you; it’s kept in your Pack.', act: 'Open my pass', go: 'pass' }
     : { st: 'open', sub: 'Pick a side', copy: 'Pick your side to get your Event Pass. It only takes a few seconds, and it’s yours for the night.', act: 'Get my pass', go: 'choose' }
-  s.playlist = lists.length
-    ? { st: 'open', sub: `${lists.length} playlist${lists.length === 1 ? '' : 's'}`, copy: 'Ready-to-stream playlists made by ARMY playlist makers.', links: lists }
-    : { st: 'locked', sub: 'Coming soon', copy: 'Playlists coming soon. Ready-to-stream playlists made by ARMY playlist makers will be here.' }
+  s.playlist = { st: lists.length ? 'open' : 'locked', sub: lists.length ? `${lists.length} playlist${lists.length === 1 ? '' : 's'}` : 'Coming soon', copy: '', platforms: PLAYLIST_PLATFORMS.map((pf) => ({ ...pf, links: lists.filter((p) => p.platform === pf.id) })) }
   if (mood === 'pre') s.debate = { st: 'locked', sub: `Round 1 · ${clock(r1.opensAt)}`, copy: `Two sides, facing each other across the aisle. Round 1 opens at ${at(r1.opensAt).ist}; each side bans words for the other an hour before.`, act: 'Enter Debate Room', go: 'room' }
   else if (rounds.live && v.debate?.room) s.debate = { st: 'live', sub: `Round ${rounds.live.n}`, copy: 'Both sides are in. Make your case, and mind the forbidden words: SPLASH costs your side a point.', act: 'Enter Debate Room', go: 'room' }
   else if (rounds.live) s.debate = { st: 'locked', sub: `Round ${rounds.live.n} soon`, copy: `Round ${rounds.live.n} is about to open.`, act: 'Enter Debate Room', go: 'room' }
@@ -205,7 +209,11 @@ function openSpace(id, { keep = false } = {}) {
   const label = { open: 'Open', live: 'Live now', locked: 'Later', done: 'After-party', new: 'After-party' }[sp.st]
   const html = `
     <div class="lv-pv-top"><div><h3>${esc(NAMES[id])}</h3><span class="lv-pv-st is-${sp.st}">${esc(label)} · ${esc(sp.sub)}</span></div><button type="button" class="lv-pv-x" aria-label="Close">✕</button></div>
-    <p>${esc(sp.copy)}</p>
+    ${sp.copy ? `<p>${esc(sp.copy)}</p>` : ''}
+    ${sp.platforms ? sp.platforms.map((pf) => `<div class="lv-pl">
+      <p class="lv-pl-h">${PLATFORM_ICON[pf.id] || ''}${esc(pf.label)}</p>
+      ${pf.links.length ? `<div class="lv-pv-links">${pf.links.map((p) => `<a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">${esc(p.title)} <span aria-hidden="true">↗</span></a>`).join('')}</div>` : '<p class="lv-pl-soon">Coming soon</p>'}
+    </div>`).join('') : ''}
     ${sp.links ? `<div class="lv-pv-links">${sp.links.map((p) => `<a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">${esc(p.title)} <span aria-hidden="true">↗</span></a>`).join('')}</div>` : ''}
     ${sp.act ? `<button type="button" class="lib-btn lib-btn--primary lv-pv-go">${esc(sp.act)} →</button>` : ''}`
   if (keep && pv.dataset.html === html && pv.classList.contains('is-open')) return
@@ -221,14 +229,18 @@ function openSpace(id, { keep = false } = {}) {
 // "At the venue": the latest 3 lines; "See more" opens the rest.
 const FEED_SHOWN = 3
 let feedOpen = false
+// Lines already shown: only new ones get the short entrance.
+let feedSeen = new Set()
+const feedKey = (l) => `${l.kind}|${l.at}|${l.text}`
 function paintFeed() {
   const news = root.querySelector('[data-lv="feed"]')
   libCall('getLibParty').then((r) => {
     if (!r?.success || !news.isConnected) return
     const all = r.feed || []
     const list = feedOpen ? all : all.slice(0, FEED_SHOWN)
-    news.innerHTML = feedHtml(list) + (all.length > FEED_SHOWN
-      ? `<button type="button" class="lv-feed-more" aria-expanded="${feedOpen}">${feedOpen ? 'Show less' : `See more (${all.length - FEED_SHOWN})`}</button>` : '')
+    news.innerHTML = feedHtml(list, (l) => !feedSeen.has(feedKey(l))) + (all.length > FEED_SHOWN
+      ? `<div class="lv-feed-more-row"><button type="button" class="lv-feed-more" aria-expanded="${feedOpen}">${feedOpen ? 'Show less' : `${all.length - FEED_SHOWN} more moment${all.length - FEED_SHOWN === 1 ? '' : 's'}`}</button></div>` : '')
+    for (const l of list) feedSeen.add(feedKey(l))
     wireFeed(news)
     const more = news.querySelector('.lv-feed-more')
     if (more) more.onclick = () => { feedOpen = !feedOpen; paintFeed() }
@@ -251,7 +263,7 @@ export function renderLibVenue(scene) {
     <section class="lv-result" data-lv="result" hidden></section>
     <div class="lv-hall-wrap" data-lv="hall-wrap"><div class="lv-hall" data-lv="hall"></div></div>
     <div class="lv-hint"><span>Tap a space</span><span class="lv-legend"><em><i></i>Open</em><em class="is-live"><i></i>Live</em><em class="is-later"><i></i>Later</em></span></div>
-    <section class="lv-feed-box"><p class="lib-eyebrow">At the venue</p><div data-lv="feed"><p class="lib-venue-empty">Loading…</p></div></section>
+    <section class="lv-feed-box"><div class="lv-feed-head"><span class="lv-feed-dot" aria-hidden="true"></span><p class="lib-eyebrow">At the venue</p></div><div data-lv="feed"><p class="lib-venue-empty">Loading…</p></div></section>
 `
   // The preview card lives on <body>: the screen's entry animation makes it
   // a containing block, which would pin a fixed card to the screen instead.
@@ -290,6 +302,7 @@ export function teardownLibVenue() {
   unsub?.(); unsub = null
   picked = null
   feedOpen = false
+  feedSeen = new Set()
   pv?.remove(); pv = null
   if (root) document.body.classList.remove('lib-on')
   root = null

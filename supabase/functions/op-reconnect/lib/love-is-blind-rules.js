@@ -15,10 +15,15 @@
 // debate points already have the forbidden-word penalties taken off. Added
 // up directly: no scaling, no 70 / 30 weighting, no maximum anywhere.
 //
-// Streaming. Each agent's event points = 2 × Love Is Blind streams
-//   + 1 × Rap Line focus streams (no per-agent limit). Only HT-tracked streams
-//   inside the window (Dec 3 14:30 → Dec 4 05:30 IST), after cross-feed copy
-//   removal, count. A team's streaming points are the sum over its members.
+// Streaming (owner, Nov 28). Each agent's event points =
+//   3 × Love Is Blind streams
+//   + 1 × completed Rap Line sets — one set = one valid stream each of
+//     Haegeum, Wild Flower and Killin' It Girl, so sets = the LOWEST of the
+//     agent's three song counts (the rest carry forward to the next set).
+//   No per-agent limit. Sets are per agent, never pooled across a team. Only
+//   HT-tracked streams inside the window (Dec 3 14:30 → Dec 4 05:30 IST),
+//   after cross-feed copy removal, count. A team's streaming points are the
+//   sum over its members.
 //
 // Debate. Each round: the winner gets +10, a tie gives +5 each. A team's rate = agents with at least one
 //   qualifying argument that round ÷ the team's members who had chosen by
@@ -62,7 +67,9 @@ export const LIB_INVITE = Object.freeze({
   // not the song; the streaming battle is a team effort, not a challenge.
   short: Object.freeze({
     lead: 'Celebrate Jungkook’s Love Is Blind with us on December 3!',
-    body: `A virtual ARMY party with a live debate inspired by the RUN BTS debate episode, a team streaming battle, ARMY-made playlists${INVITE_BADGES ? ' and virtual badges' : ''}.`,
+    // Owner's wording (Nov 28). `highlight` is shown in bold on the pass.
+    body: `A virtual ARMY party with a RUN BTS-inspired live debate, team streaming battle, ARMY-made playlists${INVITE_BADGES ? ', a chance to get more ARMY friends on CHOEAEDOL, and virtual badges' : ' and a chance to get more ARMY friends on CHOEAEDOL'}.`,
+    highlight: 'get more ARMY friends on CHOEAEDOL',
     cta: 'Scan to join the party!',
   }),
   long: Object.freeze({
@@ -108,7 +115,8 @@ export const LIB_DEFAULTS = Object.freeze({
   // Live debate stays shut until the owner turns it on (Phase 2), so the
   // pre-event release can never open a room early.
   debateEnabled: false,
-  weights: { lib: 2, rapline: 1 },
+  // Fixed (owner, Nov 28): a saved config can't change them.
+  weights: { lib: 3, set: 1 },
   minParticipantsToWin: 3,
   // Forbidden-word suggestions open this long before each round (never
   // before the previous round has closed).
@@ -143,8 +151,8 @@ export function libPhotos(raw) {
   return raw.map((p, i) => ({ id: String(p?.id || `p${i + 1}`).replace(/[^a-z0-9_-]/gi, '').slice(0, 24) || `p${i + 1}`, url: HTTPS(p?.url), credit: String(p?.credit || '').slice(0, 60) }))
     .filter((p) => p.url).slice(0, MAX_PHOTOS)
 }
-/** Streaming playlists for the venue's "get ready" list: links the admin
- *  adds (https only), shown as-is. None = "Coming soon". */
+/** Playlist Corner links the admin adds (https only), grouped by platform
+ *  (Spotify / Apple Music). A platform with none shows "Coming soon". */
 // ── The venue, like the City, builds up as real things happen ─────────
 // Stage = how many agents have their pass. Never time-based, never faked.
 export const VENUE_STAGES = Object.freeze([
@@ -168,11 +176,20 @@ export function venueStage(passes, cfg) {
   return { level, label: VENUE_STAGES[level].label, next: level < t.length ? { at: t[level], label: VENUE_STAGES[level + 1].label } : null }
 }
 
+// Playlist Corner: links grouped by platform, up to MAX_PLAYLISTS each.
+export const PLAYLIST_PLATFORMS = Object.freeze([
+  Object.freeze({ id: 'spotify', label: 'Spotify Playlists' }),
+  Object.freeze({ id: 'apple', label: 'Apple Music Playlists' }),
+])
 export const MAX_PLAYLISTS = 6
+const platformOf = (p, url) => {
+  if (PLAYLIST_PLATFORMS.some((x) => x.id === p?.platform)) return p.platform
+  return /^https:\/\/([a-z0-9-]+\.)*music\.apple\.com\//i.test(url) ? 'apple' : 'spotify'
+}
 export function libPlaylists(raw) {
   if (!Array.isArray(raw)) return []
-  return raw.map((p) => ({ title: String(p?.title || '').trim().slice(0, 60), url: HTTPS(p?.url) }))
-    .filter((p) => p.url).map((p) => ({ ...p, title: p.title || 'Playlist' })).slice(0, MAX_PLAYLISTS)
+  const all = raw.map((p) => { const url = HTTPS(p?.url); return { platform: platformOf(p, url), title: String(p?.title || '').trim().slice(0, 60) || 'Playlist', url } }).filter((p) => p.url)
+  return PLAYLIST_PLATFORMS.flatMap((x) => all.filter((p) => p.platform === x.id).slice(0, MAX_PLAYLISTS))
 }
 export const CLIP_KINDS = Object.freeze(['official', 'clip'])
 /** The Watch section: a link (YouTube plays inline after a tap; anything
@@ -228,7 +245,7 @@ export function libConfig(raw) {
     trackingEndsAt: new Date(ISO_OK(v.trackingEndsAt) ? v.trackingEndsAt : d.trackingEndsAt).toISOString(),
     rounds,
     debateEnabled: v.debateEnabled === true,
-    weights: { lib: int(v.weights?.lib, d.weights.lib, 0, 10), rapline: int(v.weights?.rapline, d.weights.rapline, 0, 10) },
+    weights: { ...d.weights },
     minParticipantsToWin: int(v.minParticipantsToWin, d.minParticipantsToWin, 1, 50),
     forbiddenWords: v.forbiddenWords !== false,
     wordPickMinutes: int(v.wordPickMinutes, d.wordPickMinutes, 5, 120),
@@ -313,13 +330,24 @@ export function choiceInTime(deadlineIso, now = Date.now()) {
 
 // ── Streaming ──────────────────────────────────────────────────────────
 
+export const RAPLINE_SONGS = Object.freeze(['haegeum', 'wildflower', 'killin'])
+const count = (x) => Math.max(0, Math.floor(Number(x) || 0))
+
+/** Completed Rap Line sets: one valid stream of each of the three songs per
+ *  set → the lowest of the three counts. One agent's own counts only. */
+export function raplineSets(byTrack) {
+  return Math.min(...RAPLINE_SONGS.map((id) => count(byTrack?.[id])))
+}
+
 /** One agent's event points from their counted streams. Every valid stream
- *  counts (no per-agent limit since 2026-11-28); copies and impossible plays
- *  are already removed by the tally before this. */
-export function agentStreamPoints({ lib = 0, rapline = 0 } = {}, cfg = libConfig(null)) {
-  const libCounted = Math.max(0, Math.floor(Number(lib) || 0))
-  const rapCounted = Math.max(0, Math.floor(Number(rapline) || 0))
-  return { libCounted, rapCounted, points: libCounted * cfg.weights.lib + rapCounted * cfg.weights.rapline }
+ *  counts (no per-agent limit); copies and impossible plays are already
+ *  removed by the tally before this. → raw counts kept apart from points:
+ *  libCounted / rapCounted are streams, sets are completed Rap Line sets. */
+export function agentStreamPoints({ lib = 0, byTrack = {} } = {}, cfg = libConfig(null)) {
+  const libCounted = count(lib)
+  const rapCounted = RAPLINE_SONGS.reduce((s, id) => s + count(byTrack?.[id]), 0)
+  const sets = raplineSets(byTrack)
+  return { libCounted, rapCounted, sets, points: libCounted * cfg.weights.lib + sets * cfg.weights.set }
 }
 
 // Debate round points: winner +10, tie +5 each.
@@ -327,7 +355,8 @@ export const ROUND_POINTS = Object.freeze({ win: 10, tie: 5 })
 const whole = (x) => Math.max(0, Math.round(Number(x) || 0))
 
 /** { love, people } event points → each team's streaming points (as they
- *  are: 2 per Love Is Blind stream + 1 per Rap Line stream) and the leader. */
+ *  are: 3 per Love Is Blind stream + 1 per completed Rap Line set) and the
+ *  leader. */
 export function streamingScores(points) {
   const a = whole(points.love)
   const b = whole(points.people)

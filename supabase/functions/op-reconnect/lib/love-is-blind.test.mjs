@@ -2,7 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  libConfig, eventPhase, countdownOf, roundsAt, teamPickOpen, choiceInTime, agentStreamPoints,
+  libConfig, eventPhase, countdownOf, roundsAt, teamPickOpen, choiceInTime, agentStreamPoints, raplineSets,
   streamingScores, debateRound, overallScores, invitePoints, inviteQualifies, isQualifyingArgument,
   checkChoeaedolName, cleanInviteCode, newInviteCode, timeLabels, splitDuration, CHOICE_SECONDS,
 } from './love-is-blind-rules.js'
@@ -66,7 +66,7 @@ test('bad admin values fall back to defaults', () => {
   assert.equal(c.releaseAt, new Date('2026-12-03T14:30:00+05:30').toISOString())
   assert.equal(c.rounds[0].minutes, 12)
   assert.equal(c.rounds[1].opensAt, new Date('2026-12-03T20:30:00+05:30').toISOString())
-  assert.equal('caps' in c, false, 'no per-agent stream limit any more'); assert.equal(c.weights.lib, 2)
+  assert.equal('caps' in c, false, 'no per-agent stream limit any more'); assert.deepEqual(c.weights, { lib: 3, set: 1 }, 'fixed: a saved value is ignored')
   assert.equal(c.debateEnabled, false, 'the live debate is off unless switched on')
 })
 
@@ -88,15 +88,17 @@ test('seven-second window with a short grace', () => {
 
 // ── Scoring ──────────────────────────────────────────────────────────
 
-test('streaming points: Love Is Blind × 2 + Rap Line × 1, every valid stream, no per-agent limit', () => {
-  assert.deepEqual(agentStreamPoints({ lib: 40, rapline: 10 }), { libCounted: 40, rapCounted: 10, points: 90 })
-  assert.deepEqual(agentStreamPoints({ lib: 150, rapline: 150 }), { libCounted: 150, rapCounted: 150, points: 450 })
-  assert.deepEqual(agentStreamPoints({ lib: 900, rapline: 900 }), { libCounted: 900, rapCounted: 900, points: 2700 }, 'past the old 150 + 150')
-  assert.deepEqual(agentStreamPoints({ lib: 1000, rapline: 0 }).points, 2000)
-  assert.equal(agentStreamPoints({ lib: -3, rapline: 0 }).points, 0)
-  assert.equal(agentStreamPoints({ lib: 2.7, rapline: 'x' }).points, 4)
-  // Saved configs from before still load (an old caps field is simply ignored).
-  assert.equal(agentStreamPoints({ lib: 400, rapline: 0 }, libConfig({ caps: { lib: 150, rapline: 150 } })).points, 800)
+test('streaming points: Love Is Blind × 3 + 1 per completed Rap Line set, no per-agent limit', () => {
+  const bt = (h, w, k) => ({ haegeum: h, wildflower: w, killin: k })
+  assert.deepEqual(agentStreamPoints({ lib: 10, byTrack: bt(10, 7, 5) }), { libCounted: 10, rapCounted: 22, sets: 5, points: 35 }, 'owner example')
+  assert.deepEqual(agentStreamPoints({ lib: 0, byTrack: bt(9, 9, 0) }), { libCounted: 0, rapCounted: 18, sets: 0, points: 0 }, 'incomplete')
+  assert.deepEqual(agentStreamPoints({ lib: 900, byTrack: bt(300, 300, 300) }).points, 2700 + 300, 'no limit')
+  assert.equal(agentStreamPoints({ lib: 1000 }).points, 3000)
+  assert.equal(agentStreamPoints({ lib: -3, byTrack: bt(-1, 2, 2) }).points, 0)
+  assert.equal(agentStreamPoints({ lib: 2.7, byTrack: bt('x', 1, 1) }).points, 6)
+  assert.equal(raplineSets(bt(4, 2, 3)), 2); assert.equal(raplineSets(null), 0)
+  // Old saved configs can't bring back +2 / +1 per stream, or caps.
+  assert.equal(agentStreamPoints({ lib: 400, byTrack: bt(5, 5, 5) }, libConfig({ caps: { lib: 150 }, weights: { lib: 2, rapline: 1 } })).points, 1205)
 })
 
 test('streaming: team points as they are (no scaling), leader by points', () => {

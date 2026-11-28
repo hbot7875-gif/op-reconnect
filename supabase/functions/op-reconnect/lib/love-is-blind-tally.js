@@ -17,7 +17,8 @@
 //      one "day" and no pair is split at midnight;
 //   3. plays closer than MIN_GAP_SEC to the previous counted event play are
 //      dropped (one phone plays one song at a time);
-//   4. weights from the config → event points (every valid stream counts).
+//   4. points: 3 per Love Is Blind stream + 1 per completed Rap Line set
+//      (lowest of the three Rap Line song counts), every valid stream counts.
 import { copyIndexes } from './listen-copies.ts'
 import { agentStreamPoints, streamingScores, inviteQualifies, libConfig, teamInvitePoints } from './love-is-blind-rules.js'
 
@@ -92,23 +93,24 @@ export function tallyEvent({ rows, teams, cfg = libConfig(null), startSec, endSe
     for (const p of k.plays) byTrack[p.track]++
     const lib = byTrack.lib
     const rapline = byTrack.haegeum + byTrack.wildflower + byTrack.killin
-    const pts = agentStreamPoints({ lib, rapline }, cfg)
+    const pts = agentStreamPoints({ lib, byTrack }, cfg)
     agents.set(agentNo, {
       agentNo, team: teams.get(agentNo) || null, lib, rapline, byTrack,
-      libCounted: pts.libCounted, rapCounted: pts.rapCounted, points: pts.points,
+      libCounted: pts.libCounted, rapCounted: pts.rapCounted, sets: pts.sets, points: pts.points,
       plays: k.plays.length, times: k.plays.map((p) => [p.track, p.listened_at]),
     })
   }
-  const teamsOut = { love: { points: 0, lib: 0, rapline: 0, agents: 0 }, people: { points: 0, lib: 0, rapline: 0, agents: 0 } }
-  const combined = { lib: 0, rapline: 0 }
+  const teamsOut = { love: { points: 0, lib: 0, rapline: 0, sets: 0, agents: 0 }, people: { points: 0, lib: 0, rapline: 0, sets: 0, agents: 0 } }
+  const combined = { lib: 0, rapline: 0, sets: 0 }
   const byTrack = { lib: 0, haegeum: 0, wildflower: 0, killin: 0 }
   for (const a of agents.values()) {
     combined.lib += a.lib
     combined.rapline += a.rapline
+    combined.sets += a.sets
     for (const id of TRACK_IDS) byTrack[id] += a.byTrack[id]
     if (!a.team) continue
     const t = teamsOut[a.team]
-    t.points += a.points; t.lib += a.lib; t.rapline += a.rapline; t.agents += 1
+    t.points += a.points; t.lib += a.lib; t.rapline += a.rapline; t.sets += a.sets; t.agents += 1
   }
   const scores = streamingScores({ love: teamsOut.love.points, people: teamsOut.people.points })
   return {

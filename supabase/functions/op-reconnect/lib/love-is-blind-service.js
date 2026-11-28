@@ -355,7 +355,7 @@ export function createLibService(store, clock = () => Date.now()) {
     }
   }
 
-  const ADMIN_KEYS = ['enabled', 'popup', 'debateEnabled', 'releaseAt', 'trackingEndsAt', 'rounds', 'weights', 'minParticipantsToWin', 'forbiddenWords', 'wordPickMinutes', 'invite', 'theme', 'photos', 'playlists', 'venueStages', 'clip']
+  const ADMIN_KEYS = ['enabled', 'popup', 'debateEnabled', 'releaseAt', 'trackingEndsAt', 'rounds', 'minParticipantsToWin', 'forbiddenWords', 'wordPickMinutes', 'invite', 'theme', 'photos', 'playlists', 'venueStages', 'clip']
 
   /** Merge a patch into the saved config. Only known keys; the result is
    *  run through libConfig so nothing malformed is ever stored. */

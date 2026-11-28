@@ -26,6 +26,7 @@ create table if not exists public.rc_lib_recap (
   team          text check (team in ('love', 'people')),
   lib           integer not null default 0,
   rapline       integer not null default 0,
+  rap_sets      integer not null default 0,  -- completed Rap Line sets (3 songs each)
   points        integer not null default 0,
   argued        smallint[] not null default '{}',
   invites       integer not null default 0,

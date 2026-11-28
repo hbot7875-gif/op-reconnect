@@ -293,24 +293,24 @@ test('GDA works with the event switched off (independent of it)', async () => {
   assert.equal((await svc.friendMark({ agentNo: 'L0', memberKey: found.items[0].memberKey, on: true })).success, true)
 })
 
-test('venue playlists: admin links only, https, titled, max 6; none = coming soon', async () => {
-  const { libPlaylists } = await import('./love-is-blind-rules.js')
+test('Playlist Corner: links by platform (Spotify / Apple Music), https only, titled, max 6 each', async () => {
+  const { libPlaylists, PLAYLIST_PLATFORMS } = await import('./love-is-blind-rules.js')
+  assert.deepEqual(PLAYLIST_PLATFORMS.map((p) => p.label), ['Spotify Playlists', 'Apple Music Playlists'])
   assert.deepEqual(libPlaylists(null), [])
   const out = libPlaylists([
-    { title: 'Love Is Blind focus', url: 'https://open.spotify.com/playlist/abc' },
+    { platform: 'spotify', title: 'LIB by ARMY', url: 'https://open.spotify.com/playlist/abc' },
     { title: 'Not https', url: 'http://example.com/x' },
     { title: 'Script', url: 'javascript:alert(1)' },
     { url: 'https://music.apple.com/x' },
-    ...Array.from({ length: 8 }, (_, i) => ({ title: `L${i}`, url: `https://open.spotify.com/playlist/${i}` })),
+    ...Array.from({ length: 8 }, (_, i) => ({ platform: 'spotify', title: `S${i}`, url: `https://open.spotify.com/playlist/${i}` })),
+    ...Array.from({ length: 3 }, (_, i) => ({ platform: 'apple', title: `A${i}`, url: `https://music.apple.com/playlist/${i}` })),
   ])
-  assert.equal(out.length, 6)
-  assert.deepEqual(out[0], { title: 'Love Is Blind focus', url: 'https://open.spotify.com/playlist/abc' })
-  assert.equal(out[1].title, 'Playlist', 'untitled link gets a plain title')
+  const by = (id) => out.filter((p) => p.platform === id)
+  assert.equal(by('spotify').length, 6, 'six per platform at most')
+  assert.equal(by('apple').length, 4, 'an Apple Music link without a platform is recognised')
+  assert.deepEqual(out[0], { platform: 'spotify', title: 'LIB by ARMY', url: 'https://open.spotify.com/playlist/abc' })
+  assert.equal(by('apple')[0].title, 'Playlist', 'untitled link gets a plain title')
   assert.ok(out.every((p) => p.url.startsWith('https://')))
-  const { svc, store } = await event()
-  assert.equal((await svc.adminSetConfig({ patch: { playlists: [{ title: 'Focus', url: 'https://open.spotify.com/playlist/abc' }] } })).success, true)
-  assert.deepEqual((await svc.getEvent({ agentNo: 'L0' })).config.playlists, [{ title: 'Focus', url: 'https://open.spotify.com/playlist/abc' }])
-  assert.equal(store.s.cfg.playlists.length, 1)
 })
 
 test('invitation: one wording; badges in both versions or neither; X version fits', async () => {
@@ -324,8 +324,12 @@ test('invitation: one wording; badges in both versions or neither; X version fit
   assert.match(LIB_INVITE.short.body, /team streaming battle, ARMY-made playlists/)
   assert.ok(!/create your playlist|get your playlists/i.test(LIB_INVITE.short.body + LIB_INVITE.long.body))
   assert.ok(!/choeaedol\s*[:·]\s*\w/i.test(msg), 'no username in an invitation')
-  // X: short version + hashtags + a t.co link (23) within 280.
-  const x = `${LIB_INVITE.title} ${LIB_INVITE.short.lead} ${LIB_INVITE.short.body} #LoveIsBlind #JungKook`
+  // Owner's pass wording (Nov 28); the CHOEAEDOL part is bold on the pass.
+  assert.equal(LIB_INVITE.short.body, `A virtual ARMY party with a RUN BTS-inspired live debate, team streaming battle, ARMY-made playlists${INVITE_BADGES ? ', a chance to get more ARMY friends on CHOEAEDOL, and virtual badges' : ' and a chance to get more ARMY friends on CHOEAEDOL'}.`)
+  assert.ok(LIB_INVITE.short.body.includes(LIB_INVITE.short.highlight))
+  // X (the card image already says YOU'RE INVITED): short version +
+  // hashtags + a t.co link (23) within 280.
+  const x = `${LIB_INVITE.short.lead} ${LIB_INVITE.short.body} #LoveIsBlind #JungKook`
   assert.ok([...x].length + 24 <= 280, `X text is ${[...x].length}`)
 })
 
@@ -338,7 +342,7 @@ test('names: IS LOVE BLIND? with ♡ Love Is FR Blind / 🙈 People Are Blind in
   // The song keeps its name; invitations say which RUN BTS they mean.
   assert.match(R.inviteMessage(), /release of Love Is Blind \(feat\. Jung Kook\)/)
   assert.match(R.inviteMessage(), /live debate inspired by the RUN BTS debate episode/)
-  assert.ok(R.LIB_INVITE.short.body.includes('live debate inspired by the RUN BTS debate episode'))
+  assert.ok(R.LIB_INVITE.short.body.includes('RUN BTS-inspired live debate'))
   const { classifyPlay } = await import('./love-is-blind-tally.js')
   assert.equal(classifyPlay('Love Is Blind (feat. Jung Kook)', 'CODE KUNST'), 'lib', 'track matching untouched')
   assert.equal(R.REACTIONS.includes('👀'), true, 'the 👀 chat reaction is a reaction, not a team')
