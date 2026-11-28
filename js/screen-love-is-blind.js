@@ -6,7 +6,6 @@
 // and the debate room show their schedule and rules until they open.
 import { el, esc, toast } from './state.js'
 import { goLibVenue, goLibDebate } from './router.js'
-import { WHY_SONGS_HTML } from './love-is-blind-venue.js'
 import {
   loadLib, libView, onLibChange, libCall, patchLib, serverNow, liveCountdown, liveRounds,
   timeLine, dayLabel, at, pad, team as teamOf, wordPickOpenNow,
@@ -258,9 +257,104 @@ function teamSplit(v) {
 }
 
 /** Collapsed detail, so the important part stays up front. */
-function howItWorks(items) {
-  return `<details class="lib-card lib-how"><summary>How it works</summary><ul class="lib-rules">${items.map((x) => `<li>${x}</li>`).join('')}</ul></details>`
-}
+// Invite tab · "How Invites Work ♡" — the owner's wording (Nov 29).
+const INVITE_HOW = `<details class="lib-card lib-how lib-how-invite"><summary>How Invites Work ♡</summary>
+  <div class="lib-how-body">
+    <h4>1. Invite ARMYs</h4>
+    <p>Share your personal invite link and bring new ARMYs to the party!</p>
+    <h4>2. Earn +1 point for your team</h4>
+    <p>Your invite counts when your friend:</p>
+    <ul>
+      <li>Joins HopeTrackers through your link.</li>
+      <li>Completes 5 valid streams from any of the 4 event songs, including at least 1 Love Is Blind stream.</li>
+    </ul>
+    <p>They can repeat songs! They don't need to stream five different tracks.</p>
+    <p class="lib-how-total">Every qualified invite = +1 team point. No limits!</p>
+    <h4>3. Which team gets the point?</h4>
+    <p>Your team gets the point, even if your friend joins the opposite team.</p>
+    <h4>4. A few rules</h4>
+    <ul>
+      <li>Each new ARMY can count toward only one person's invite points.</li>
+      <li>Link clicks alone don't earn points.</li>
+      <li>Existing members, self-invites and duplicate accounts don't count.</li>
+    </ul>
+    <p class="lib-how-total">Bring more ARMYs, stream together and help your team win! 💜</p>
+  </div>
+</details>`
+
+// Debate tab · "How the Debate Works 💦" — the owner's wording (Nov 29).
+const DEBATE_HOW = `<details class="lib-card lib-how lib-how-debate"><summary>How the Debate Works 💦</summary>
+  <div class="lib-how-body">
+    <h4>1. Win points for your team</h4>
+    <ul>
+      <li>Win a round: +10 team points</li>
+      <li>Tie: +5 points for both teams</li>
+      <li>The team with the higher percentage of members participating wins.</li>
+      <li>At least 3 members must argue for a team to win.</li>
+    </ul>
+    <h4>2. Join the debate</h4>
+    <ul>
+      <li>Each round lasts 12 minutes.</li>
+      <li>Argue as much as you want!</li>
+      <li>Send a proper sentence (at least 12 characters).</li>
+      <li>Each member counts once per round, no matter how many messages they send.</li>
+      <li>Copied, emoji-only or removed messages don't count.</li>
+      <li>Slow mode keeps the chat from getting too crowded.</li>
+    </ul>
+    <h4>3. Watch out for forbidden words!</h4>
+    <ul>
+      <li>Before each round, your team votes for a word the other team can't say.</li>
+      <li>The word with the most votes is chosen.</li>
+      <li>Say your team's forbidden word and get SPLASHED! 💦</li>
+      <li>Each SPLASH costs your team −1 debate point, up to 3 penalties per member per round.</li>
+      <li>Your XP and streaming points are safe. You can keep debating!</li>
+    </ul>
+    <h4>4. Keep it fun ♡</h4>
+    <p>Debate the topic, not each other. No harassment, slurs or sharing personal information.</p>
+    <p>See something inappropriate? Tap ⋯ on the message to report it.</p>
+    <p class="lib-how-total">Remember: More teammates participating helps your team win. Sending more messages yourself doesn't increase your team's participation score.</p>
+  </div>
+</details>`
+
+// Battle tab · "How it works ♡" — the owner's wording (Nov 29).
+const BATTLE_HOW = `<details class="lib-card lib-how lib-how-battle"><summary>How it works ♡</summary>
+  <div class="lib-how-body">
+    <p class="lib-how-lead">The team with the most points wins!</p>
+    <h4>🎵 Streaming Battle</h4>
+    <ul>
+      <li>Love Is Blind: +3 points per valid stream.</li>
+      <li>Rap Line Side Quest: +1 point when you stream all three songs once — Haegeum, Wild Flower and Killin' It Girl.</li>
+      <li>Complete the three-song set again to earn another point. Extra streams carry over to your next set.</li>
+      <li>Every valid stream counts. No limits!</li>
+    </ul>
+    <h4>💬 Live Debate</h4>
+    <ul>
+      <li>Win a round: +10 points</li>
+      <li>Tie: +5 points for each team</li>
+      <li>Say a forbidden word: SPLASH! −1 debate point</li>
+    </ul>
+    <h4>♡ Invite ARMYs</h4>
+    <p>Each qualified invite earns +1 point for your team. No invite limit!</p>
+    <p class="lib-how-total">Final team score = Streaming + Debate + Invite points.</p>
+    <div class="lv-why">
+      <p class="lv-why-h">Why these songs? ♡</p>
+      <p>This is a one-day event to celebrate Jungkook's Love Is Blind release, with a small Rap Line side quest.</p>
+      <p>ARMYs can absolutely include ARIRANG and other BTS songs in their playlists! Event points are only for the featured tracks, not a restriction on what to stream. 💜</p>
+      <p>An ARMY-only event. We support all seven members here.</p>
+    </div>
+    <h4>When does it count?</h4>
+    <p>Dec 3, 2:30 PM – Dec 4, 5:30 AM IST.</p>
+    <h4>How are streams counted?</h4>
+    <ul>
+      <li>HopeTrackers counts streams from your linked tracking apps.</li>
+      <li>The same stream reported by multiple apps counts only once.</li>
+      <li>Only one song can be streamed at a time per account.</li>
+      <li>Scores update about every 5 minutes.</li>
+      <li>Some streams may arrive late, so final results are announced after counting is complete.</li>
+    </ul>
+    <p class="lib-how-fine">HT-tracked streams aren't official Spotify chart numbers. The community streaming goal is a fan target, not an official forecast.</p>
+  </div>
+</details>`
 
 function trackList(v) {
   const w = v.config.weights
@@ -370,15 +464,7 @@ function battlePanel(v) {
       <p class="lib-eyebrow">Community goal · first day</p>
       <p class="lib-goal-n">${esc(v.config.ambition.firstDay)} <small>Global Spotify streams · stretch ${esc(v.config.ambition.stretch)}</small></p>
     </section>
-    ${howItWorks([
-      '<b>Team score = streaming points + debate points + invite points.</b> Streaming: Love Is Blind +3 for every valid HT-tracked stream; Rap Line Side Quest +1 for every completed set of Haegeum, Wild Flower and Killin’ It Girl. Debate: +10 for each round your side wins, +5 each for a tie, −1 for each SPLASH (debate points never below 0). Invites: +1 for each qualified invite. No limits anywhere.',
-      `<b>Every valid stream counts.</b> Love Is Blind = +${v.config.weights.lib} a stream. Rap Line Side Quest = +${v.config.weights.set} for each completed set: one stream each of Haegeum, Wild Flower and Killin’ It Girl. Extra streams of one song wait for the next set; sets are counted for each agent, not pooled across the team. No limit on either.`,
-      WHY_SONGS_HTML,
-      `<b>Window:</b> ${esc(timeLine(v.config.releaseAt))} until ${esc(at(v.config.trackingEndsAt).ist)} (${esc(dayLabel(v.config.trackingEndsAt))}).`,
-      '<b>HT-tracked streams</b> come from the apps you linked (ListenBrainz, Musicat, stats.fm, Pano, Web Scrobbler). A stream reported by two apps counts once, and one account streams one song at a time. These are HopeTrackers numbers, not official Spotify chart numbers.',
-      'Counts refresh about every 5 minutes. Some apps report late, so numbers can still grow after the window ends.',
-      'The community goal is a fan target, not a forecast or an HT number. The winner is announced after late streams have arrived.',
-    ])}`
+    ${BATTLE_HOW}`
 }
 
 // ── Debate ───────────────────────────────────────────────────────────
@@ -452,14 +538,7 @@ function debatePanel(v) {
         ${roundResult(ds.get(x.n), v.me.team)}
       </li>`
     }).join('')}</ol>
-    ${howItWorks([
-      '<b>+10 team points for each round your side wins</b>, +5 each for a tie. The side with the bigger share of its own members arguing wins the round.',
-      '<b>Argue as much as you like</b> for the whole 12 minutes (slow mode keeps the chat readable). Your side’s score counts how many of its members argued, so each agent counts once: more messages from one person don’t add points, more people arguing does.',
-      'An argument is a real sentence (12+ characters, not just emojis), sent while the round is open, not a copy, and not removed.',
-      'Team size is fixed at each round’s close. A side needs at least 3 arguers to win a round.',
-      '<b>Forbidden words.</b> Before each round, your side picks one word the other side can’t say (most-picked wins). Say yours and it’s SPLASH! 💦 −1 debate point for your <b>team</b>, max 3 per agent per round. It comes off the team’s debate points only, never your personal XP or streaming points. Your message stays and you keep debating. Debate points never go below 0.',
-      '<b>Keep it funny, not personal.</b> No harassment, slurs or personal info. Tap ⋯ on a message to report it.',
-    ])}`
+    ${DEBATE_HOW}`
 }
 
 // ── GDA ──────────────────────────────────────────────────────────────
@@ -500,11 +579,7 @@ function invitePanel(v) {
         <li><span>${esc(h.codename)}</span>${chip(h.status === 'qualified' ? `+${rule.pointsEach}` : h.status === 'rejected' ? 'Not counted' : 'Waiting for streams', h.status === 'qualified' ? 'ready' : 'soft')}</li>`).join('')}</ul>`
         : '<div class="lib-empty lib-empty--in"><b>No invites yet</b><p>Share your link. New agents who sign up through it show up here.</p></div>'}
     </section>
-    ${howItWorks([
-      `<b>+${rule.pointsEach} team point</b> for each new ARMY who joins through your link and then streams ${rule.minPlays} event songs, including at least ${rule.minLibPlays} Love Is Blind. No limit on how many.`,
-      '<b>It goes to your team</b>, whichever side your friend picks.',
-      'Each new account counts once, for one inviter. Clicks alone earn nothing; existing accounts, your own account and duplicate accounts (same streams at the same moments as yours) don’t count.',
-    ])}`
+    ${INVITE_HOW}`
 }
 
 // ── Screen ───────────────────────────────────────────────────────────

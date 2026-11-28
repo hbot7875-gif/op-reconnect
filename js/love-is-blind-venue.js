@@ -62,14 +62,6 @@ export function feedHtml(feed, fresh = () => true) {
   }).join('')}</ul>`
 }
 
-/** "Why these songs? ♡" — shown once, in the event rules (owner's wording). */
-export const WHY_SONGS_HTML = `<div class="lv-why" id="lib-why-songs">
-    <p class="lv-why-h">Why these songs? ♡</p>
-    <p>This is a one-day event to celebrate Jungkook's <i>Love Is Blind</i> release, with a small Rap Line side quest.</p>
-    <p>ARMYs can absolutely include ARIRANG and other BTS songs in their playlists! Event points are just for the featured tracks, not a restriction on what to stream. 💜</p>
-    <p>An ARMY-only event. We support all seven members here.</p>
-  </div>`
-
 /** "Find in GDA" opens the Friend Exchange searching for that username. */
 export function wireFeed(box) {
   for (const b of box.querySelectorAll('[data-find]')) b.onclick = () => {
