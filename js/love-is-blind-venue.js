@@ -55,6 +55,9 @@ export function feedHtml(feed, fresh = () => true) {
     if (SAYS[l.kind]) {
       return `<li class="lv-w is-${esc(l.kind)} is-say${anim}">${pin}<span class="lv-w-say"><span class="lv-w-sym" aria-hidden="true">${SVG[SAYS[l.kind]]}</span><span class="lib-venue-feed-t">${esc(l.text)}</span></span>${time}</li>`
     }
+    if (l.kind === 'invite_bonus') {
+      return `<li class="lv-w is-bonus is-${esc(l.team || '')}${anim}">${pin}<span class="lv-w-bonus"><span class="lib-venue-feed-t">${esc(l.text)}</span></span>${time}</li>`
+    }
     if (l.kind === 'pass') {
       return `<li class="lv-w is-pass${anim}">${pin}<span class="lv-w-stub">${faces(l)}<span class="lib-venue-feed-t">${esc(l.text)}</span></span>${time}</li>`
     }

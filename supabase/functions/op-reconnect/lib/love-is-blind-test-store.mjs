@@ -165,6 +165,8 @@ export function memStore(initial = {}) {
       if (s.libFeed.some((x) => x.dedup_key === row.dedup_key)) return
       s.libFeed.push({ id: s.libFeed.length + 1, ...row })
     },
+    async inviteOf(a) { return s.invites.get(a) || null },
+    async inviteStatuses(list) { return new Map(list.filter((a) => s.invites.has(a)).map((a) => [a, s.invites.get(a).status])) },
     async feed(limit) { return [...(s.libFeed || [])].sort((a, b) => Date.parse(b.at) - Date.parse(a.at) || b.id - a.id).slice(0, limit) },
     async feedEvent(a, type, key) { s.feed = s.feed || new Map(); if (!s.feed.has(`feed:${key}`)) s.feed.set(`feed:${key}`, { a, type }) },
     async chatReact({ agentNo, messageId, emoji }) {

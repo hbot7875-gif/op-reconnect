@@ -265,7 +265,9 @@ export function createLibLive(store, clock = () => Date.now()) {
       const keys = invites.length ? await store.agentKeys([...new Set(invites.flatMap((i) => [i.invitee, i.inviter]))]) : new Map()
       const updates = inviteUpdates(invites, r.agents, cfg, startedAt, keys)
       if (updates.length) {
-        // "X brought a friend to the party": newly qualified invites only
+        // Invited friends who already have a pass get their join line (once).
+        for (const i of invites) if ((i.status === 'pending' || i.status === 'qualified') && teams.has(i.invitee)) { try { await party.logInviteJoin(i.inviter, i.invitee) } catch { /* the feed never blocks a count */ } }
+        // The team bonus line: newly qualified invites only
         // (status read before the update is saved).
         const before = new Map(invites.map((i) => [i.invitee, { inviter: i.inviter, status: i.status }]))
         await store.updateInvites(updates)

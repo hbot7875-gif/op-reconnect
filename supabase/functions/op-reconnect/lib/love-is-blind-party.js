@@ -3,12 +3,12 @@
 // `store` (store.addFeed / store.feed / store.countTeams / store.profiles /
 // store.publicDirectory).
 //
-// Wording stays plain, like the City Feed: no hype words, no emoji, no
-// exclamation marks. The feed never names a team (that would hint at side
-// sizes before someone picks), never shows an agent number, and shows a
+// Wording stays plain, like the City Feed. The feed never names a team —
+// except the invite bonus line (owner, Nov 29), which can only appear after
+// release — never shows an agent number, and shows a
 // CHOEAEDOL username only while its owner has it set to public — looked up
 // at read time, so switching to private hides it from old lines too.
-import { venueStage, VENUE_STAGES, eventPhase } from './love-is-blind-rules.js'
+import { venueStage, VENUE_STAGES, eventPhase, teamById } from './love-is-blind-rules.js'
 
 export const FEED_SHOWN = 12
 const GROUP_MS = 60 * 60_000
@@ -20,17 +20,27 @@ export function createLibParty(store, clock = () => Date.now()) {
   /** A side was saved: the pass moment, and any venue stage it unlocks. */
   async function logPass(agentNo, cfg) {
     await add({ kind: 'pass', agent_no: agentNo, dedup_key: `pass:${agentNo}` })
+    // Invited? "X brought a friend to the party" once the friend has a pass
+    // (owner, Nov 29) — not at sign-up. Pending or qualified invites only.
+    const inv = await store.inviteOf?.(agentNo)
+    if (inv && (inv.status === 'pending' || inv.status === 'qualified')) await logInviteJoin(inv.inviter, agentNo)
     const c = await store.countTeams()
     const passes = (c.love || 0) + (c.people || 0)
     const { level } = venueStage(passes, cfg)
     for (let l = 1; l <= level; l++) await add({ kind: 'stage', agent_no: null, payload: { level: l }, dedup_key: `stage:${l}` })
   }
   const logGda = (agentNo) => add({ kind: 'gda', agent_no: agentNo, dedup_key: `gda:${agentNo}` })
-  const logInvite = (inviter, invitee) => add({ kind: 'invite', agent_no: inviter, payload: {}, dedup_key: `invite:${invitee}` })
+  // Two invite moments, both stored as kind 'invite' (the table allows only
+  // the original kinds): the invited ARMY got their pass (no points), and
+  // later the invite qualified (+1 for the inviter's team). Each once per
+  // invitee; the invitee is kept server-side only, to check the invite's
+  // status when the feed is read.
+  const logInviteJoin = (inviter, invitee, at) => add({ kind: 'invite', agent_no: inviter, payload: { step: 'join', invitee }, dedup_key: `invite-join:${invitee}`, ...(at ? { at } : {}) })
+  const logInvite = (inviter, invitee) => add({ kind: 'invite', agent_no: inviter, payload: { step: 'bonus', invitee }, dedup_key: `invite:${invitee}` })
   const logPlaylists = () => add({ kind: 'playlists', agent_no: null, dedup_key: 'playlists' })
 
   /** Rows (newest first) → plain lines, a burst of passes grouped into one. */
-  function lines(rows, names, publicNames) {
+  function lines(rows, names, publicNames, teams = new Map(), status = new Map()) {
     const out = []
     const used = new Set()
     for (let i = 0; i < rows.length; i++) {
@@ -55,7 +65,18 @@ export function createLibParty(store, clock = () => Date.now()) {
           ? { kind: 'gda', at: r.at, text: `${names.get(r.agent_no) || 'An agent'} joined ARMY Connect`, find: u, who: names.get(r.agent_no) || null }
           : { kind: 'gda', at: r.at, text: 'Someone new joined ARMY Connect' })
       } else if (r.kind === 'invite') {
-        out.push({ kind: 'invite', at: r.at, text: `${names.get(r.agent_no) || 'An agent'} brought a friend to the party`, who: names.get(r.agent_no) || null })
+        const invitee = r.payload?.invitee
+        const st = invitee ? status.get(invitee) : 'qualified'
+        if (r.payload?.step === 'join') {
+          // A new ARMY joined: shown while pending or once qualified; a
+          // flagged or rejected referral isn't promoted.
+          if (st === 'pending' || st === 'qualified') out.push({ kind: 'invite', at: r.at, text: `${names.get(r.agent_no) || 'An agent'} brought a friend to the party`, who: names.get(r.agent_no) || null })
+        } else {
+          // The team bonus: only while the invite is still qualified (a
+          // reward later rejected disappears from the feed).
+          const t = teamById(teams.get(r.agent_no))
+          if (st === 'qualified' && t) out.push({ kind: 'invite_bonus', at: r.at, text: `${t.mark} ${t.short} earned +1 invite point!`, team: t.id })
+        }
       } else if (r.kind === 'playlists') {
         out.push({ kind: 'playlists', at: r.at, text: 'Playlists are up' })
       } else if (r.kind === 'stage') {
@@ -71,18 +92,21 @@ export function createLibParty(store, clock = () => Date.now()) {
     const [c, rows] = await Promise.all([store.countTeams(), store.feed(scan)])
     const passes = (c.love || 0) + (c.people || 0)
     const ids = [...new Set(rows.map((r) => r.agent_no).filter(Boolean))]
-    const [profiles, dir] = await Promise.all([
+    const invitees = rows.filter((r) => r.kind === 'invite' && r.payload?.invitee).map((r) => r.payload.invitee)
+    const [profiles, dir, teams, status] = await Promise.all([
       store.profiles(ids),
       rows.some((r) => r.kind === 'gda') ? store.publicDirectory() : [],
+      rows.some((r) => r.kind === 'invite') ? store.teamMap() : new Map(),
+      invitees.length ? store.inviteStatuses(invitees) : new Map(),
     ])
     const names = new Map([...profiles].map(([a, p]) => [a, p?.name || null]))
     const publicNames = new Map((dir || []).filter((m) => m.choeaedol_public && m.choeaedol).map((m) => [m.agent_no, m.choeaedol]))
-    let feed = lines(rows, names, publicNames)
+    let feed = lines(rows, names, publicNames, teams, status)
     const doors = eventPhase(cfg, now) !== 'pre'
     // The release is a moment too (not stored: it follows the clock).
     if (doors) feed = [{ kind: 'doors', at: cfg.releaseAt, text: 'Love Is Blind is out. The party’s started.' }, ...feed].sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
     return { passes, stage: venueStage(passes, cfg), playlists: cfg.playlists.length > 0, doors, feed: feed.slice(0, limit) }
   }
 
-  return { logPass, logGda, logInvite, logPlaylists, summary }
+  return { logPass, logGda, logInvite, logInviteJoin, logPlaylists, summary }
 }

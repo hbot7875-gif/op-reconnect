@@ -244,6 +244,19 @@ function makeStore(sb: SupabaseDB) {
       const { error } = await sb.from('rc_lib_feed').upsert(row, { onConflict: 'dedup_key', ignoreDuplicates: true })
       if (error) throw new Error(`lib_feed: ${error.message}`)
     },
+    async inviteOf(invitee: string) {
+      const { data } = await sb.from('rc_lib_invites').select('invitee, inviter, status').eq('invitee', invitee).maybeSingle()
+      return data || null
+    },
+    async inviteStatuses(invitees: string[]) {
+      const out = new Map<string, string>()
+      const list = [...new Set(invitees)].filter(Boolean)
+      for (let i = 0; i < list.length; i += 500) {
+        const { data } = await sb.from('rc_lib_invites').select('invitee, status').in('invitee', list.slice(i, i + 500))
+        for (const r of data || []) out.set(r.invitee, r.status)
+      }
+      return out
+    },
     async feed(limit: number) {
       const { data } = await sb.from('rc_lib_feed').select('at, kind, agent_no, payload').order('at', { ascending: false }).order('id', { ascending: false }).limit(limit)
       return data || []

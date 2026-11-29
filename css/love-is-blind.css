@@ -1223,3 +1223,8 @@ details.bt-how[open] summary::after { content: '–'; }
 
 /* Release-day morning: lamp bulbs glow softly (no light cones until 2:30 PM IST). */
 .hl-art.is-pre .hl-bulb-l.is-warm { fill: #d9cfbd; }
+
+/* Walkway: invite team bonus — a subtle lilac accent. */
+.lv-w-bonus { display: inline-flex; align-items: center; max-width: 100%; padding: 6px 12px; border-radius: 10px; border-left: 3px solid var(--lib-accent); background: color-mix(in srgb, var(--lib-accent) 12%, transparent); }
+.lv-w-bonus .lib-venue-feed-t { font-weight: 600; color: var(--lib-ink); }
+.lv-w.is-bonus .lv-w-pin { background: var(--lib-accent); border-color: var(--lib-accent); }

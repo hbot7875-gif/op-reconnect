@@ -91,18 +91,48 @@ test('doors: at release the feed opens with the doors moment; City card gets the
   assert.equal(v.party.feed[0].text, 'Love Is Blind is out. The party’s started.')
 })
 
-test('feed: a qualified invite becomes "brought a friend to the party"', async () => {
+test('feed: "brought a friend" once the invited friend gets their pass (no points); the team bonus line only when it qualifies', async () => {
   const { store, svc, pick, setNow } = setup()
   await pick('A1')
   const code = store.s.members.get('A1').invite_code
   await svc.attributeInvite('A3', code)
+  // Signed up but no pass yet: nothing in the feed.
+  let p = await svc.getParty()
+  assert.ok(!p.feed.some((l) => l.kind === 'invite'), 'not at sign-up')
+  // The friend gets their pass: the join line, no bonus, no points.
   await pick('A3', 'people')
+  p = await svc.getParty()
+  assert.ok(p.feed.some((l) => l.kind === 'invite' && l.text === 'Moonlit Comet brought a friend to the party' && l.who === 'Moonlit Comet'), JSON.stringify(p.feed))
+  assert.ok(!p.feed.some((l) => l.kind === 'invite_bonus'))
+  assert.equal(store.s.invites.get('A3').status, 'pending')
+  const inviteLines = JSON.stringify(p.feed.filter((l) => l.kind === 'invite' || l.kind === 'invite_bonus'))
+  assert.ok(!inviteLines.includes('A3') && !inviteLines.includes('Golden Hour'), 'invite lines say nothing about the invited member')
+  assert.ok(!JSON.stringify(p.feed).includes('A3'), 'no agent numbers anywhere')
+  // The same signup processed again: still one join line.
+  await svc.attributeInvite('A3', code)
+  assert.equal(store.s.libFeed.filter((r) => r.payload?.step === 'join').length, 1)
+  // 5 valid streams incl. Love Is Blind after release → qualified → bonus line for the INVITER's team.
   setNow('2026-12-03T15:00:00+05:30')
   const t0 = Math.floor(T('2026-12-03T14:40:00+05:30') / 1000)
   store.s.scrobbles = Array.from({ length: 5 }, (_, i) => ({ agent_no: 'A3', track_name: 'Love Is Blind', artist_name: 'CODE KUNST', listened_at: t0 + i * 240, source: 'musicat' }))
   await svc.runTally({ force: true })
-  const p = await svc.getParty()
-  assert.ok(p.feed.some((l) => l.text === 'Moonlit Comet brought a friend to the party' && l.who === 'Moonlit Comet'), JSON.stringify(p.feed))
+  p = await svc.getParty()
+  assert.ok(p.feed.some((l) => l.kind === 'invite_bonus' && l.text === '♡ Love Is FR Blind earned +1 invite point!'), JSON.stringify(p.feed))
+  assert.equal(p.feed.filter((l) => l.kind === 'invite').length, 1, 'the join line stays, not repeated')
   await svc.runTally({ force: true })
-  assert.equal(store.s.libFeed.filter((r) => r.kind === 'invite').length, 1, 'once')
+  assert.equal(store.s.libFeed.filter((r) => r.payload?.step === 'bonus').length, 1, 'bonus once')
+  // Rejected later: the bonus (and the join line) stop showing.
+  store.s.invites.get('A3').status = 'rejected'
+  p = await svc.getParty()
+  assert.ok(!p.feed.some((l) => l.kind === 'invite_bonus' || l.kind === 'invite'))
+})
+
+test('feed: flagged referrals are not promoted', async () => {
+  const { store, svc, pick } = setup()
+  await pick('A1')
+  await svc.attributeInvite('A2', store.s.members.get('A1').invite_code)
+  store.s.invites.get('A2').status = 'flagged'
+  await pick('A2', 'people')
+  const p = await svc.getParty()
+  assert.ok(!p.feed.some((l) => l.kind === 'invite' || l.kind === 'invite_bonus'))
 })
