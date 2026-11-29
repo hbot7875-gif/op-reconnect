@@ -89,7 +89,11 @@ export function createLibParty(store, clock = () => Date.now()) {
 
   /** The venue right now: stage, totals and the latest lines. */
   async function summary(cfg, now, { limit = FEED_SHOWN, scan = 200 } = {}) {
-    const [c, rows] = await Promise.all([store.countTeams(), store.feed(scan)])
+    const [c, rows, allInv, teamOf, gda] = await Promise.all([store.countTeams(), store.feed(scan), store.allInvites(), store.teamMap(), store.gdaTeamCounts()])
+    // Per side (owner, Nov 29): friends invited (pending or qualified, by the
+    // inviter's side; flagged / rejected left out) and CHOEAEDOL points.
+    const invited = { love: 0, people: 0 }
+    for (const i of allInv || []) { const t = teamOf.get(i.inviter); if (t && (i.status === 'pending' || i.status === 'qualified')) invited[t] += 1 }
     const passes = (c.love || 0) + (c.people || 0)
     const ids = [...new Set(rows.map((r) => r.agent_no).filter(Boolean))]
     const invitees = rows.filter((r) => r.kind === 'invite' && r.payload?.invitee).map((r) => r.payload.invitee)
@@ -105,7 +109,7 @@ export function createLibParty(store, clock = () => Date.now()) {
     const doors = eventPhase(cfg, now) !== 'pre'
     // The release is a moment too (not stored: it follows the clock).
     if (doors) feed = [{ kind: 'doors', at: cfg.releaseAt, text: 'Love Is Blind is out. The party’s started.' }, ...feed].sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
-    return { passes, stage: venueStage(passes, cfg), playlists: cfg.playlists.length > 0, doors, feed: feed.slice(0, limit) }
+    return { passes, stage: venueStage(passes, cfg), playlists: cfg.playlists.length > 0, doors, feed: feed.slice(0, limit), teams: { invited, gda: { love: gda?.love || 0, people: gda?.people || 0 } } }
   }
 
   return { logPass, logGda, logInvite, logInviteJoin, logPlaylists, summary }

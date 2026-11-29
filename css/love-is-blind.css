@@ -1228,3 +1228,7 @@ details.bt-how[open] summary::after { content: '–'; }
 .lv-w-bonus { display: inline-flex; align-items: center; max-width: 100%; padding: 6px 12px; border-radius: 10px; border-left: 3px solid var(--lib-accent); background: color-mix(in srgb, var(--lib-accent) 12%, transparent); }
 .lv-w-bonus .lib-venue-feed-t { font-weight: 600; color: var(--lib-ink); }
 .lv-w.is-bonus .lv-w-pin { background: var(--lib-accent); border-color: var(--lib-accent); }
+
+/* Venue: per-side invites + CHOEAEDOL points, under the pass line. */
+.lv-team-stats { display: flex; flex-wrap: wrap; gap: 2px 14px; width: 100%; font: 400 12px/1.4 var(--lib-sans); color: var(--lib-ink-3); }
+.lv-team-stats b { font: 700 12.5px/1 var(--lib-mono); color: var(--lib-ink); }

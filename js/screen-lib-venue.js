@@ -155,7 +155,15 @@ function paintHead(v) {
   // Passes handed out, not people online right now.
   const who = p.passes === 1 ? (mood === 'after' ? 'ARMY got a pass' : 'ARMY has a pass') : (mood === 'after' ? 'ARMYs got a pass' : 'ARMYs have a pass')
   root.querySelector('[data-lv="crowd"]').innerHTML = `<span class="lv-crowd-t"><b>${fmt(p.passes)}</b> ${who}${mood === 'after' ? '' : ` · <em>${esc(p.stage?.label || '')}</em>`}</span>
-    <span class="lv-steps" aria-hidden="true">${[0, 1, 2, 3, 4].map((i) => `<i class="${i <= (p.stage?.level || 0) ? 'on' : ''}"></i>`).join('')}</span>`
+    <span class="lv-steps" aria-hidden="true">${[0, 1, 2, 3, 4].map((i) => `<i class="${i <= (p.stage?.level || 0) ? 'on' : ''}"></i>`).join('')}</span>
+    ${p.teams ? teamStatsHtml(p.teams) : ''}`
+}
+
+/** Per side: friends invited and CHOEAEDOL points (one compact line). */
+function teamStatsHtml(t) {
+  const [L, P] = LIB_TEAMS
+  const pair = (o) => `${esc(L.mark)} <b>${fmt(o?.love || 0)}</b> <span aria-hidden="true">·</span> ${esc(P.mark)} <b>${fmt(o?.people || 0)}</b>`
+  return `<span class="lv-team-stats"><span>Invites ${pair(t.invited)}</span><span>CHOEAEDOL points ${pair(t.gda)}</span></span>`
 }
 
 /** After-party: the approved result, front and centre (or "being checked"). */

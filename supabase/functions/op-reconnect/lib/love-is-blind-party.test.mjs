@@ -136,3 +136,16 @@ test('feed: flagged referrals are not promoted', async () => {
   const p = await svc.getParty()
   assert.ok(!p.feed.some((l) => l.kind === 'invite' || l.kind === 'invite_bonus'))
 })
+
+test('venue: per-side invites (by the inviter, pending/qualified only) and CHOEAEDOL points', async () => {
+  const { store, svc, pick } = setup()
+  await pick('A1', 'love'); await pick('A2', 'people')
+  await svc.attributeInvite('A3', store.s.members.get('A2').invite_code)
+  await svc.setChoeaedol({ agentNo: 'A1', username: 'moonlit' })
+  let p = await svc.getParty()
+  assert.deepEqual(p.teams, { invited: { love: 0, people: 1 }, gda: { love: 1, people: 0 } })
+  await pick('A3', 'love') // the friend's side doesn't move the invite
+  assert.deepEqual((await svc.getParty()).teams.invited, { love: 0, people: 1 })
+  store.s.invites.get('A3').status = 'flagged'
+  assert.deepEqual((await svc.getParty()).teams.invited, { love: 0, people: 0 }, 'flagged left out')
+})
