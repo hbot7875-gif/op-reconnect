@@ -39,13 +39,38 @@ export function eraTrackTitle(t: EraTrackEntry): string {
   return typeof t === 'string' ? t : t.title
 }
 
+/** The dash spellings of a bracketed version title. Spotify, Musicat and
+ *  Pano write versions with a dash ("DNA - Pedal 2 LA Mix", "House Of Cards
+ *  - Full Length Edition"); other sources use brackets ("DNA (Pedal 2 LA
+ *  Mix)"). Title matching drops a trailing bracket, so the bracket form
+ *  meets the base title but the dash form met nothing — AGENT118's Love
+ *  Yourself and AGENT012's HYYH cards (2026-11-29). For "Base (A) [B]" this
+ *  gives "Base - A", "Base - B" and "Base - A B" (each still passes through
+ *  normKeyFull, which strips any bracket left at the end). */
+export function dashSpellings(title: string): string[] {
+  const suffixes: string[] = []
+  let base = String(title || '').trim()
+  for (;;) {
+    const m = base.match(/\s*[\(\[（【]([^\)\]）】]*)[\)\]）】]\s*$/)
+    if (!m) break
+    suffixes.unshift(m[1].trim())
+    base = base.slice(0, m.index).trim()
+  }
+  if (!base || !suffixes.length) return []
+  const out = suffixes.filter(Boolean).map((sfx) => `${base} - ${sfx}`)
+  if (suffixes.length > 1) out.push(`${base} - ${suffixes.join(' ')}`)
+  return out
+}
+
 /** Every normalized key that should count as a play of this track. */
 export function eraTrackKeys(t: EraTrackEntry): string[] {
-  if (typeof t === 'string') return [normKeyFull(t)]
-  const keys = new Set<string>([normKeyFull(t.title)])
-  for (const a of t.aliases || []) {
-    const k = normKeyFull(a)
-    if (k) keys.add(k)
+  const spellings = typeof t === 'string' ? [t] : [t.title, ...(t.aliases || [])]
+  const keys = new Set<string>()
+  for (const sp of spellings) {
+    for (const v of [sp, ...dashSpellings(sp)]) {
+      const k = normKeyFull(v)
+      if (k) keys.add(k)
+    }
   }
   return [...keys]
 }
@@ -184,7 +209,13 @@ export const ERA_CATALOG: EraDef[] = [
       'Intro: Never Mind',
       'Run', 'Butterfly', 'Whalien 52', 'Ma City', 'Silver Spoon', 'Skit: One Night in a Strange City', 'Autumn Leaves',
       'Outro: House of Cards',
-      'Save Me', 'Burning Up (Fire)', 'House Of Cards', 'Love Is Not Over',
+      // No plain "House Of Cards" / "Love Is Not Over" exists on these
+      // releases besides the Outros (own slots) and the Full Length
+      // Editions, so these two slots take a Full Length play too — still one
+      // play per slot, so it's two plays of each, same as before.
+      'Save Me', 'Burning Up (Fire)',
+      { title: 'House Of Cards', aliases: ['House Of Cards (Full Length Edition)'] },
+      { title: 'Love Is Not Over', aliases: ['Love Is Not Over (Full Length Edition)'] },
       'Epilogue: Young Forever',
       'Butterfly (Prologue Mix)', 'House of Cards (Full Length Edition)', 'Love Is Not Over (Full Length Edition)',
       'I Need U (Urban Mix)', 'I Need U (Remix)', 'Run (Ballad Mix)', 'Run (Alternative Mix)', 'Butterfly (Alternative Mix)',
