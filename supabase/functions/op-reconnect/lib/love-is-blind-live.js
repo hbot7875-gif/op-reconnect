@@ -100,13 +100,13 @@ export function createLibLive(store, clock = () => Date.now()) {
   /** Streaming + debate + provisional overall, for getEvent. */
   async function liveSummary(cfg, now, agentNo) {
     const phase = eventPhase(cfg, now)
-    const [sync, mine, room] = await Promise.all([store.sync(), store.tallyOf(agentNo), store.room()])
+    const [sync, mine, room, gda] = await Promise.all([store.sync(), store.tallyOf(agentNo), store.room(), store.gdaTeamCounts?.() || null])
     const s = sync?.summary?.teams ? sync.summary : null
     const debate = await debateSummary(cfg, now, agentNo)
     const closed = debate.rounds.map((r) => (r.status === 'closed' ? { participants: r.participants, members: r.members } : null))
     const penalties = noPen()
     for (const r of debate.rounds) if (r.penalties) { penalties.love += r.penalties.love; penalties.people += r.penalties.people }
-    const overall = s ? overallScores({ streamPoints: { love: s.teams.love.points, people: s.teams.people.points }, rounds: closed, penalties, invites: s.invites }, cfg) : null
+    const overall = s ? overallScores({ streamPoints: { love: s.teams.love.points, people: s.teams.people.points }, rounds: closed, penalties, invites: s.invites, gda }, cfg) : null
     return {
       streaming: phase === 'pre' ? null : {
         teams: s?.teams || null,
@@ -118,7 +118,7 @@ export function createLibLive(store, clock = () => Date.now()) {
         me: mine ? { lib: mine.lib, rapline: mine.rapline, byTrack: mine.by_track, sets: raplineSets(mine.by_track), points: mine.points, libCounted: mine.lib_counted, rapCounted: mine.rap_counted } : { lib: 0, rapline: 0, byTrack: {}, sets: 0, points: 0, libCounted: 0, rapCounted: 0 },
       },
       debate: { ...debate, room: cfg.debateEnabled ? { topic: room?.topic || null, paused: !!room?.paused, closedRounds: room?.closed_rounds || [] } : null },
-      overall: overall ? { total: overall.total, streaming: overall.streaming, debate: overall.debate, earned: overall.earned, penalties: overall.penalties, invites: overall.invites, leader: overall.winner, final: phase === 'final' } : null,
+      overall: overall ? { total: overall.total, streaming: overall.streaming, debate: overall.debate, earned: overall.earned, penalties: overall.penalties, invites: overall.invites, gda: overall.gda, leader: overall.winner, final: phase === 'final' } : null,
     }
   }
 

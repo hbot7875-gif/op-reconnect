@@ -15,7 +15,7 @@
 import {
   libConfig, LIB_DEFAULTS, LIB_TEAMS, teamById, CHOICE_SECONDS, choiceInTime, teamPickOpen,
   eventPhase, countdownOf, roundsAt, newInviteCode, cleanInviteCode, invitePoints,
-  checkChoeaedolName, normSearch, SEARCH_MIN, SEARCH_LIMIT, CHOICE_GRACE_MS } from './love-is-blind-rules.js'
+  checkChoeaedolName, checkRefCode, normSearch, SEARCH_MIN, SEARCH_LIMIT, CHOICE_GRACE_MS } from './love-is-blind-rules.js'
 import { createLibLive } from './love-is-blind-live.js'
 import { createLibResults } from './love-is-blind-results.js'
 import { createLibParty } from './love-is-blind-party.js'
@@ -249,7 +249,9 @@ export function createLibService(store, clock = () => Date.now()) {
     const checked = checkChoeaedolName(params?.username)
     if (!checked.ok) return fail('username_invalid', { reason: checked.reason })
     const isPublic = params?.public === true
-    await store.updateMember(agentNo, { choeaedol: checked.value, choeaedol_public: isPublic, choeaedol_at: now })
+    // First ever save: +1 CHOEAEDOL point for the agent's team (counted
+    // per team wherever the score is built). Never cleared or repeated.
+    await store.updateMember(agentNo, { choeaedol: checked.value, choeaedol_public: isPublic, choeaedol_at: now, ...(me.choeaedol_first_at ? {} : { choeaedol_first_at: now }) })
     // GDA Ready: +1 permanent HT XP, the first time ever (public or
     // private). The ledger's dedup key makes every later save a no-op.
     const xp = await store.awardGdaXp(agentNo)
@@ -260,11 +262,31 @@ export function createLibService(store, clock = () => Date.now()) {
     return { success: true, choeaedol: checked.value, choeaedolPublic: isPublic, xpAwarded: xp ? 1 : 0 }
   }
 
-  /** Your own CHOEAEDOL username, for the standalone GDA screen. No event
-   *  config or dates involved: GDA stays open before, during and after. */
+  /** CHOEAEDOL referral code: optional, independent of the username, and
+   *  private unless the agent switches sharing on. Shared for convenience
+   *  only — HT never checks codes or awards CHOEAEDOL hearts, and this has
+   *  nothing to do with HT event invites or team points. */
+  async function setRefCode(params) {
+    const agentNo = agentOf(params)
+    if (!await store.throttle(`lib-gda:${agentNo}`, 20, 600)) return fail('slow_down')
+    const now = new Date(clock()).toISOString()
+    if (!await store.member(agentNo)) await store.insertMember(agentNo)
+    if (params?.remove) {
+      await store.updateMember(agentNo, { choeaedol_ref: null, choeaedol_ref_public: false, choeaedol_ref_at: now })
+      return { success: true, refCode: null, refPublic: false }
+    }
+    const checked = checkRefCode(params?.code)
+    if (!checked.ok) return fail('ref_invalid', { reason: checked.reason })
+    const isPublic = params?.public === true
+    await store.updateMember(agentNo, { choeaedol_ref: checked.value, choeaedol_ref_public: isPublic, choeaedol_ref_at: now })
+    return { success: true, refCode: checked.value, refPublic: isPublic }
+  }
+
+  /** Your own CHOEAEDOL username (and referral code), for the standalone GDA
+   *  screen. No event config or dates involved: open before, during and after. */
   async function gdaMe(params) {
     const me = await store.member(agentOf(params))
-    return { success: true, choeaedol: me?.choeaedol || null, choeaedolPublic: !!me?.choeaedol_public }
+    return { success: true, choeaedol: me?.choeaedol || null, choeaedolPublic: !!me?.choeaedol_public, refCode: me?.choeaedol_ref || null, refPublic: !!me?.choeaedol_ref_public }
   }
 
   /** The Friend Exchange: opted-in agents only, at most SEARCH_LIMIT per
@@ -275,12 +297,21 @@ export function createLibService(store, clock = () => Date.now()) {
     const q = normSearch(params?.q)
     if (q && [...q].length < SEARCH_MIN) return fail('query_short')
     const page = Math.max(0, Math.min(20, Number.isInteger(Number(params?.page)) ? Number(params.page) : 0))
+    // Only what each agent chose to share: the username if its switch is
+    // on, the referral code if ITS switch is on. Nothing else leaves here.
     const rows = (await store.publicDirectory()).filter((r) => r.agent_no !== agentNo)
+      .map((r) => ({
+        ...r,
+        choeaedol: r.choeaedol_public && r.choeaedol ? r.choeaedol : null,
+        ref: r.choeaedol_ref_public && r.choeaedol_ref ? r.choeaedol_ref : null,
+      }))
+      .filter((r) => r.choeaedol || r.ref)
     const profiles = await store.profiles(rows.map((r) => r.agent_no))
     const marks = await store.marks(agentNo)
+    const latest = (r) => String([r.choeaedol ? r.choeaedol_at : null, r.ref ? r.choeaedol_ref_at : null].filter(Boolean).sort().pop() || '')
     const all = rows.map((r) => ({ row: r, name: profiles.get(r.agent_no)?.name || 'Agent', avatar: profiles.get(r.agent_no)?.avatar || null }))
-      .filter((x) => !q || normSearch(x.row.choeaedol).includes(q) || normSearch(x.name).includes(q))
-      .sort((a, b) => String(b.row.choeaedol_at).localeCompare(String(a.row.choeaedol_at)))
+      .filter((x) => !q || (x.row.choeaedol && normSearch(x.row.choeaedol).includes(q)) || normSearch(x.name).includes(q))
+      .sort((a, b) => latest(b.row).localeCompare(latest(a.row)))
     const slice = all.slice(page * SEARCH_LIMIT, (page + 1) * SEARCH_LIMIT)
     return {
       success: true,
@@ -290,7 +321,7 @@ export function createLibService(store, clock = () => Date.now()) {
       added: marks.size,
       items: slice.map((x) => ({
         memberKey: x.row.member_key, codename: x.name, avatar: x.avatar, choeaedol: x.row.choeaedol,
-        team: x.row.team || null, added: marks.has(x.row.member_key),
+        refCode: x.row.ref, team: x.row.team || null, added: !!x.row.choeaedol && marks.has(x.row.member_key),
       })),
     }
   }
@@ -387,7 +418,7 @@ export function createLibService(store, clock = () => Date.now()) {
     return { success: true }
   }
 
-  return { getEvent, getParty, startChoice, autoAssign, chooseTeam, attributeInvite, setChoeaedol, gdaMe, setPhoto, friendSearch, friendMark, adminOverview, adminSetConfig, adminInvite, ensureInviteCode, ...live, ...results, ...battle }
+  return { getEvent, getParty, startChoice, autoAssign, chooseTeam, attributeInvite, setChoeaedol, setRefCode, gdaMe, setPhoto, friendSearch, friendMark, adminOverview, adminSetConfig, adminInvite, ensureInviteCode, ...live, ...results, ...battle }
 }
 
 export { LIB_DEFAULTS }

@@ -11,7 +11,8 @@
 // view and the browser counts from that offset.
 //
 // ── Scoring (documented here, tested in love-is-blind-rules.test.mjs) ────
-// Team score = streaming points + debate points + invite points, where the
+// Team score = streaming points + debate points + invite points + CHOEAEDOL
+// points (+1 per agent who has added a CHOEAEDOL username), where the
 // debate points already have the forbidden-word penalties taken off. Added
 // up directly: no scaling, no 70 / 30 weighting, no maximum anywhere.
 //
@@ -399,7 +400,11 @@ export function debateRound({ participants, members }, cfg = libConfig(null)) {
  *  Rounds not played yet are passed as null and score nothing; `penalties`
  *  is each team's total over every round that has opened; `invites` is each
  *  team's invite points (teamInvitePoints). */
-export function overallScores({ streamPoints, rounds, penalties, invites }, cfg = libConfig(null)) {
+/** CHOEAEDOL points: +1 to an agent's team the first time they save a
+ *  CHOEAEDOL username (private or shared), once per agent, ever. */
+export const GDA_POINT = 1
+
+export function overallScores({ streamPoints, rounds, penalties, invites, gda }, cfg = libConfig(null)) {
   const streaming = streamingScores(streamPoints)
   // Only the three scheduled rounds can ever score.
   const played = (rounds || []).slice(0, 3).map((r) => (r ? debateRound(r, cfg) : null))
@@ -408,9 +413,10 @@ export function overallScores({ streamPoints, rounds, penalties, invites }, cfg 
   const pen = { love: Math.max(0, Math.floor(Number(penalties?.love) || 0)), people: Math.max(0, Math.floor(Number(penalties?.people) || 0)) }
   const debate = { love: Math.max(0, earned.love - pen.love), people: Math.max(0, earned.people - pen.people) }
   const inv = { love: whole(invites?.love), people: whole(invites?.people) }
-  const total = { love: streaming.love + debate.love + inv.love, people: streaming.people + debate.people + inv.people }
+  const gd = { love: whole(gda?.love) * GDA_POINT, people: whole(gda?.people) * GDA_POINT }
+  const total = { love: streaming.love + debate.love + inv.love + gd.love, people: streaming.people + debate.people + inv.people + gd.people }
   const winner = total.love === total.people ? 'tie' : total.love > total.people ? 'love' : 'people'
-  return { streaming, rounds: played, earned, penalties: pen, debate, invites: inv, total, winner }
+  return { streaming, rounds: played, earned, penalties: pen, debate, invites: inv, gda: gd, total, winner }
 }
 
 // ── Forbidden words ────────────────────────────────────────────────────
@@ -557,6 +563,19 @@ export function checkChoeaedolName(raw) {
   if (!value) return { ok: false, reason: 'empty' }
   if ([...value].length > CHOEAEDOL_MAX) return { ok: false, reason: 'too_long' }
   if (!/^[\p{L}\p{N} _.\-]+$/u.test(value)) return { ok: false, reason: 'chars' }
+  return { ok: true, value }
+}
+
+/** CHOEAEDOL referral code (optional, shared separately from the
+ *  username). Spaces dropped; letters, numbers, _ and - only. */
+export const REF_MIN = 3
+export const REF_MAX = 32
+export function checkRefCode(raw) {
+  const value = String(raw ?? '').normalize('NFKC').replace(/\s+/g, '')
+  if (!value) return { ok: false, reason: 'empty' }
+  if (value.length < REF_MIN) return { ok: false, reason: 'too_short' }
+  if (value.length > REF_MAX) return { ok: false, reason: 'too_long' }
+  if (!/^[A-Za-z0-9_-]+$/.test(value)) return { ok: false, reason: 'chars' }
   return { ok: true, value }
 }
 

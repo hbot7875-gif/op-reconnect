@@ -8,7 +8,7 @@ import { resolveEquippedBadges } from './badge-profile.ts'
 import { createLibService } from './love-is-blind-service.js'
 import { LIB_CONFIG_KEY } from './love-is-blind-rules.js'
 
-const MEMBER_COLS = 'agent_no, team, chosen_at, attempt_deadline, attempts, member_key, invite_code, choeaedol, choeaedol_public, choeaedol_at, chat_muted_until, photo_id, photo_on_card, team_assigned_by, socials_public'
+const MEMBER_COLS = 'agent_no, team, chosen_at, attempt_deadline, attempts, member_key, invite_code, choeaedol, choeaedol_public, choeaedol_at, choeaedol_ref, choeaedol_ref_public, choeaedol_ref_at, choeaedol_first_at, chat_muted_until, photo_id, photo_on_card, team_assigned_by, socials_public'
 
 function makeStore(sb: SupabaseDB) {
   return {
@@ -102,8 +102,10 @@ function makeStore(sb: SupabaseDB) {
       return out
     },
     async publicDirectory() {
-      const { data } = await sb.from('rc_lib_members').select('agent_no, member_key, team, choeaedol, choeaedol_at')
-        .eq('choeaedol_public', true).not('choeaedol', 'is', null).order('choeaedol_at', { ascending: false }).limit(2000)
+      // Anyone sharing a username OR a referral code; the service passes on
+      // only the parts each agent switched on.
+      const { data } = await sb.from('rc_lib_members').select('agent_no, member_key, team, choeaedol, choeaedol_public, choeaedol_at, choeaedol_ref, choeaedol_ref_public, choeaedol_ref_at')
+        .or('and(choeaedol_public.eq.true,choeaedol.not.is.null),and(choeaedol_ref_public.eq.true,choeaedol_ref.not.is.null)').limit(2000)
       return data || []
     },
     async marks(agentNo: string) {
@@ -319,6 +321,15 @@ function makeStore(sb: SupabaseDB) {
       }
       return out
     },
+    /** CHOEAEDOL points: agents on each side who have ever added a username. */
+    async gdaTeamCounts() {
+      const one = async (team: string) => {
+        const { count } = await sb.from('rc_lib_members').select('agent_no', { count: 'exact', head: true }).eq('team', team).not('choeaedol_first_at', 'is', null)
+        return count || 0
+      }
+      const [love, people] = await Promise.all([one('love'), one('people')])
+      return { love, people }
+    },
     async teamMap() {
       const { data } = await sb.from('rc_lib_members').select('agent_no, team').not('team', 'is', null).limit(5000)
       return new Map((data || []).map((r: any) => [r.agent_no, r.team]))
@@ -393,6 +404,7 @@ export const libFriendSearch = (sb: SupabaseDB, p: Record<string, unknown>) => s
 export const libSetPhoto = (sb: SupabaseDB, p: Record<string, unknown>) => svc(sb).setPhoto(p)
 export const libFriendMark = (sb: SupabaseDB, p: Record<string, unknown>) => svc(sb).friendMark(p)
 export const getGdaMe = (sb: SupabaseDB, p: Record<string, unknown>) => svc(sb).gdaMe(p)
+export const libSetRefCode = (sb: SupabaseDB, p: Record<string, unknown>) => svc(sb).setRefCode(p)
 /** Public event page: schedule and how many agents are on each side. */
 export async function getLibPublic(sb: SupabaseDB) {
   const store = makeStore(sb)

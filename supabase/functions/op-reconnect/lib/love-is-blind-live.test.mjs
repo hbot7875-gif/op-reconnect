@@ -147,7 +147,13 @@ test('tally run: totals, invite points, live summary, provisional overall; never
   assert.equal(v.invites.points, 1)
   assert.deepEqual(v.overall.invites, { love: 1, people: 0 }, 'LOVE0 invited NEW1: +1 to Love')
   assert.equal(v.overall.final, false); assert.equal(v.overall.streaming.love, 18); assert.equal(v.overall.streaming.people, 2)
-  assert.equal(v.overall.total.love, v.overall.streaming.love + v.overall.debate.love + v.overall.invites.love, 'team score = streaming + debate + invites')
+  assert.equal(v.overall.total.love, v.overall.streaming.love + v.overall.debate.love + v.overall.invites.love + v.overall.gda.love, 'team score = streaming + debate + invites + CHOEAEDOL')
+  // LOVE0 adds a CHOEAEDOL username: +1 to Love straight away.
+  const before = v.overall.total.love
+  await svc.setChoeaedol({ agentNo: 'LOVE0', username: 'love_zero' })
+  const v2 = await svc.getEvent({ agentNo: 'LOVE0' })
+  assert.deepEqual(v2.overall.gda, { love: 1, people: 0 })
+  assert.equal(v2.overall.total.love, before + 1)
   await svc.runTally()
   assert.equal((await svc.getEvent({ agentNo: 'LOVE0' })).streaming.teams.love.points, 18)
   setNow('2026-12-03T12:00:00+05:30')

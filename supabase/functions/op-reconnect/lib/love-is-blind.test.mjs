@@ -439,6 +439,80 @@ test('Friend Exchange checklist is the agent’s own note; private names can’t
   assert.equal((await svc.friendMark({ agentNo: 'AGENT613', memberKey: 'not-a-key' })).error, 'bad_request')
 })
 
+test('CHOEAEDOL points: +1 per agent to their team, once ever, private or shared, kept after removal', async () => {
+  const { svc, store } = setup()
+  const { overallScores } = await import('./love-is-blind-rules.js')
+  const o = overallScores({ streamPoints: { love: 100, people: 90 }, rounds: [], penalties: {}, invites: { love: 2, people: 1 }, gda: { love: 3, people: 5 } })
+  assert.deepEqual(o.gda, { love: 3, people: 5 })
+  assert.deepEqual(o.total, { love: 105, people: 96 }, 'streaming + debate + invites + CHOEAEDOL')
+  assert.deepEqual(overallScores({ streamPoints: { love: 1, people: 1 }, rounds: [], penalties: {} }).gda, { love: 0, people: 0 }, 'none given = 0')
+  // Members on each side.
+  for (const [a, t] of [['AGENT801', 'love'], ['AGENT802', 'love'], ['AGENT803', 'people']]) { await svc.startChoice({ agentNo: a }); await svc.chooseTeam({ agentNo: a, team: t }) }
+  await svc.setChoeaedol({ agentNo: 'AGENT801', username: 'lovely', public: true })
+  await svc.setChoeaedol({ agentNo: 'AGENT802', username: 'quietone' }) // private still counts
+  assert.deepEqual(await store.gdaTeamCounts(), { love: 2, people: 0 })
+  const first = store.s.members.get('AGENT801').choeaedol_first_at
+  assert.ok(first)
+  // Changing it again, or removing it, never adds or takes away.
+  await svc.setChoeaedol({ agentNo: 'AGENT801', username: 'lovely2', public: true })
+  await svc.setChoeaedol({ agentNo: 'AGENT801', remove: true })
+  await svc.setChoeaedol({ agentNo: 'AGENT801', username: 'back', public: false })
+  assert.equal(store.s.members.get('AGENT801').choeaedol_first_at, first, 'first save time never moves')
+  assert.deepEqual(await store.gdaTeamCounts(), { love: 2, people: 0 }, 'still one point for AGENT801')
+  // No side yet: no point until they pick one.
+  await svc.setChoeaedol({ agentNo: 'AGENT804', username: 'nosideyet' })
+  assert.deepEqual(await store.gdaTeamCounts(), { love: 2, people: 0 })
+  await svc.startChoice({ agentNo: 'AGENT804' }); await svc.chooseTeam({ agentNo: 'AGENT804', team: 'people' })
+  assert.deepEqual(await store.gdaTeamCounts(), { love: 2, people: 1 }, 'counts once they have a side')
+  // A referral code alone earns nothing.
+  await svc.setRefCode({ agentNo: 'AGENT803', code: 'CODE123', public: true })
+  assert.deepEqual(await store.gdaTeamCounts(), { love: 2, people: 1 })
+})
+
+test('referral code: optional, independent of the username, private by default', async () => {
+  const { svc, store } = setup()
+  const { checkRefCode } = await import('./love-is-blind-rules.js')
+  assert.deepEqual(checkRefCode(' ab 12 cd '), { ok: true, value: 'ab12cd' }, 'spaces dropped, case kept')
+  for (const [raw, why] of [['', 'empty'], ['ab', 'too_short'], ['x'.repeat(33), 'too_long'], ['abc!', 'chars'], ['https://x.y', 'chars']]) assert.equal(checkRefCode(raw).reason, why, raw)
+  // A code without a username, and the username stays as it was.
+  await svc.setChoeaedol({ agentNo: 'AGENT701', username: 'moon', public: true })
+  let r = await svc.setRefCode({ agentNo: 'AGENT701', code: 'MOON123' })
+  assert.deepEqual([r.success, r.refCode, r.refPublic], [true, 'MOON123', false], 'saved, private unless switched on')
+  let me = await svc.gdaMe({ agentNo: 'AGENT701' })
+  assert.deepEqual([me.choeaedol, me.choeaedolPublic, me.refCode, me.refPublic], ['moon', true, 'MOON123', false])
+  assert.equal((await svc.setRefCode({ agentNo: 'AGENT701', code: 'no way!' })).error, 'ref_invalid')
+  assert.equal((await svc.gdaMe({ agentNo: 'AGENT701' })).refCode, 'MOON123', 'a bad edit keeps the saved code')
+  // Private code: never in the list, even though the username is listed.
+  let row = (await svc.friendSearch({ agentNo: 'AGENT709' })).items.find((x) => x.choeaedol === 'moon')
+  assert.equal(row.refCode, null)
+  assert.ok(!JSON.stringify(await svc.friendSearch({ agentNo: 'AGENT709' })).includes('MOON123'))
+  // Shared: shown with the username.
+  await svc.setRefCode({ agentNo: 'AGENT701', code: 'MOON123', public: true })
+  row = (await svc.friendSearch({ agentNo: 'AGENT709' })).items.find((x) => x.choeaedol === 'moon')
+  assert.equal(row.refCode, 'MOON123')
+  // Code shared, username private: listed for the code only, nothing to "Add".
+  await svc.setChoeaedol({ agentNo: 'AGENT702', username: 'quiet', public: false })
+  await svc.setRefCode({ agentNo: 'AGENT702', code: 'QUIET99', public: true })
+  const list = await svc.friendSearch({ agentNo: 'AGENT709' })
+  const quiet = list.items.find((x) => x.refCode === 'QUIET99')
+  assert.equal(quiet.choeaedol, null, 'the private username never leaks')
+  assert.equal(quiet.added, false)
+  assert.equal((await svc.friendMark({ agentNo: 'AGENT709', memberKey: quiet.memberKey })).error, 'not_found', 'checklist is for usernames only')
+  assert.ok(!JSON.stringify(list).includes('quiet"'), 'no private username anywhere')
+  // Search never matches on a code (codes are copied, not searched).
+  assert.equal((await svc.friendSearch({ agentNo: 'AGENT709', q: 'QUIET' })).total, 0)
+  // An existing member with a code but sharing off is never exposed.
+  store.s.members.get('AGENT702').choeaedol_ref_public = false
+  assert.ok(!JSON.stringify(await svc.friendSearch({ agentNo: 'AGENT709' })).includes('QUIET99'))
+  // Remove: gone, switch off; the username is untouched.
+  r = await svc.setRefCode({ agentNo: 'AGENT701', remove: true })
+  assert.deepEqual([r.refCode, r.refPublic], [null, false])
+  me = await svc.gdaMe({ agentNo: 'AGENT701' })
+  assert.deepEqual([me.choeaedol, me.choeaedolPublic, me.refCode], ['moon', true, null])
+  // Separate from HT event invites: nothing written there.
+  assert.equal(store.s.invites.size, 0)
+})
+
 test('Friend Exchange is throttled against bulk scraping', async () => {
   const { svc } = setup()
   let last

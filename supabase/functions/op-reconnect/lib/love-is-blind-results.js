@@ -25,7 +25,7 @@ export function createLibResults(store, clock, live) {
 
   /** Everything the result is made of, right now. */
   async function compute(cfg, now) {
-    const [sync, rounds] = await Promise.all([store.sync(), Promise.all(roundsAt(cfg, now).list.map(async (r) => ({ r, c: await store.roundCounts(r.n, r.closesAt) })))])
+    const [sync, gda, rounds] = await Promise.all([store.sync(), store.gdaTeamCounts?.() || null, Promise.all(roundsAt(cfg, now).list.map(async (r) => ({ r, c: await store.roundCounts(r.n, r.closesAt) })))])
     const s = sync?.summary?.teams ? sync.summary : { teams: { love: { points: 0, lib: 0, rapline: 0, sets: 0, agents: 0 }, people: { points: 0, lib: 0, rapline: 0, sets: 0, agents: 0 } }, combined: { lib: 0, rapline: 0, sets: 0 }, byTrack: {} }
     // Forbidden-word penalties of every round that has opened.
     const penalties = { love: 0, people: 0 }
@@ -35,12 +35,13 @@ export function createLibResults(store, clock, live) {
       rounds: rounds.map(({ r, c }) => (r.status === 'closed' ? { participants: c.participants, members: c.members } : null)),
       penalties,
       invites: s.invites,
+      gda,
     }, cfg)
     return {
       sync,
       winner: o.winner,
       // debate = earned − penalties (0..30); earned = the round points.
-      scores: { total: o.total, streaming: { love: o.streaming.love, people: o.streaming.people }, debate: o.debate, earned: o.earned, penalties: o.penalties, invites: o.invites, leader: o.streaming.leader },
+      scores: { total: o.total, streaming: { love: o.streaming.love, people: o.streaming.people }, debate: o.debate, earned: o.earned, penalties: o.penalties, invites: o.invites, gda: o.gda, leader: o.streaming.leader },
       rounds: rounds.map(({ r, c }) => {
         const d = debateRound({ participants: c.participants, members: c.members }, cfg)
         return { n: r.n, status: r.status, question: r.question, participants: d.participants, members: d.members, rates: d.rates, winner: r.status === 'closed' ? d.winner : null, points: r.status === 'closed' ? d.points : null, penalties: r.status === 'upcoming' ? { love: 0, people: 0 } : (c.penalties || { love: 0, people: 0 }), arguers: [...c.arguers] }

@@ -37,6 +37,7 @@ songs?" in the rules) were checked visually at 375 and 320 px.
 | 5 | `20261126160000_rc_love_is_blind_assign.sql` | auto-assign the smaller side when the 7 s run out (one lock for all), `team_assigned_by`; GDA Ready +1 XP once per agent (`rc_xp_ledger`, key `gda-ready:<agent>`) | PASS locally · PENDING production |
 | 6 | `20261126170000_rc_love_is_blind_party.sql` | the venue's party feed (`rc_lib_feed`: pass / GDA / invite / playlists / stage moments, once each, no team names) | PASS locally · PENDING production |
 | 7 | `20261126180000_rc_love_is_blind_socials.sql` | `rc_lib_members.socials_public` (default **false**): the opt-in that lets an agent's Instagram / X username show on the Streaming Battle team lists | PASS locally · PENDING production |
+| 7b | `20261129120000_rc_love_is_blind_referral.sql` | ARMY Connect: optional CHOEAEDOL referral code (`choeaedol_ref`, `choeaedol_ref_public` default **false**, `choeaedol_ref_at`) — independent of the username, never linked to HT invites; plus `choeaedol_first_at` (first username save = +1 CHOEAEDOL team point, backfilled for existing usernames) | PASS locally (PGlite) · PENDING production |
 | 8 | `20261126130500_rc_love_is_blind_cron.sql` | 5-minute counting job (`rc-lib-tally`) — **last**, after the function is deployed | PASS locally (job-count guard) · PENDING production |
 
 - **PASS** — All tables are event-only (`rc_lib_*`), RLS on, nothing for anon/authenticated, explicit service_role grants.
@@ -79,7 +80,7 @@ Set from the admin panel after the function is live:
 
 ## 3. Deploy order
 
-1. Migrations 1–7, one at a time, `select` check after each.
+1. Migrations 1–7 and 7b (referral code), one at a time, `select` check after each. 7b must be in before the function deploy (the function reads its columns).
 2. `supabase functions deploy op-reconnect --use-api --project-ref lcvmwlioqpyaprxicdfl` (from the release worktree, with `supabase/.temp` copied in).
 3. Admin: save the release config above.
 4. Migration 8 (cron) — after the Vault token check.
@@ -104,7 +105,7 @@ All **PENDING** (production only). The local equivalent of each passed.
 - [ ] **Realtime doorbell**: two phones in a room see each other's messages within a second or two. Only polling was tested locally (every 20 s with the socket up, every 4 s with it down), so a broken doorbell would mean up to ~20 s delay. Check on the day before Round 1 (6:00 PM IST), with the room ticked on.
 - [ ] Cron: `rc_lib_sync.last_run_at` moves every 5 minutes during the window; nothing runs before release.
 - [ ] Streaming ingestion (production data): after the first count after 2:30 PM IST, the admin Streaming check shows rows read / matched and sensible top agents.
-- [ ] No per-agent stream limit and direct scoring: team score = streaming points (Love Is Blind +3 per stream; Rap Line Side Quest +1 per completed set of Haegeum + Wild Flower + Killin’ It Girl, per agent, extras carry forward) + debate points (+10 win / +5 tie per round − SPLASH, never below 0) + invite points (+1 per qualified invite, no cap); no 70 / 30 / 100 anywhere. Old `caps` / `invite.cap` / `pointsEach` values in a saved config are ignored.
+- [ ] No per-agent stream limit and direct scoring: team score = streaming points (Love Is Blind +3 per stream; Rap Line Side Quest +1 per completed set of Haegeum + Wild Flower + Killin’ It Girl, per agent, extras carry forward) + debate points (+10 win / +5 tie per round − SPLASH, never below 0) + invite points (+1 per qualified invite, no cap) + CHOEAEDOL points (+1 per agent on the team who has ever added a CHOEAEDOL username); no 70 / 30 / 100 anywhere. Old `caps` / `invite.cap` / `pointsEach` values in a saved config are ignored.
 
 ## 5. On the day / after
 

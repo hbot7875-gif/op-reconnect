@@ -79,7 +79,7 @@ import { cronMamaRankCheck, getMamaRanking } from './lib/mama-rank.ts'
 import { settleCollectionXp } from './lib/collectible-settle.ts'
 import { getWarLeaderboard, markWarUnlockSeen, markWarUnlockAction } from './lib/war-of-cards.ts'
 import {
-  getLibEvent, getLibPublic, libStartChoice, libChooseTeam, libSetChoeaedol, libSetPhoto, libFriendSearch, libFriendMark, adminLibOverview, adminLibConfig, adminLibInvite,
+  getLibEvent, getLibPublic, libStartChoice, libChooseTeam, libSetChoeaedol, libSetRefCode, libSetPhoto, libFriendSearch, libFriendMark, adminLibOverview, adminLibConfig, adminLibInvite,
   getLibChat, sendLibChat, reactLibChat, reportLibChat, getGdaMe, libPickWord, libAutoAssign, getLibParty, getLibRanks, getLibTeam, libSetSocials, adminLibVetoWord, adminLibResults, adminLibApprove, adminLibWithdraw, cronLibTally, adminLibRunTally, adminLibChat, adminLibModerate, adminLibMute, adminLibRoom, adminLibStreaming,
 } from './lib/love-is-blind.ts'
 import { submitHelpRequest, getMyHelpRequests, helpInbox, helpReply } from './lib/help.ts'
@@ -299,6 +299,7 @@ const ROUTES: Record<string, Route> = {
   libFriendSearch: { auth: 'agent', handler: (sb, p) => libFriendSearch(sb, p) },
   libFriendMark: { auth: 'agent', handler: (sb, p) => libFriendMark(sb, p) },
   getGdaMe: { auth: 'agent', handler: (sb, p) => getGdaMe(sb, p) },
+  libSetRefCode: { auth: 'agent', handler: (sb, p) => libSetRefCode(sb, p) },
   libSetPhoto: { auth: 'agent', handler: (sb, p) => libSetPhoto(sb, p) },
   adminLibOverview: { auth: 'admin', handler: (sb) => adminLibOverview(sb) },
   adminLibConfig: { auth: 'admin', handler: (sb, p) => adminLibConfig(sb, p) },

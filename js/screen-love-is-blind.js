@@ -335,7 +335,9 @@ const BATTLE_HOW = `<details class="lib-card lib-how lib-how-battle"><summary>Ho
     </ul>
     <h4>♡ Invite ARMYs</h4>
     <p>Each qualified invite earns +1 point for your team. No invite limit!</p>
-    <p class="lib-how-total">Final team score = Streaming + Debate + Invite points.</p>
+    <h4>♡ CHOEAEDOL username</h4>
+    <p>Add your CHOEAEDOL username in ARMY Connect and your team gets +1 point (once per agent).</p>
+    <p class="lib-how-total">Final team score = Streaming + Debate + Invite + CHOEAEDOL points.</p>
     <div class="lv-why">
       <p class="lv-why-h">Why these songs? ♡</p>
       <p>This is a one-day event to celebrate Jungkook's Love Is Blind release, with a small Rap Line side quest.</p>
@@ -409,8 +411,8 @@ function myPlays(v) {
 }
 
 const splashNote = (pen, t) => (pen?.[t] ? ` <span class="lib-pen">(after 💦 −${pen[t]})</span>` : '')
-// Team score, big; then what it's made of: streaming + debate (after SPLASH) + invites.
-const boardCol = (t, s, win) => `<span class="lib-board-t lib-board-t--${t.id}${win === t.id ? ' is-win' : ''}"><small>${t.mark} ${esc(t.short)}</small><b>${fmt(s.total[t.id])}</b><em>${fmt(s.streaming[t.id])} streaming + ${fmt(s.debate[t.id])} debate${splashNote(s.penalties, t.id)} + ${fmt(s.invites?.[t.id])} invites</em></span>`
+// Team score, big; then what it's made of: streaming + debate (after SPLASH) + invites + CHOEAEDOL.
+const boardCol = (t, s, win) => `<span class="lib-board-t lib-board-t--${t.id}${win === t.id ? ' is-win' : ''}"><small>${t.mark} ${esc(t.short)}</small><b>${fmt(s.total[t.id])}</b><em>${fmt(s.streaming[t.id])} streaming + ${fmt(s.debate[t.id])} debate${splashNote(s.penalties, t.id)} + ${fmt(s.invites?.[t.id])} invites${s.gda?.[t.id] ? ` + ${fmt(s.gda[t.id])} CHOEAEDOL` : ''}</em></span>`
 
 /** How the debate points add up: each round, then SPLASH penalties. */
 function debateMath(rounds, s) {

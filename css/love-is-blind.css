@@ -1156,3 +1156,67 @@ details.bt-how[open] summary::after { content: '–'; }
 .ac-guide details { border-top: 1px solid color-mix(in srgb, var(--lib-line) 70%, transparent); }
 .ac-guide details summary { padding: 12px 0; cursor: pointer; font: 600 13.5px var(--lib-sans); color: var(--lib-ink); }
 .ac-guide details p { margin: 0 0 12px; font-size: 13px; line-height: 1.5; color: var(--lib-ink-2); }
+
+/* ARMY Connect · optional CHOEAEDOL referral code */
+.ac-ref-me { margin-top: 12px; padding-top: 12px; border-top: 1px dashed rgba(0, 0, 0, .18); }
+.ac-ref-code { margin: 6px 0 4px; font: 700 18px/1.2 var(--lib-mono); letter-spacing: .04em; color: #1d1c1a; overflow-wrap: anywhere; }
+.ac-ref-add { font-size: 13px; }
+.ac-ref-add span { color: #8a857c; font-weight: 500; }
+.ac-me-k em { margin-left: 6px; font: italic 500 11px var(--lib-serif); letter-spacing: 0; text-transform: none; color: #8a857c; }
+.ac-explain { display: grid; gap: 4px; margin: 12px 0 0; }
+.ac-explain div { display: grid; grid-template-columns: auto 1fr; gap: 8px; font-size: 12px; line-height: 1.4; color: #4a4640; }
+.ac-explain dt { font-weight: 700; color: #1d1c1a; }
+.ac-explain dd { margin: 0; }
+.ac-ref { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; margin: 6px 0 0 12px; padding: 0; border: 0; background: none; color: var(--lib-ink-3); font: 500 11.5px/1.2 var(--lib-sans); cursor: pointer; }
+.ac-ref b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 12px/1.2 var(--lib-mono); letter-spacing: .03em; color: var(--lib-ink); }
+.ac-ref svg { flex: 0 0 auto; width: 12px; height: 12px; color: var(--lib-accent); }
+.ac-ref:focus-visible { outline: 2px solid var(--lib-accent); outline-offset: 2px; }
+.ac-name { display: block; padding: 6px 0 0 12px; font: 600 14.5px/1.2 var(--lib-sans); color: var(--lib-ink); }
+.ac-explain div { display: block; }
+.ac-explain dt { display: inline; margin-right: 4px; }
+.ac-explain dd { display: inline; }
+
+/* ARMY Connect · GDA voting countdown (compact) + How to vote */
+.gv { margin: 0 0 14px; padding: 12px 14px; border-radius: 14px; background: color-mix(in srgb, var(--lib-accent) 8%, var(--lib-surface)); border: 1px solid color-mix(in srgb, var(--lib-accent) 22%, transparent); }
+.gv-k { margin: 0; font: 600 10.5px/1.3 var(--lib-sans); letter-spacing: .12em; text-transform: uppercase; color: var(--lib-accent); }
+.gv-big { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 4px 0 6px; font: italic 600 18px/1.2 var(--lib-serif); color: var(--lib-ink); }
+.gv-big b { font: 700 20px/1 var(--lib-mono); font-style: normal; color: var(--lib-ink); }
+.gv-big small { font: 500 12.5px var(--lib-sans); font-style: normal; color: var(--lib-ink-2); }
+.gv-big small b { font-size: 13px; }
+.gv-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--lib-accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--lib-accent) 20%, transparent); align-self: center; }
+.gv--ended .gv-big { margin-bottom: 0; color: var(--lib-ink-2); }
+.gv-facts { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; font-size: 12px; line-height: 1.4; color: var(--lib-ink-2); }
+.gv-facts b { color: var(--lib-ink); font-weight: 600; }
+.gv-facts .gv-ist { color: var(--lib-ink-3); }
+.gv-links { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 9px; }
+.gv-btn { padding: 7px 12px; border-radius: 999px; background: var(--lib-ink); color: var(--lib-bg); font: 600 12.5px/1 var(--lib-sans); text-decoration: none; }
+.gv-link { padding: 0; border: 0; background: none; color: var(--lib-ink-2); font: 600 12px/1.3 var(--lib-sans); text-decoration: underline; text-decoration-color: var(--lib-line-2); text-underline-offset: 3px; cursor: pointer; }
+.gv-steps { margin: 0 0 10px; padding-left: 20px; display: grid; gap: 4px; font-size: 13px; line-height: 1.45; color: var(--lib-ink-2); }
+.gv-note { margin: 0 0 14px; font-size: 12.5px; line-height: 1.45; color: var(--lib-ink-2); }
+.gv-note b { color: var(--lib-ink); }
+.ac-stores { display: flex; flex-wrap: wrap; gap: 8px; margin: -4px 0 12px; }
+.ac-store { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 999px; background: color-mix(in srgb, var(--lib-accent) 14%, transparent); color: var(--lib-ink); font: 600 12.5px/1 var(--lib-sans); text-decoration: none; }
+.ac-store span { color: var(--lib-accent); }
+
+/* Shorter top cards (Nov 29) */
+.gv { padding: 11px 14px 10px; }
+.gv-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; margin-top: 4px; }
+.gv-row .gv-big { margin: 0; }
+.gv-end { margin: 4px 0 0; font-size: 12px; color: var(--lib-ink-3); }
+.gv-how .gv-facts { margin: 0 0 12px; }
+.ac-me { padding-bottom: 10px; }
+.ac-me-name { margin: 4px 0 6px; font-size: 28px; }
+.ac-ref-me { margin-top: 8px; padding-top: 8px; }
+.ac-ref-code { margin: 2px 0 2px; font-size: 17px; }
+.ac-about { margin-top: 6px; }
+.ac-about summary { list-style: none; cursor: pointer; font: 600 12px var(--lib-sans); color: #6b665e; text-decoration: underline; text-decoration-color: rgba(0, 0, 0, .2); text-underline-offset: 3px; }
+.ac-about summary::-webkit-details-marker { display: none; }
+.ac-about p { margin: 6px 0 0; font-size: 12px; line-height: 1.45; color: #4a4640; }
+.ac-about p b { color: #1d1c1a; }
+.ac-find { margin-top: 16px; }
+
+/* Streaming Battle · How points work ♡ */
+.bt-points h4 { margin: 14px 0 6px; font: 600 14px/1.3 var(--lib-sans); color: var(--lib-ink); }
+.bt-points ul { margin: 0 0 8px; padding-left: 18px; display: grid; gap: 4px; }
+.bt-points li, .bt-points p { font-size: 13.5px; line-height: 1.5; color: var(--lib-ink-2); }
+.bt-points p { margin: 0 0 6px; }

@@ -305,7 +305,7 @@ function cardEvent(ctx, th, v) {
 // ── Scoreboard ───────────────────────────────────────────────────────
 function cardProgress(ctx, th, v) {
   ctx.fillStyle = th.bg; ctx.fillRect(0, 0, W, H)
-  // Team score (streaming + debate + invites), the number on the battle screen.
+  // Team score (streaming + debate + invites + CHOEAEDOL), the number on the battle screen.
   const s = v.overall?.total || (v.streaming?.teams ? { love: v.streaming.teams.love.points, people: v.streaming.teams.people.points } : null)
   const live = !!s
   const na = live ? s.love : v.teams?.love ?? 0
@@ -395,12 +395,12 @@ function cardResult(ctx, th, v) {
     ctx.fillStyle = th.ink; ctx.font = `italic 700 50px ${SERIF}`; ctx.fillText(`${t.mark} ${t.short}`, 80, y)
     ctx.textAlign = 'right'; ctx.font = `700 64px ${MONO}`; ctx.fillText(Number(r.scores.total[t.id] || 0).toLocaleString('en-US'), W - 80, y + 6)
     ctx.textAlign = 'left'; ctx.fillStyle = th.muted; ctx.font = `400 26px ${SANS}`
-    ctx.fillText(`${Number(r.scores.streaming[t.id] || 0).toLocaleString('en-US')} streaming + ${r.scores.debate[t.id]} debate + ${Number(r.scores.invites?.[t.id] || 0).toLocaleString('en-US')} invites`, 82, y + 48)
+    ctx.fillText(`${Number(r.scores.streaming[t.id] || 0).toLocaleString('en-US')} streaming + ${r.scores.debate[t.id]} debate + ${Number(r.scores.invites?.[t.id] || 0).toLocaleString('en-US')} invites${r.scores.gda?.[t.id] ? ` + ${r.scores.gda[t.id]} CHOEAEDOL` : ''}`, 82, y + 48)
   }
   ctx.fillStyle = th.ink; ctx.fillRect(80, 880, W - 160, 2)
   line(LIB_TEAMS[0], 970)
   line(LIB_TEAMS[1], 1100)
-  ctx.fillStyle = th.muted; ctx.font = `500 24px ${SANS}`; spaced(ctx, 'TEAM POINTS · STREAMS + DEBATE + INVITES', 80, 1190, 4)
+  ctx.fillStyle = th.muted; ctx.font = `500 24px ${SANS}`; spaced(ctx, 'TEAM POINTS · STREAMS + DEBATE + INVITES + CHOEAEDOL', 80, 1190, 4)
   grain(ctx, 0.07)
   inviteFooter(ctx, th, v, 'Rematch? Join →')
 }

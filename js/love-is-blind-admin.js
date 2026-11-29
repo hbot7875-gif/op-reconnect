@@ -273,6 +273,7 @@ export function mountLibAdmin(root, call) {
         <div><span class="k">Streaming points</span><span class="v">${p.scores.streaming.love} – ${p.scores.streaming.people}</span></div>
         <div><span class="k">Debate points (after splash)</span><span class="v">${p.scores.debate.love} – ${p.scores.debate.people}</span></div>
         <div><span class="k">Invite points (+1 a qualified invite)</span><span class="v">${p.scores.invites?.love ?? 0} – ${p.scores.invites?.people ?? 0}</span></div>
+        <div><span class="k">CHOEAEDOL points (+1 per agent with a username)</span><span class="v">${p.scores.gda?.love ?? 0} – ${p.scores.gda?.people ?? 0}</span></div>
       </div>
       <p class="adm-note">${p.rounds.map((x) => `Round ${x.n}: ${x.status}${x.points ? ` · ${x.points.love} – ${x.points.people}${x.winner === 'tie' ? ' (tie)' : ''} (${x.participants.love}/${x.members.love} vs ${x.participants.people}/${x.members.people})` : ''}${x.penalties && (x.penalties.love || x.penalties.people) ? ` · 💦 ${neg(x.penalties.love)} / ${neg(x.penalties.people)}` : ''}`).join('<br>')}
         <br><b>Debate = ${p.scores.earned ? `${p.scores.earned.love} – ${p.scores.earned.people}` : '—'} from rounds − splash ${p.scores.penalties ? `${p.scores.penalties.love} – ${p.scores.penalties.people}` : '0 – 0'} = ${p.scores.debate.love} – ${p.scores.debate.people}</b> (never below 0). Team score = streaming + debate + invites.</p>

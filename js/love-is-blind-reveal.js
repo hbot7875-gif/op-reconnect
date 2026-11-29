@@ -34,7 +34,7 @@ export function openLibReveal(v, { onOpen } = {}) {
   const row = (t) => `<div class="lib-reveal-row lib-reveal-row--${t.id}${r.winner === t.id ? ' is-win' : ''}">
       <span class="lib-reveal-team">${t.mark} ${esc(t.short)}</span>
       <b>${fmt(r.scores.total[t.id])}</b>
-      <small>${fmt(r.scores.streaming[t.id])} streaming + ${fmt(r.scores.debate[t.id])} debate${r.scores.penalties?.[t.id] ? ` (after 💦 −${r.scores.penalties[t.id]})` : ''} + ${fmt(r.scores.invites?.[t.id])} invites</small>
+      <small>${fmt(r.scores.streaming[t.id])} streaming + ${fmt(r.scores.debate[t.id])} debate${r.scores.penalties?.[t.id] ? ` (after 💦 −${r.scores.penalties[t.id]})` : ''} + ${fmt(r.scores.invites?.[t.id])} invites${r.scores.gda?.[t.id] ? ` + ${fmt(r.scores.gda[t.id])} CHOEAEDOL` : ''}</small>
     </div>`
   sheet.innerHTML = `
     <p class="lib-eyebrow">Is Love Blind? · the final result</p>

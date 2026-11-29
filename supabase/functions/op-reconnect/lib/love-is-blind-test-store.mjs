@@ -25,7 +25,7 @@ export function memStore(initial = {}) {
     async invitesBy(a) { return [...s.invites.values()].filter((i) => i.inviter === a) },
     async updateInvite(invitee, patch) { const i = s.invites.get(invitee); if (!i) return null; Object.assign(i, patch); return i },
     async profiles(list) { return new Map(list.map((a) => [a, { name: s.names.get(a) || `Codename${a.slice(-3)}`, avatar: null }])) },
-    async publicDirectory() { return [...s.members.values()].filter((m) => m.choeaedol_public && m.choeaedol) },
+    async publicDirectory() { return [...s.members.values()].filter((m) => (m.choeaedol_public && m.choeaedol) || (m.choeaedol_ref_public && m.choeaedol_ref)) },
     async marks(a) { return new Set([...s.marks].filter((x) => x.startsWith(`${a}|`)).map((x) => x.split('|')[1])) },
     async setMark(a, k, on) { if (on) s.marks.add(`${a}|${k}`); else s.marks.delete(`${a}|${k}`) },
     async memberByKey(k) { return [...s.members.values()].find((m) => m.member_key === k) || null },
@@ -84,6 +84,7 @@ export function memStore(initial = {}) {
       return { ok: true, hidden: m.status !== 'visible' }
     },
     async windowScrobbles() { return s.scrobbles || [] },
+    async gdaTeamCounts() { const n = (t) => [...s.members.values()].filter((m) => m.team === t && m.choeaedol_first_at).length; return { love: n('love'), people: n('people') } },
     async teamMap() { return new Map([...s.members.values()].filter((m) => m.team).map((m) => [m.agent_no, m.team])) },
     async allInvites() { return [...s.invites.values()] },
     async updateInvites(list) { for (const u of list) Object.assign(s.invites.get(u.invitee), u) },

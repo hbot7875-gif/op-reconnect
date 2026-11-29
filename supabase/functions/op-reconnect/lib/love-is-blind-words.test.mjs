@@ -286,8 +286,8 @@ test('GDA works with the event switched off (independent of it)', async () => {
   store.s.cfg = { enabled: false }
   assert.equal((await svc.getEvent({ agentNo: 'P0' })).enabled, false)
   assert.equal((await svc.setChoeaedol({ agentNo: 'P0', username: 'star_seeker', public: true })).success, true)
-  assert.deepEqual(await svc.gdaMe({ agentNo: 'P0' }), { success: true, choeaedol: 'star_seeker', choeaedolPublic: true })
-  assert.deepEqual(await svc.gdaMe({ agentNo: 'NEW1' }), { success: true, choeaedol: null, choeaedolPublic: false })
+  assert.deepEqual(await svc.gdaMe({ agentNo: 'P0' }), { success: true, choeaedol: 'star_seeker', choeaedolPublic: true, refCode: null, refPublic: false })
+  assert.deepEqual(await svc.gdaMe({ agentNo: 'NEW1' }), { success: true, choeaedol: null, choeaedolPublic: false, refCode: null, refPublic: false })
   const found = await svc.friendSearch({ agentNo: 'L0', q: 'star' })
   assert.equal(found.items.length, 1)
   assert.equal((await svc.friendMark({ agentNo: 'L0', memberKey: found.items[0].memberKey, on: true })).success, true)

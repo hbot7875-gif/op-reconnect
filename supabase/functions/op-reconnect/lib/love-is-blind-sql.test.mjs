@@ -373,3 +373,19 @@ test('socials opt-in: off for everyone, existing rows included; re-runnable', { 
   assert.equal((await db.query(`select socials_public from rc_lib_members where agent_no = 'AGENT2'`)).rows[0].socials_public, false, 'new member starts private')
   await assert.rejects(db.query(`update rc_lib_members set socials_public = null where agent_no = 'AGENT2'`), /null/)
 })
+
+// ── ARMY Connect referral code ──────────────────────────────────────────
+const REFERRAL = readFileSync(new URL('../../../migrations/20261129120000_rc_love_is_blind_referral.sql', import.meta.url), 'utf8')
+
+test('referral code: private by default for everyone, format checked, sharing needs a code; re-runnable', { skip }, async () => {
+  const db = await setup()
+  await db.exec(`insert into rc_lib_members (agent_no) values ('AGENT1')`)
+  await db.exec(REFERRAL)
+  await db.exec(REFERRAL)
+  const one = (await db.query(`select choeaedol_ref, choeaedol_ref_public from rc_lib_members where agent_no = 'AGENT1'`)).rows[0]
+  assert.deepEqual([one.choeaedol_ref, one.choeaedol_ref_public], [null, false], 'existing member: no code, not shared')
+  await db.exec(`update rc_lib_members set choeaedol_ref = 'ABC-123', choeaedol_ref_public = true where agent_no = 'AGENT1'`)
+  await assert.rejects(db.query(`update rc_lib_members set choeaedol_ref = 'a b' where agent_no = 'AGENT1'`), /rc_lib_members_ref_format/)
+  await assert.rejects(db.query(`update rc_lib_members set choeaedol_ref = null where agent_no = 'AGENT1'`), /rc_lib_members_ref_public_needs_code/)
+  await db.exec(`update rc_lib_members set choeaedol_ref = null, choeaedol_ref_public = false where agent_no = 'AGENT1'`)
+})
