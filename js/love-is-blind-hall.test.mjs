@@ -1,7 +1,7 @@
 // IS LOVE BLIND? venue hall: the drawing follows real numbers only.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { hallSvg, HALL_ROOMS } from './love-is-blind-hall.js'
+import { hallSvg, HALL_ROOMS, prepLevel } from './love-is-blind-hall.js'
 
 const base = { mood: 'live', stage: 4, teams: { love: 588, people: 616 }, scores: { love: 70, people: 70.6 }, playlists: 3, board: { top: 'ROUND 2', big: '06:56', battle: '2:30 PM' }, gifts: false }
 const people = (svg) => (svg.match(/class="hl-p\d"/g) || []).length
@@ -83,4 +83,17 @@ test('no figures in the Playlist Corner or the score zone, in any phase', () => 
     const inCorner = feet.some(([px, py]) => { const a = (px - 228) / 18.5, b = (py - 62) / 12.4, x = (a + b) / 2, y = (b - a) / 2; return y > 4.6 && y < 9.0 && (x < 2.4 || x > 4.6) })
     assert.equal(inCorner, false, mood)
   }
+})
+
+test('countdown lighting: adds to the pass stage before release, never less; live is the same at any pass count', () => {
+  const R = '2026-12-03T14:30:00+05:30'
+  const T = (iso) => Date.parse(iso)
+  assert.deepEqual(['2026-11-29T20:00:00+05:30', '2026-11-30T23:59:00+05:30', '2026-12-01T00:00:00+05:30', '2026-12-02T20:00:00+05:30', '2026-12-03T00:00:00+05:30', '2026-12-03T14:29:00+05:30'].map((x) => prepLevel(R, T(x))), [0, 0, 1, 1, 2, 2])
+  const warm = (svg) => (svg.match(/hl-bulb is-warm/g) || []).length
+  for (const stage of [0, 1, 2, 3, 4]) {
+    const w = [0, 1, 2].map((prep) => warm(hallSvg({ ...base, mood: 'pre', stage, prep, scores: null }).svg))
+    assert.ok(w[0] <= w[1] && w[1] <= w[2], `stage ${stage}: ${w}`)
+  }
+  assert.ok(!/hl-tape/.test(hallSvg({ ...base, mood: 'pre', prep: 2, scores: null }).svg), 'ready on the day: no setup tape')
+  assert.equal(hallSvg({ ...base, mood: 'live', prep: 2 }).svg, hallSvg({ ...base, mood: 'live', prep: 0 }).svg, 'prep never changes the live hall')
 })

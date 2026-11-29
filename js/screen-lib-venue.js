@@ -10,7 +10,7 @@ import { loadLib, libView, libCall, onLibChange, serverNow, at, liveCountdown, l
 import { openLibChooser } from './love-is-blind-chooser.js'
 import { feedHtml, wireFeed } from './love-is-blind-venue.js'
 import { fmtLeftShort } from './countdown.js'
-import { hallSvg } from './love-is-blind-hall.js'
+import { hallSvg, prepLevel } from './love-is-blind-hall.js'
 import { teamScores } from './screen-lib-battle.js'
 import { PLAYLIST_PLATFORMS, VENUE_STAGES, LIB_TEAMS } from '../supabase/functions/op-reconnect/lib/love-is-blind-rules.js'
 
@@ -102,6 +102,8 @@ export function hallInput(v, now = serverNow()) {
   return {
     mood,
     stage: v.party?.stage?.level || 0,
+    // Before release: how close release day is (adds light; never removes).
+    prep: mood === 'pre' ? prepLevel(v.config.releaseAt, now) : 0,
     teams: v.teams || null,
     // Live with nothing synced yet still shows the screen on, at 0 – 0.
     scores: mood === 'pre' ? null : { love: Number(sc?.love) || 0, people: Number(sc?.people) || 0 },

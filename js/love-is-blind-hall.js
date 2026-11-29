@@ -4,6 +4,8 @@
 // (screen-lib-venue.js) decides the inputs from the event view:
 //   mood      'pre' | 'live' | 'after'
 //   stage     0–4, the venue stage the real pass count has reached
+//   prep      0–2, how close release day is (prepLevel): adds light before
+//             the release on top of the pass stage, never less
 //   teams     { love, people } member counts, or null (before a pick)
 //   scores    { love, people } overall points so far, or null
 //   playlists number of playlists the admin added
@@ -39,6 +41,17 @@ const MARK = { debate: [4.0, 1.2, 2.5], playlist: [1.75, 7.0, 1.2], gda: [3.5, 4
 const BULBS = 40
 const PRE_BULBS = [4, 9, 15, 22, 30]
 const PRE_GLOW = [0.45, 0.6, 0.72, 0.86, 1]
+// The countdown adds to that (owner, Nov 29): 0 = 3+ days before release,
+// 1 = 2–1 days before, 2 = release day before 2:30 PM IST.
+const PREP_BULBS = [0, 6, 14]
+const PREP_GLOW = [0, 0.12, 0.25]
+
+/** Countdown step from IST calendar days left until release day. */
+export function prepLevel(releaseIso, now) {
+  const day = (ms) => Math.floor((ms + 5.5 * 3600000) / 86400000)
+  const left = day(Date.parse(releaseIso)) - day(now)
+  return left <= 0 ? 2 : left <= 2 ? 1 : 0
+}
 
 function rng(seed) { let s = seed; return () => (s = (s * 9301 + 49297) % 233280) / 233280 }
 
@@ -46,6 +59,7 @@ export function hallSvg(d) {
   const mood = d.mood || 'pre'
   const pre = mood === 'pre', live = mood === 'live', after = mood === 'after'
   const stage = Math.max(0, Math.min(4, d.stage | 0))
+  const prep = pre ? Math.max(0, Math.min(2, d.prep | 0)) : 0
   let o = ''
   const poly = (a, cls, ex = '') => { o += `<polygon class="${cls}" points="${pts(a)}"${ex ? ` ${ex}` : ''}/>` }
   const box = (x, y, w, dd, h, z = 0, k = 'o') => {
@@ -66,7 +80,7 @@ export function hallSvg(d) {
     o += `<polygon class="hl-cone" points="${f1(sh[0] - 2)},${f1(sh[1])} ${f1(sh[0] + 2)},${f1(sh[1])} ${f1(cx + r)},${f1(cy)} ${f1(cx - r)},${f1(cy)}"/>`
     o += `<ellipse class="hl-warm" cx="${f1(cx)}" cy="${f1(cy)}" rx="${f1(r * 1.6)}" ry="${f1(r * 1.6 * K)}"/>`
     o += `<line class="hl-cord" x1="${f1(top[0])}" y1="${f1(top[1])}" x2="${f1(sh[0])}" y2="${f1(sh[1] - 2)}"/>`
-    o += `<path class="hl-shade" d="M${f1(sh[0] - 1.4)},${f1(sh[1] - 2.2)} h2.8 l1.6,2.6 h-6 z"/><ellipse class="hl-bulb-l" cx="${f1(sh[0])}" cy="${f1(sh[1] + 0.4)}" rx="2.6" ry=".8"/>`
+    o += `<path class="hl-shade" d="M${f1(sh[0] - 1.4)},${f1(sh[1] - 2.2)} h2.8 l1.6,2.6 h-6 z"/><ellipse class="hl-bulb-l${prep >= 2 ? ' is-warm' : ''}" cx="${f1(sh[0])}" cy="${f1(sh[1] + 0.4)}" rx="2.6" ry=".8"/>`
   }
 
   o += `<defs>
@@ -82,8 +96,11 @@ export function hallSvg(d) {
   tile(0, 0, 8, 12, 'hl-hall')
   // Getting ready: a soft glow at the ticket counter and the way in.
   if (pre) {
-    const glow = (x, y, r, g) => { const [cx, cy] = P(x, y, 0); o += `<ellipse class="hl-welcome" style="opacity:${PRE_GLOW[stage]}" cx="${f1(cx)}" cy="${f1(cy)}" rx="${r}" ry="${f1(r * K)}" fill="url(#${g})"/>` }
+    const glow = (x, y, r, g, op = Math.min(1, PRE_GLOW[stage] + PREP_GLOW[prep])) => { const [cx, cy] = P(x, y, 0); o += `<ellipse class="hl-welcome" style="opacity:${op}" cx="${f1(cx)}" cy="${f1(cy)}" rx="${r}" ry="${f1(r * K)}" fill="url(#${g})"/>` }
     glow(1.7, 10.4, 48, 'hlWelcomeIv'); glow(6.9, 10.5, 52, 'hlWelcomeLil')
+    // Closer to the day: the Playlist Corner warms up, then the ARMY Connect wall.
+    if (prep >= 1) glow(1.0, 6.8, 46, 'hlWelcomeIv', 0.35 + 0.25 * (prep - 1))
+    if (prep >= 2) glow(3.5, 6.2, 40, 'hlWelcomeLil', 0.45)
   }
   for (let x = 0.5; x < 8; x += 0.5) line(P(x, 0, 0), P(x, 12, 0), 'hl-plank')
   // softly different floors, no hard outlines: rugs and runners
@@ -99,7 +116,7 @@ export function hallSvg(d) {
   for (const x of [1.7, 6.2]) { const [sx, sy] = P(x, 0, 3.6); o += `<ellipse class="hl-sconce" cx="${f1(sx)}" cy="${f1(sy)}" rx="1.6" ry="2.4"/>` }
   // String lights: 40 bulbs. Before the release only some glow, evenly spread.
   let bulb = 0
-  const warm = PRE_BULBS[stage]
+  const warm = Math.min(36, PRE_BULBS[stage] + PREP_BULBS[prep])
   const lights = (A, B, n) => { const mx = (A[0] + B[0]) / 2, my = (A[1] + B[1]) / 2 + 8; o += `<path class="hl-wire" d="M${f1(A[0])},${f1(A[1])} Q${f1(mx)},${f1(my)} ${f1(B[0])},${f1(B[1])}"/>`
     for (let i = 1; i < n; i++) {
       const t = i / n, x = (1 - t) ** 2 * A[0] + 2 * (1 - t) * t * mx + t * t * B[0], y = (1 - t) ** 2 * A[1] + 2 * (1 - t) * t * my + t * t * B[1]
@@ -140,7 +157,7 @@ export function hallSvg(d) {
   box(2.55, 1.95, 0.32, 0.45, 0.95, 0, 'dk'); box(5.13, 1.95, 0.32, 0.45, 0.95, 0, 'dk')
   for (const x of [2.71, 5.29]) { const a = P(x, 2.0, 0.95), b = P(x + (x < 4 ? 0.25 : -0.25), 2.05, 1.5); line(a, b, 'hl-mic'); o += `<circle class="hl-mic-h" cx="${f1(b[0])}" cy="${f1(b[1])}" r="1.2"/>` }
   sideRows([5.9, 6.45, 7.0], [0.18, 0.36, 0.55], 'people', sideFill('people'), 0)
-  if (pre) { tile(3.0, 3.9, 5.0, 4.2, 'hl-tape', 0.03) }
+  if (pre && prep < 2) { tile(3.0, 3.9, 5.0, 4.2, 'hl-tape', 0.03) }
   box(0.2, 4.2, 2.8, 0.12, 0.5, 0, 'wl'); box(5.0, 4.2, 2.8, 0.12, 0.5, 0, 'wl')
 
   // ── the crowd: groups of people standing together; how many follows the stage ──
@@ -198,7 +215,7 @@ export function hallSvg(d) {
   box(1.4, 6.05, 0.5, 1.0, 0.12, 0.3, 'iv'); box(1.4, 7.15, 0.5, 1.0, 0.12, 0.3, 'iv')
   box(1.9, 5.9, 0.25, 2.4, 0.78, 0, 'dk')
   box(1.4, 5.9, 0.75, 0.18, 0.5, 0, 'dk'); box(1.4, 8.12, 0.75, 0.18, 0.5, 0, 'dk')
-  if (pre) { box(0.4, 8.0, 0.45, 0.45, 0.4, 0, 'sh') }
+  if (pre && prep < 2) { box(0.4, 8.0, 0.45, 0.45, 0.4, 0, 'sh') }
 
   // ── ARMY Connect: a wall of polaroids with its own sign, a long table ──
   box(2.6, 4.75, 1.8, 0.12, 2.55, 0, 'o')
@@ -245,7 +262,7 @@ export function hallSvg(d) {
     if (kind === 'list') for (let i = 0; i < 3; i++) onY(6.28, x + 0.1, x + 0.4 - i * 0.06, 0.95 - i * 0.2, 1.03 - i * 0.2, pre ? 'e-l' : i ? 'iv-l' : 'lil-l')
     else for (let i = 0; i < 6; i++) { const [cx, cy] = P(x + 0.13 + (i % 3) * 0.12, 6.28, 0.95 - Math.floor(i / 3) * 0.3); o += `<circle cx="${f1(cx)}" cy="${f1(cy)}" r="1.1" fill="${pre ? '#3a3640' : i < 3 ? '#c9b2da' : '#efe6d4'}"/>` }
   }
-  if (pre) { const a = P(7.95, 6.0, 0), b = P(7.95, 5.0, 3.4), c = P(7.95, 6.45, 0), e = P(7.95, 5.45, 3.4)
+  if (pre && prep < 2) { const a = P(7.95, 6.0, 0), b = P(7.95, 5.0, 3.4), c = P(7.95, 6.45, 0), e = P(7.95, 5.45, 3.4)
     line(a, b, 'hl-ladder'); line(c, e, 'hl-ladder')
     for (let t = 0.12; t < 1; t += 0.17) line([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], [c[0] + (e[0] - c[0]) * t, c[1] + (e[1] - c[1]) * t], 'hl-ladder')
     box(5.4, 7.3, 0.5, 0.5, 0.45, 0, 'sh') }

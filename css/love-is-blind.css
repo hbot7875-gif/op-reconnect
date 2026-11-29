@@ -1220,3 +1220,6 @@ details.bt-how[open] summary::after { content: '–'; }
 .bt-points ul { margin: 0 0 8px; padding-left: 18px; display: grid; gap: 4px; }
 .bt-points li, .bt-points p { font-size: 13.5px; line-height: 1.5; color: var(--lib-ink-2); }
 .bt-points p { margin: 0 0 6px; }
+
+/* Release-day morning: lamp bulbs glow softly (no light cones until 2:30 PM IST). */
+.hl-art.is-pre .hl-bulb-l.is-warm { fill: #d9cfbd; }
