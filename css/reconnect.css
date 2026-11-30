@@ -635,7 +635,7 @@ body {
      whole City layer down with the scene so ARMY Comms + Call for backup can
      finish in clear space before the artwork begins. */
   .command-scene.is-redzone { min-height: 1256px; }
-  .command-scene.is-redzone > .city-plan { inset: 722px 4px 220px; }
+  .command-scene.is-redzone > .city-plan { inset: 662px 4px 248px; }
   /* Wider than the personal-charge core: this one carries a headline and a
      one-sentence instruction, and at 210px "CITY UNDER ATTACK" broke across
      two lines mid-phrase. Measured against the longest real headline. */
