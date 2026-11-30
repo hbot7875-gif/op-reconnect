@@ -40,7 +40,15 @@ export { redZoneSourceAllowed }
 const RED_ZONE_DEFAULT_XP_POOL = 500
 const RED_ZONE_MIN_STREAMS = 7
 const RED_ZONE_FULL_CHARGE_HOURS = 48
-const RED_ZONE_REFRESH_MS = 3_000
+// How often the shared Red Zone total may be recounted. Each recount re-reads
+// every play in the event window (~40k plays by the end of a 24 h event), so
+// recounts must never pile up: on Nov 30 2026 overlapping recounts (polls
+// every 3 s plus every manual Sync bypassing the limit) saturated the database
+// in the event's last hour. Polls: at most one recount per 15 s. A manual Sync
+// still gets a fresh count, but a burst of Syncs shares one recount per 3 s.
+// Only freshness changes; what counts and how is untouched.
+const RED_ZONE_REFRESH_MS = 15_000
+const RED_ZONE_MANUAL_REFRESH_MS = 3_000
 const RED_ZONE_PAGE_SIZE = 1_000
 const MAX_DEFENDER_MESSAGE_LEN = 240
 
@@ -535,10 +543,11 @@ async function refreshDefuse(
   // player's 90-second poll. The compare-and-set also prevents concurrent
   // requests from all doing the same work. The first refresh after expiry
   // performs the final scan; its upper bound is the immutable active_until.
-  // A manual Sync explicitly bypasses this: the whole point of tapping
-  // "sync now" is to see the real current number immediately, not a result
-  // that's already a few seconds stale by the time it renders.
-  if (!manualSync && Number.isFinite(refreshedAt) && now - refreshedAt < RED_ZONE_REFRESH_MS) {
+  // A manual Sync uses a much shorter limit: tapping "sync now" should show
+  // the real current number, but fifty Syncs in the same few seconds share
+  // one recount instead of starting fifty.
+  const minGap = manualSync ? RED_ZONE_MANUAL_REFRESH_MS : RED_ZONE_REFRESH_MS
+  if (Number.isFinite(refreshedAt) && now - refreshedAt < minGap) {
     return cachedDefuseResult(ev)
   }
   const claimedAt = new Date(now).toISOString()
