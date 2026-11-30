@@ -31,8 +31,11 @@ export function redZoneUnixBounds(activeFrom, activeUntil, nowMs = Date.now()) {
  * @param {number} target
  * @param {number} minimumStreams
  * @param {(row: any) => boolean} [isEligible]
+ * @param {(row: any, added: number) => void} [onCount] told each time the
+ *   shared bar moves, and by how much — read-only (pace buckets), it never
+ *   changes what is counted.
  */
-export function countRedZoneRows(rows, target, minimumStreams, isEligible = () => true) {
+export function countRedZoneRows(rows, target, minimumStreams, isEligible = () => true, onCount = null) {
   const safeTarget = Math.max(1, Number(target) || 1)
   const safeMinimum = Math.max(1, Number(minimumStreams) || 1)
   const perAgent = new Map()
@@ -46,8 +49,9 @@ export function countRedZoneRows(rows, target, minimumStreams, isEligible = () =
     const next = previous + 1
     perAgent.set(agent, next)
 
-    if (next === safeMinimum) rawProgress += safeMinimum
-    else if (next > safeMinimum) rawProgress += 1
+    const added = next === safeMinimum ? safeMinimum : next > safeMinimum ? 1 : 0
+    rawProgress += added
+    if (added && onCount) onCount(row, added)
 
     if (rawProgress >= safeTarget) {
       reachedAt = Number(row.listened_at) || null

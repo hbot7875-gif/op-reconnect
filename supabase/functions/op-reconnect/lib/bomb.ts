@@ -29,6 +29,7 @@ import {
   blackoutChargeValue, blackoutShouldReset, validateDefuseLaunch,
   redZoneTargetKeySet, redZoneTrackCounts, validateRedZoneTarget,
 } from './red-zone.js'
+import { PACE_BUCKET_SEC } from './red-zone-pace.js'
 import { resolvedAgentStreamSource } from './streams.ts'
 import { goalKeys } from './transmission.ts'
 import { activeRankingRows } from './ranking-rules.js'
@@ -116,6 +117,11 @@ export interface BombView {
     // an unread count, so nobody has to open the room to find out whether
     // anything happened in it.
     messageCount: number
+    // Counted progress per 15 minutes of listen time, saved by the last
+    // exact recount (refreshDefuse). The client works out current/required
+    // pace from it with red-zone-pace.js. Null until the first recount
+    // after this shipped.
+    pace: { bucketSec: number; startSec: number; endSec: number; buckets: Record<string, number> } | null
     defenderRanking: {
       leaders: { rank: number; codename: string; streams: number; isMe: boolean }[]
       yourRank: { rank: number; codename: string; streams: number; isMe: boolean } | null
@@ -324,6 +330,7 @@ export async function getBombView(
         messageCount: messageCount || 0,
         targetKind: ev.target_kind || null,
         targetNames: Array.isArray(ev.target_names) && ev.target_names.length ? ev.target_names : null,
+        pace: resolved.pace ?? ev.pace ?? null,
         defenderRanking,
       }
     } else {
@@ -412,6 +419,7 @@ function cachedDefuseResult(ev: any) {
     stillActive: ev.status === 'active',
     progress: Number(ev.progress) || 0,
     qualifiedAgents: Number(ev.qualified_agents) || 0,
+    pace: ev.pace ?? undefined,
   }
 }
 
@@ -482,9 +490,7 @@ async function applyBlackout(supabase: SupabaseDB) {
 async function refreshDefuse(
   supabase: SupabaseDB, content: GameContent, ev: any, caps: { map: Map<string, number>; base: number }, cfg: BombCfg,
   manualSync = false,
-): Promise<{ stillActive: boolean; progress: number; qualifiedAgents: number }> {
-  const allow: string[] = content.config.bts_artists || []
-  const overrides = trackArtistOverrides(content)
+): Promise<{ stillActive: boolean; progress: number; qualifiedAgents: number; pace?: any }> {
   const minimumStreams = ev.minimum_streams || RED_ZONE_MIN_STREAMS
   const now = Date.now()
   const refreshedAt = new Date(ev.progress_refreshed_at || 0).getTime()
@@ -529,24 +535,22 @@ async function refreshDefuse(
     return cachedDefuseResult(ev)
   }
 
-  const perTrack = new Map<string, number>()
-  // The event's own frozen target, if it named one — read from the row, never
-  // re-read from rc_goals, so an admin editing the goal mid-event cannot
-  // change which plays count. Null set = every eligible BTS play counts.
-  const targetKeys = redZoneTargetKeySet(ev.target_keys)
-  const counted = countRedZoneRows(redZoneEligibleRows(exact.rows, sources), ev.target, minimumStreams, (row: any) => {
-    const trackKey = normKeyFull(row.track_name || '')
-    if (!trackKey) return false
-    if (!redZoneTrackCounts(targetKeys, trackKey)) return false
-    const artist = normalizeKey(row.artist_name || '')
-    if (countedArtistPlays({ [artist]: 1 }, allow, trackKey, overrides) <= 0) return false
-    const cap = caps.map.get(row.agent_no) ?? caps.base
-    const capKey = `${row.agent_no}\u0000${trackKey}`
-    const used = perTrack.get(capKey) || 0
-    if (used >= cap) return false
-    perTrack.set(capKey, used + 1)
-    return true
-  })
+  // Pace: how much the shared bar moved per 15 minutes of listen time, read
+  // off this same count (it never changes what counts).
+  const bucketSec = PACE_BUCKET_SEC
+  const buckets: Record<string, number> = {}
+  const counted = countRedZoneRows(redZoneEligibleRows(exact.rows, sources), ev.target, minimumStreams,
+    redZonePlayFilter(ev, caps, content), (row: any, added: number) => {
+      const at = Number(row.listened_at) || 0
+      const key = String(at - (at % bucketSec))
+      buckets[key] = (buckets[key] || 0) + added
+    })
+  const pace = {
+    bucketSec,
+    startSec: Math.ceil(new Date(ev.active_from).getTime() / 1000),
+    endSec: Math.ceil(new Date(ev.active_until).getTime() / 1000),
+    buckets,
+  }
   const progress = counted.progress
   const qualifiedAgents = counted.qualifiedAgents
   const updatedAt = new Date().toISOString()
@@ -617,7 +621,7 @@ async function refreshDefuse(
   await postProgressSystemMessages(supabase, ev, progress, counted.perAgent.size)
 
   const { data: saved, error: saveError } = await supabase.from('rc_defuse_events')
-    .update({ progress, qualified_agents: qualifiedAgents, progress_refreshed_at: updatedAt })
+    .update({ progress, qualified_agents: qualifiedAgents, progress_refreshed_at: updatedAt, pace })
     .eq('id', ev.id).eq('status', 'active').eq('progress_refreshed_at', claimedAt)
     .select('id').maybeSingle()
   if (saveError) console.error('Red Zone progress write failed:', saveError.message)
@@ -626,7 +630,96 @@ async function refreshDefuse(
       .select('status, progress, qualified_agents').eq('id', ev.id).maybeSingle()
     return current ? cachedDefuseResult(current) : { stillActive: false, progress, qualifiedAgents }
   }
-  return { stillActive: true, progress, qualifiedAgents }
+  return { stillActive: true, progress, qualifiedAgents, pace }
+}
+
+/** Which plays count for this event, for one pass over chronological rows:
+ *  the event's frozen target (never re-read from rc_goals, so editing the
+ *  goal mid-event can't change what counts; null = every eligible BTS
+ *  play), the BTS artist allowlist, and each agent's per-track cap. Stateful
+ *  (the cap tally), so make a fresh one per pass. Shared by the City recount
+ *  and an agent's own counted-play list, so the two can't disagree. */
+function redZonePlayFilter(ev: any, caps: { map: Map<string, number>; base: number }, content: GameContent) {
+  const allow: string[] = content.config.bts_artists || []
+  const overrides = trackArtistOverrides(content)
+  const targetKeys = redZoneTargetKeySet(ev.target_keys)
+  const perTrack = new Map<string, number>()
+  return (row: any) => {
+    const trackKey = normKeyFull(row.track_name || '')
+    if (!trackKey) return false
+    if (!redZoneTrackCounts(targetKeys, trackKey)) return false
+    const artist = normalizeKey(row.artist_name || '')
+    if (countedArtistPlays({ [artist]: 1 }, allow, trackKey, overrides) <= 0) return false
+    const cap = caps.map.get(row.agent_no) ?? caps.base
+    const capKey = `${row.agent_no}\u0000${trackKey}`
+    const used = perTrack.get(capKey) || 0
+    if (used >= cap) return false
+    perTrack.set(capKey, used + 1)
+    return true
+  }
+}
+
+const DEFENCE_PLAY_LIST = 30
+
+/** One agent's own Red Zone record for the open event: the plays that
+ *  counted (newest first), when the last one was, and how many landed in
+ *  the last hour — worked out with the same feed, target, artist and cap
+ *  rules as the City recount, over just this agent's rows. Read-only. */
+export async function getRedZoneDefence(supabase: SupabaseDB, params: any) {
+  const agentNo = String(params.agentNo || '').trim().toUpperCase()
+  const content = await loadContent(supabase)
+  const cfg = bombCfg(content)
+  const { caps, ev } = await sharedBombSnapshot(supabase, content, cfg, false)
+  if (!ev || ev.status !== 'active') return { success: true, active: false }
+  const bounds = redZoneUnixBounds(ev.active_from, ev.active_until)
+  const [{ data: agent }, { data: mine }] = await Promise.all([
+    supabase.from('rc_agents')
+      .select('agent_no, lb_username, stream_source_preference, statsfm_username, musicat_public_id')
+      .eq('agent_no', agentNo).maybeSingle(),
+    supabase.from('rc_defuse_contrib').select('streams').eq('event_id', ev.id).eq('agent_no', agentNo).maybeSingle(),
+  ])
+  const rows: any[] = []
+  if (agent && bounds.untilExclusive > bounds.fromInclusive) {
+    for (let offset = 0; ; offset += RED_ZONE_PAGE_SIZE) {
+      const { data, error } = await supabase.from('rc_scrobbles')
+        .select('agent_no, track_name, artist_name, listened_at, source, source_client, source_clients')
+        .eq('agent_no', agentNo)
+        .gte('listened_at', bounds.fromInclusive)
+        .lt('listened_at', bounds.untilExclusive)
+        .order('listened_at', { ascending: true })
+        .order('track_name', { ascending: true })
+        .range(offset, offset + RED_ZONE_PAGE_SIZE - 1)
+      if (error) return { success: false, error: 'stream_read_failed' }
+      if (!data?.length) break
+      rows.push(...data)
+      if (data.length < RED_ZONE_PAGE_SIZE) break
+    }
+  }
+  const source = agent ? String(resolvedAgentStreamSource(agent)) : ''
+  const filter = redZonePlayFilter(ev, caps, content)
+  const fromFeed = redZoneEligibleRows(rows, new Map([[agentNo, source]]))
+  const plays = fromFeed.filter(filter)
+  const seen = fromFeed[fromFeed.length - 1]
+  const nowSec = Math.floor(Date.now() / 1000)
+  const last = plays[plays.length - 1]
+  return {
+    success: true,
+    active: true,
+    eventId: ev.id,
+    source: source || null,
+    // rc_defuse_contrib is what the City total and the ranking use; the list
+    // below is this request's own fresh read, so it can be a few plays ahead.
+    recordedStreams: Number(mine?.streams) || 0,
+    countedStreams: plays.length,
+    lastHour: plays.filter((r) => Number(r.listened_at) > nowSec - 3600).length,
+    lastCountedAt: last ? new Date(Number(last.listened_at) * 1000).toISOString() : null,
+    // Any song, from the agent's selected feed: is their tracker delivering?
+    lastSeenAt: seen ? new Date(Number(seen.listened_at) * 1000).toISOString() : null,
+    plays: plays.slice(-DEFENCE_PLAY_LIST).reverse().map((r) => ({
+      at: new Date(Number(r.listened_at) * 1000).toISOString(),
+      track: String(r.track_name || ''),
+    })),
+  }
 }
 
 /** Split the configured pool exactly across qualified agents. Sorting makes

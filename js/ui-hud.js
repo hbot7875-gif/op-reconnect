@@ -94,7 +94,7 @@ function redZoneSyncFeedback(before, after) {
   return { gained, fromPct, toPct }
 }
 
-async function syncNow(state) {
+export async function syncNow(state) {
   if (syncInFlight || Date.now() - lastSyncAt < SYNC_COOLDOWN_MS) return
   syncInFlight = true
   paintSyncButton()

@@ -16,9 +16,10 @@ import { call } from './api.js'
 import { getAgentNo } from './session.js'
 import { tickCountdowns } from './countdown.js'
 import { chatThread } from './chat-thread.js'
-import { personalSignalCopy, interpolateBombColor,
+import { interpolateBombColor,
   redZoneBand, redZoneHeadline, redZoneGoalCopy } from './red-zone-ui.js'
-import { openRedZoneShare, openSuccessfulRedZoneShare } from './share.js'
+import { openSuccessfulRedZoneShare } from './share.js'
+import { redZoneSections } from './red-zone-details.js'
 
 /* ── unread ARMY Comms ───────────────────────────────────────────────────
    Per-event, per-device, in localStorage: the number of lines the thread
@@ -54,10 +55,6 @@ export function markCommsSeen(eventId, count) {
     if (ids.length > 8) for (const stale of ids.slice(0, ids.length - 8)) delete map[stale]
     localStorage.setItem(COMMS_SEEN_KEY, JSON.stringify(map))
   } catch { /* private mode — the badge just stays visible */ }
-}
-
-function statLine(label, value) {
-  return el('div', 'rz-stat-line', `<span>${esc(label)}</span><b>${value}</b>`)
 }
 
 function defenderRankingSheet(ranking) {
@@ -96,8 +93,9 @@ function defenderRankingSheet(ranking) {
 
 /** Player-friendly Red Zone details — no diagnostic/admin terminology, no
  *  event ids, no raw backend state names. Only real data already on
- *  state.bomb.defuse; nothing here is estimated. */
-export function redZoneSheet(state) {
+ *  state.bomb.defuse; nothing here is estimated. `open` starts one of the
+ *  four sections expanded ('pace' | 'defence' | 'community' | 'tools'). */
+export function redZoneSheet(state, { open = null } = {}) {
   const d = state.bomb?.defuse
   const sheet = el('div', 'sheet redzone-sheet')
   if (!d) {
@@ -122,59 +120,53 @@ export function redZoneSheet(state) {
   sheet.append(
     el('div', 'eyebrow alert', `${head.icon} ${head.title}`),
     el('h3', '', 'Protect the ARMY Bomb'),
-    el('p', 'muted', `Stream <b>${esc(goal.short)}</b> together before the timer reaches 0.`),
+    el('p', 'muted', `Stream <b>${esc(goal.name)}</b> to protect the ARMY Bomb.`),
   )
   // The admin's own words for this event, if they wrote any — kept under
   // the generated instruction, never in place of it.
   if (d.message) sheet.appendChild(el('p', 'dim rz-event-note', esc(d.message)))
 
-  const stats = el('div', 'rz-stats')
-  stats.appendChild(statLine('CITY STREAMS', esc(goal.progressLine)))
-  const signal = personalSignalCopy(d.yourStreams, d.minimumStreams)
-  stats.appendChild(statLine('YOUR STREAMS', esc(signal.full)))
-  stats.appendChild(el('div', 'rz-stat-line', `<span>TIME LEFT</span><b class="bd-clock" data-deadline="${esc(d.activeUntil)}">--:--:--</b>`))
-  // Two different numbers that must never be conflated (see red-zone.js's
-  // isDefender vs isQualifiedDefender) — said in words rather than showing
-  // one of them and hoping nobody asks about the other.
+  // One compact summary instead of a column of stat rows: the shared count
+  // and the clock on one line, the one bar, then who is defending and what
+  // it pays. Defenders vs earning XP stay two separate numbers (see
+  // red-zone.js's isDefender vs isQualifiedDefender).
   const defenders = d.defenderAgents || 0
   const earning = d.qualifiedAgents || 0
-  stats.appendChild(statLine('ARMY DEFENDERS', defenders === earning
-    ? `${defenders.toLocaleString()} streaming`
-    : `${defenders.toLocaleString()} streaming &middot; ${earning.toLocaleString()} earning XP`))
-  stats.appendChild(statLine('REWARD', `${d.rewardXp.toLocaleString()} XP shared &middot; Full personal Bomb charge`))
-  sheet.appendChild(stats)
-
-  // The one stake worth surfacing without a tap — see the brief's own
-  // "make failure visible before it happens" requirement. Deliberately not
-  // buried in the collapsed explainer below.
-  sheet.appendChild(el('div', 'rz-blackout-warn', `
-    <b>IF WE FAIL</b>
-    <span>⚫ The City goes into Blackout and every ARMY Bomb loses its charge.</span>
+  const pctDone = Math.max(0, Math.min(100, (d.progress / Math.max(1, d.target)) * 100))
+  sheet.appendChild(el('div', 'rz-summary', `
+    <div class="rz-summary-top">
+      <span><b>${Number(d.progress).toLocaleString()}</b> / ${Number(d.target).toLocaleString()} streams</span>
+      <span class="rz-summary-clock"><b class="bd-clock" data-deadline="${esc(d.activeUntil)}">--:--:--</b> left</span>
+    </div>
+    <div class="rz-summary-bar"><i style="width:${pctDone.toFixed(1)}%"></i></div>
+    <p>${defenders.toLocaleString()} defending${defenders === earning ? '' : ` &middot; ${earning.toLocaleString()} earning XP`} &middot; ${d.rewardXp.toLocaleString()} XP shared + a full Bomb charge</p>
   `))
 
+  // The one stake worth surfacing without a tap — kept, as one quiet line.
+  sheet.appendChild(el('p', 'rz-blackout-line',
+    '<i aria-hidden="true"></i><span><b>If we fail,</b> the City goes into Blackout and every ARMY Bomb loses its charge.</span>'))
+
+  // ARMY Comms and the Defender Ranking side by side, above the details.
+  const people = el('div', 'rz-people')
+  sheet.appendChild(people)
+
   const commsBtn = el('button', 'btn btn-ghost rz-comms-btn',
-    d.isDefender
-      ? `💬 ARMY Comms · ${d.defenderAgents || 0} ARMY defender${d.defenderAgents === 1 ? '' : 's'}`
-      : '🔒 ARMY Comms — stream once to unlock')
+    d.isDefender ? '<span class="rz-emo">💬 </span>ARMY Comms' : '🔒 ARMY Comms')
   commsBtn.disabled = !d.isDefender
   commsBtn.onclick = () => showOverlay(defenderCommsSheet({
     eventId: d.id, progress: d.progress, target: d.target, defenderAgents: d.defenderAgents,
     messageCount: d.messageCount,
   }))
-  sheet.appendChild(commsBtn)
+  people.appendChild(commsBtn)
   // Same plain-language line the City screen carries — the unlocked state
   // had no explanation at all here. The locked state's own hint below
   // already says both what unlocks it and how that differs from the XP
   // minimum, so it isn't repeated.
-  if (d.isDefender) {
-    sheet.appendChild(el('p', 'dim rz-comms-sub', 'Chat with other ARMY protecting the Bomb'))
-  }
   if (!d.isDefender) {
     sheet.appendChild(el('p', 'dim rz-comms-hint', `Stream once during this Red Zone to join ARMY Comms. Earning a share of the XP takes ${d.minimumStreams} streams — the two are separate.`))
   }
 
-  const rankingBtn = el('button', 'btn btn-ghost rz-ranking-btn',
-    `🏆 Defender Ranking · ${Number(d.defenderRanking?.total || 0).toLocaleString()}`)
+  const rankingBtn = el('button', 'btn btn-ghost rz-ranking-btn', '<span class="rz-emo">🏆 </span>Defender Ranking')
   rankingBtn.onclick = () => {
     const rankingSheet = defenderRankingSheet(d.defenderRanking)
     showOverlay(rankingSheet)
@@ -187,7 +179,11 @@ export function redZoneSheet(state) {
       rankingSheet.focus({ preventScroll: true })
     })
   }
-  sheet.appendChild(rankingBtn)
+  people.appendChild(rankingBtn)
+
+  // Pace, your own record, the shared-gap calculator and the tools —
+  // collapsed, one open at a time. Your streams live in "Your defence".
+  sheet.appendChild(redZoneSections(state, d, { open }))
 
   const how = el('details', 'reconnect-disclosure')
   how.appendChild(el('summary', '', 'How this works ▾'))
@@ -197,14 +193,15 @@ export function redZoneSheet(state) {
   `))
   sheet.appendChild(how)
 
-  const share = el('button', 'btn btn-ghost rz-share-btn', '↗ SHARE RED ZONE')
-  share.onclick = () => showOverlay(openRedZoneShare(state))
-  sheet.appendChild(share)
-
   const close = el('button', 'btn btn-ghost', 'Close')
   close.onclick = hideOverlay
   sheet.appendChild(close)
 
+  // Open at the top: focus the sheet itself rather than its first button,
+  // which used to scroll the popup past its own header on open. The close
+  // button stays first in the tab order.
+  sheet.tabIndex = -1
+  sheet.dataset.autofocus = 'true'
   tickCountdowns()
   return sheet
 }

@@ -48,6 +48,8 @@ import { mamaLiveCityCard } from './mama-live-city.js'
 import { libCityCard, startLibCityClock, libMapVenue } from './love-is-blind-city.js'
 import { startCityClock } from './voting-city-clock.js'
 import { redZoneSheet, defuseResultSheet, defenderCommsSheet, getCommsSeen } from './bomb-sheet.js'
+import { paceLine } from './red-zone-details.js'
+import { sharePerArmy } from '../supabase/functions/op-reconnect/lib/red-zone-pace.js'
 import { tickCountdowns } from './countdown.js'
 import { redZonePercent, personalSignalCopy, redZoneHeadline, redZoneGoalCopy,
   unreadCommsCount, unreadBadgeText } from './red-zone-ui.js'
@@ -948,9 +950,9 @@ export function coreBlock(state, shareOnly = false) {
   const head = defuse ? redZoneHeadline(band) : null
   const goal = defuse ? redZoneGoalCopy(defuse, band) : null
   if (!defuse) zone.appendChild(el('div', 'core-eyebrow', 'Your lifeline'))
-  zone.appendChild(el('div', 'core-title', defuse ? `${head.icon} ${head.title}` : 'ARMY Bomb'))
+  zone.appendChild(el('div', 'core-title', defuse ? head.title : 'ARMY Bomb'))
   if (defuse) {
-    zone.appendChild(el('div', 'core-goal', esc(goal.instruction)))
+    zone.appendChild(el('div', 'core-goal', `Stream ${esc(goal.name)} to protect the ARMY Bomb.`))
     const untilIso = defuse.activeUntil || defuse.endsAt
     zone.appendChild(el('div', 'core-timer', `<b data-deadline="${esc(untilIso)}">--:--:--</b><i>left</i>`))
   }
@@ -973,7 +975,7 @@ export function coreBlock(state, shareOnly = false) {
     btn.style.setProperty('--rz-glow-opacity', (0.08 + (1 - mainFrac) * 0.18).toFixed(3))
   }
   btn.onclick = () => showOverlay(defuse ? redZoneSheet(state) : agentChargeSheet())
-  if (charge.feedHealth) {
+  if (charge.feedHealth && !defuse) {
     const stage = el('div', 'core-stage')
     stage.appendChild(btn)
     // neverFed: no charge yet, so lastFedAt is just the join time.
@@ -999,17 +1001,43 @@ export function coreBlock(state, shareOnly = false) {
     const pct = redZonePercent(defuse.progress, defuse.target)
     const read = el('div', 'core-read is-redzone')
     read.innerHTML = `
-      <div class="core-pct">${pct}<i>% DEFUSED</i></div>
+      <div class="core-pct">${pct}<i>% defused</i></div>
+      <div class="core-bar" aria-hidden="true"><i style="width:${Math.max(0, Math.min(100, defuse.progress / Math.max(1, defuse.target) * 100)).toFixed(1)}%"></i></div>
       <div class="core-lbl">${esc(goal.progressLine)}</div>
     `
     zone.appendChild(read)
+    // Current vs needed pace, one quiet line; the details live in the sheet.
+    const pace = paceLine(defuse)
+    const paceBtn = el('button', 'core-pace' + (pace.status ? ` is-${pace.status}` : ''),
+      `${pace.label ? `<b>${esc(pace.label)}</b>&nbsp;·&nbsp;` : ''}<span>${esc(pace.text)}</span>`)
+    if (pace.status === 'behind') zone.classList.add('is-behind')
+    paceBtn.type = 'button'
+    paceBtn.onclick = () => showOverlay(redZoneSheet(state, { open: 'pace' }))
+    zone.appendChild(paceBtn)
+    // Community goal, in one line: what's left and what it means if every
+    // current defender shares it. The slider lives in the popup (Adjust).
+    const share = sharePerArmy(defuse.progress, defuse.target, defuse.defenderAgents)
+    if (share.remaining > 0 && Number(defuse.defenderAgents) > 0) {
+      const goalShare = el('div', 'core-goalshare', `
+        <b>${share.remaining.toLocaleString()} streams left</b>
+        <span>If ${share.people.toLocaleString()} ARMY${share.people === 1 ? '' : 's'} help, that's about ${share.each.toLocaleString()} more stream${share.each === 1 ? '' : 's'} each.</span>
+      `)
+      const adjust = el('button', 'core-goalshare-adj', 'Adjust')
+      adjust.type = 'button'
+      adjust.setAttribute('aria-label', 'Adjust the community goal estimate')
+      adjust.onclick = (e) => { e.stopPropagation(); showOverlay(redZoneSheet(state, { open: 'community' })) }
+      goalShare.querySelector('span').append(' ', adjust)
+      zone.appendChild(goalShare)
+    }
     const signal = personalSignalCopy(defuse.yourStreams, defuse.minimumStreams)
     const support = el('div', 'core-support-row')
-    support.appendChild(el('div', 'core-signal' + (signal.qualified ? ' is-qualified' : ''),
-      `<span class="core-signal-lbl">Your streams</span><span class="core-signal-val">${esc(signal.value)}</span>`))
-    const chargePill = el('button', 'core-charge-pill', `Personal charge · ${charge.isDark ? 'dark' : neverFed ? 'empty' : `${Math.round(hours)}h`}`)
-    chargePill.onclick = (e) => { e.stopPropagation(); showOverlay(agentChargeSheet()) }
-    support.appendChild(chargePill)
+    const myRank = defuse.defenderRanking?.yourRank?.rank
+    const signalBtn = el('button', 'core-signal' + (signal.qualified ? ' is-qualified' : ''),
+      `Your streams: <b>${Number(defuse.yourStreams || 0).toLocaleString()}</b>${myRank ? ` · Rank <b>#${Number(myRank)}</b>` : ''}`)
+    signalBtn.type = 'button'
+    signalBtn.setAttribute('aria-label', `Your streams ${signal.value}${myRank ? `, rank ${myRank}` : ''}. Tap for your defence details.`)
+    signalBtn.onclick = (e) => { e.stopPropagation(); showOverlay(redZoneSheet(state, { open: 'defence' })) }
+    support.appendChild(signalBtn)
     zone.appendChild(support)
 
     // ARMY Comms, on the City screen itself. It used to be two taps in
@@ -1027,7 +1055,7 @@ export function coreBlock(state, shareOnly = false) {
     const badge = unreadBadgeText(unread)
     const comms = el('button', 'core-comms' + (defuse.isDefender ? '' : ' is-locked'), '')
     comms.innerHTML = defuse.isDefender
-      ? `💬 ARMY Comms &middot; ${(defuse.defenderAgents || 0).toLocaleString()}`
+      ? `ARMY Comms &middot; ${(defuse.defenderAgents || 0).toLocaleString()}`
         + (badge ? `<span class="core-comms-badge">${esc(badge)}</span>` : '')
       : '🔒 Stream once to join ARMY Comms'
     if (badge) {
@@ -1040,25 +1068,14 @@ export function coreBlock(state, shareOnly = false) {
       defenderAgents: defuse.defenderAgents, messageCount: defuse.messageCount,
     }))
     zone.appendChild(comms)
-    // "Comms" reads as communications to anyone who plays games and as
-    // nothing at all to anyone who doesn't. The name earns its place in the
-    // agent/city fiction; this line means nobody has to guess what it opens.
-    // Kept as a sibling, not inside the button, so the locked state's own
-    // dimming never takes the explanation down with it.
-    zone.appendChild(el('div', 'core-comms-sub', defuse.isDefender
-      ? 'Chat with other ARMY protecting the Bomb'
-      : 'Contributors unlock the Red Zone chat'))
-
-    // The Bomb is the entry point to everything else about the event, and a
-    // sphere with no chrome doesn't read as tappable on its own.
-    zone.appendChild(el('div', 'core-hint', 'Tap the ARMY Bomb for full details'))
-
-    const shareRedZone = el('button', 'core-share-btn', '↗ Share Red Zone')
-    shareRedZone.onclick = (event) => {
+    // Sharing brings more ARMYs in: the existing Red Zone share, kept small.
+    const backup = el('button', 'core-share-btn', '↗ Call for backup')
+    backup.type = 'button'
+    backup.onclick = (event) => {
       event.stopPropagation()
       showOverlay(openRedZoneShare(window.__rcState || state))
     }
-    zone.appendChild(shareRedZone)
+    zone.appendChild(backup)
 
     if(!shareOnly)tickCountdowns()
     return zone

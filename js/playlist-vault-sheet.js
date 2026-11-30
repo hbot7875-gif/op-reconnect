@@ -166,15 +166,17 @@ function remixHandoff(item) {
   }
 }
 
-export function openPlaylistVault({ districtId = null, districtName = null } = {}) {
+// `view` / `query` open the sheet on one tab with the search box filled in
+// (the Red Zone sheet opens Community, searched for the event's song).
+export function openPlaylistVault({ districtId = null, districtName = null, view = null, query = '' } = {}) {
   const views = districtId ? DISTRICT_VIEWS : GLOBAL_VIEWS
   const st = {
-    view: districtId ? 'relevant' : 'mine',
+    view: views.some((v) => v.id === view) ? view : districtId ? 'relevant' : 'mine',
     items: [],
     offset: 0,
     hasMore: false,
     loading: false,
-    query: '',
+    query: String(query || ''),
   }
 
   const sheet = el('div', 'sheet vault-sheet')
@@ -304,6 +306,7 @@ export function openPlaylistVault({ districtId = null, districtName = null } = {
   searchInput.type = 'search'
   searchInput.placeholder = 'Search song or album'
   searchInput.setAttribute('aria-label', 'Search playlists')
+  searchInput.value = st.query
   searchInput.oninput = () => { st.query = searchInput.value || ''; render() }
   searchWrap.appendChild(searchInput)
 
