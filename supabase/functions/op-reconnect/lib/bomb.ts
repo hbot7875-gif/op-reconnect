@@ -244,6 +244,42 @@ async function buildDefenderRanking(supabase: SupabaseDB, eventId: string, agent
   }
 }
 
+/** Clean a stored handle for display and for a profile link, or ''. */
+function cleanHandle(value: unknown, pattern: RegExp): string {
+  const h = String(value || '').trim().replace(/^@+/, '')
+  return h && pattern.test(h) ? h : ''
+}
+
+/** Active players with no counted stream in the live Red Zone yet, shown
+ *  under the Defender Ranking by codename and the Instagram / X handle they
+ *  signed up with. Never agent numbers: those are how players sign in. */
+export async function getRedZoneNotStreamed(supabase: SupabaseDB, params: any) {
+  const eventId = String(params.eventId || '')
+  if (!eventId) return { success: false, error: 'event_required' }
+  const { data: ev } = await supabase.from('rc_defuse_events').select('id, status').eq('id', eventId).maybeSingle()
+  if (!ev || ev.status !== 'active') return { success: true, active: false, players: [] }
+  const [{ data: agents, error: agentError }, { data: players }, { data: contribs }] = await Promise.all([
+    supabase.from('rc_agents').select('agent_no, handle, x_handle, handle_source').is('retired_at', null).range(0, 9999),
+    supabase.from('rc_players').select('agent_no, codename').range(0, 9999),
+    supabase.from('rc_defuse_contrib').select('agent_no').eq('event_id', eventId).gte('streams', 1).range(0, 9999),
+  ])
+  if (agentError) return { success: false, error: 'read_failed' }
+  const streamed = new Set((contribs || []).map((c: any) => String(c.agent_no)))
+  const codenames = new Map((players || []).map((p: any) => [String(p.agent_no), String(p.codename || '').trim()]))
+  const list = (agents || [])
+    .filter((a: any) => codenames.has(String(a.agent_no)) && !streamed.has(String(a.agent_no)))
+    .map((a: any) => {
+      const fromX = a.handle_source === 'x'
+      return {
+        codename: codenames.get(String(a.agent_no)) || 'Agent',
+        instagram: fromX ? '' : cleanHandle(a.handle, /^[A-Za-z0-9._]{1,30}$/),
+        x: cleanHandle(a.x_handle || (fromX ? a.handle : ''), /^[A-Za-z0-9_]{1,15}$/),
+      }
+    })
+    .sort((p: any, q: any) => p.codename.localeCompare(q.codename))
+  return { success: true, active: true, players: list }
+}
+
 /**
  * Read bomb state, refresh the active defuse event's progress from real
  * community activity, and resolve it if it hit target or ran out of time.

@@ -22,7 +22,7 @@ import {
 import { importFillerPlaylist, addFillerManual, getFillerLibrary, removeFiller } from './lib/spotify-filler.ts'
 import { generatePlaylist, validatePlaylist, validatePlaylistFromTracks, getAlpacaOptions, generateAlpaca, previewAlpaca, adminDeleteAlpacaPlaylist } from './lib/candy-star.ts'
 import { amIPlaylistMaker, deleteCandyPlaylist, getCandyPlaylistLibrary, getPlaylistMakerHub, setCandyPlaylistSaved, shareCandyPlaylist, reportCandyPlaylist } from './lib/playlist-vault.ts'
-import { adminGetActiveDefuse, getDefuseMessages, sendDefuseMessage, getRedZoneDefence } from './lib/bomb.ts'
+import { adminGetActiveDefuse, getDefuseMessages, sendDefuseMessage, getRedZoneDefence, getRedZoneNotStreamed } from './lib/bomb.ts'
 import { adminCreateBroadcast, adminListBroadcasts, adminDeleteBroadcast } from './lib/broadcasts.ts'
 import { adminGiveawayGet, adminGiveawayPrepare, adminGiveawayFreeze, adminGiveawayWheel, adminGiveawayDraw } from './lib/giveaway.ts'
 import { adminDeleteAgent, adminGetAgent, adminGetAgentTracks, adminScanAltAccounts, adminResetAgentXp, adminDeleteInactiveAgents, sendInactiveReminders, adminListAgents } from './lib/admin-agent.ts'
@@ -370,6 +370,7 @@ const ROUTES: Record<string, Route> = {
   getDefuseMessages: { auth: 'agent', handler: (sb, p) => getDefuseMessages(sb, p) },
   sendDefuseMessage: { auth: 'agent', handler: (sb, p) => sendDefuseMessage(sb, p) },
   getRedZoneDefence: { auth: 'agent', handler: (sb, p) => getRedZoneDefence(sb, p) },
+  getRedZoneNotStreamed: { auth: 'agent', handler: (sb, p) => getRedZoneNotStreamed(sb, p) },
 
   // ── Candy Star Generator — player-facing ───────────────
   getAlpacaOptions: { auth: 'agent', handler: (sb, p) => getAlpacaOptions(sb, p) },

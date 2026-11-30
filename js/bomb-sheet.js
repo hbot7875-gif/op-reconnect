@@ -57,7 +57,7 @@ export function markCommsSeen(eventId, count) {
   } catch { /* private mode — the badge just stays visible */ }
 }
 
-function defenderRankingSheet(ranking) {
+function defenderRankingSheet(ranking, eventId = null) {
   const sheet = el('div', 'sheet rz-ranking-sheet')
   sheet.append(
     el('div', 'eyebrow', '🏆 RED ZONE'),
@@ -85,10 +85,37 @@ function defenderRankingSheet(ranking) {
     }
     sheet.appendChild(list)
   }
+  if (eventId) sheet.appendChild(notStreamedBlock(eventId))
   const close = el('button', 'btn btn-ghost', 'Close')
   close.onclick = hideOverlay
   sheet.appendChild(close)
   return sheet
+}
+
+/** Below the ranking: active players with no counted stream yet in this
+ *  Red Zone, with the Instagram / X handle they signed up with, collapsed. */
+function notStreamedBlock(eventId) {
+  const box = el('details', 'rz-absent')
+  box.innerHTML = '<summary>Not streamed yet <span class="rz-absent-count"></span></summary>'
+  const body = el('div', 'rz-absent-body', '<p class="dim rz-absent-note">Loading…</p>')
+  box.appendChild(body)
+  call('getRedZoneNotStreamed', { agentNo: getAgentNo(), eventId }).then((res) => {
+    if (!res?.success) { body.innerHTML = '<p class="dim rz-absent-note">Couldn\'t load this list — try again in a moment.</p>'; return }
+    const players = res.players || []
+    box.querySelector('.rz-absent-count').textContent = `· ${players.length.toLocaleString()}`
+    if (!players.length) { body.innerHTML = '<p class="dim rz-absent-note">Everyone has streamed. 💜</p>'; return }
+    body.innerHTML = '<p class="dim rz-absent-note">No counted streams in this Red Zone yet.</p>'
+    const list = el('ul', 'rz-absent-list')
+    for (const p of players) {
+      const links = [
+        p.instagram ? `<a href="https://www.instagram.com/${encodeURIComponent(p.instagram)}/" target="_blank" rel="noopener noreferrer">@${esc(p.instagram)}</a>` : '',
+        p.x ? `<a href="https://x.com/${encodeURIComponent(p.x)}" target="_blank" rel="noopener noreferrer">𝕏 @${esc(p.x)}</a>` : '',
+      ].filter(Boolean).join('')
+      list.appendChild(el('li', '', `<span>${esc(p.codename)}</span><span class="rz-absent-links">${links || '<i>no handle</i>'}</span>`))
+    }
+    body.appendChild(list)
+  }).catch(() => { body.innerHTML = '<p class="dim rz-absent-note">Couldn\'t load this list — try again in a moment.</p>' })
+  return box
 }
 
 /** Player-friendly Red Zone details — no diagnostic/admin terminology, no
@@ -168,7 +195,7 @@ export function redZoneSheet(state, { open = null } = {}) {
 
   const rankingBtn = el('button', 'btn btn-ghost rz-ranking-btn', '<span class="rz-emo">🏆 </span>Defender Ranking')
   rankingBtn.onclick = () => {
-    const rankingSheet = defenderRankingSheet(d.defenderRanking)
+    const rankingSheet = defenderRankingSheet(d.defenderRanking, d.id)
     showOverlay(rankingSheet)
     // This sheet's only button is Close at the bottom. The shared overlay
     // normally focuses its first button, which would scroll a long ranking
