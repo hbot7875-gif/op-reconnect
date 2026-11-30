@@ -114,8 +114,10 @@ export async function createShareSnapshot(supabase: SupabaseDB, params: any) {
     if(!selected.success) return selected
     try { questLayout(selected.data); questLayout(selected.data,true) }
     catch { return {success:false,error:'Selected conversation does not fit. Choose fewer messages.'} }
-    const {url} = await insert(supabase,'quest',selected.data)
-    return {success:true,url,title:selected.data.title,data:selected.data}
+    // Recorded as the sharer's, so their browser can attach the postcard image
+    // (attachShareImage); until it does, /share/image serves the text card.
+    const {id,url} = await insert(supabase,'quest',selected.data,agentNo)
+    return {success:true,id,url,title:selected.data.title,data:selected.data,imageReady:false}
   }
   const requested = clean(params.kind, 30)
   if(!['district','city_bomb','red_zone_active','red_zone_success'].includes(requested))return {success:false,error:'invalid_share_kind'}
@@ -145,7 +147,7 @@ export async function createShareSnapshot(supabase: SupabaseDB, params: any) {
       }
     }
     const stable={...data,capturedAt:undefined,remainingSeconds:kind==='red_zone_active'?Math.floor(data.remainingSeconds/10):undefined}
-    const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify({layoutVersion:kind==='city_bomb'?3:2,kind,data:stable,visual})))
+    const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify({layoutVersion:kind==='city_bomb'?4:kind==='district'?2:3,kind,data:stable,visual})))
     const cacheKey=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('')
     const {data:prior}=await supabase.from('rc_share_snapshots').select('id,data').eq('created_by',agentNo).eq('cache_key',cacheKey).not('image_png','is',null).gt('expires_at',new Date().toISOString()).limit(1).maybeSingle()
     if(prior)return {success:true,id:prior.id,kind,url:`${SITE}/share/${kind==='district'?'district':kind==='city_bomb'?'city':'red-zone'}/${prior.id}`,title,data:prior.data,visual,imageReady:true}

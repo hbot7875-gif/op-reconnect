@@ -50,6 +50,7 @@ import { renderLibDebate, teardownLibDebate } from './screen-lib-debate.js'
 import { renderLibBattle, teardownLibBattle } from './screen-lib-battle.js'
 import { checkForLibPopup } from './love-is-blind-city.js'
 import { teardownCompactHud, refreshCompactHud } from './compact-hud.js'
+import { rememberDistrictLink, takeDistrictLink, withoutDistrictLink, focusQuestPanel } from './share-deeplink.js'
 
 const $ = (id) => document.getElementById(id)
 
@@ -57,6 +58,14 @@ const $ = (id) => document.getElementById(id)
 try { rememberInvite(location.search, localStorage) } catch { /* no storage: no invite mark */ }
 // A LOVE IS BLIND? invite link (?inv=) is kept until sign-up (lib-invite.js).
 try { rememberLibInvite(location.search, localStorage) } catch { /* no storage: no invite */ }
+// A shared Quest link (?screen=district&d=…) opens that district once the
+// game has loaded — after sign-in or sign-up if needed (share-deeplink.js).
+try {
+  if (rememberDistrictLink(location.search, sessionStorage)) {
+    const clean = withoutDistrictLink(location.href)
+    if (clean) history.replaceState(history.state, '', clean)
+  }
+} catch { /* no storage: the game opens on the City as usual */ }
 
 function show(id) {
   for (const s of ['auth', 'loading', 'onboarding', 'game']) $(s).hidden = s !== id
@@ -335,12 +344,24 @@ async function refresh() {
     show('onboarding')
     renderOnboarding($('onboarding'), res, agentNo, () => {
       const joined = getState()
-      if (joined?.joined) setState(joined)
+      if (joined?.joined) { setState(joined); openSharedDistrict(joined) }
       else refresh()
     })
     return
   }
   setState(res)
+  openSharedDistrict(res)
+}
+
+/** A shared Quest link remembered at boot: open its district, once. */
+function openSharedDistrict(state) {
+  try {
+    const link = takeDistrictLink(state, sessionStorage)
+    if (link) {
+      goDistrict(link.wardId, link.districtId)
+      if (link.focus === 'quest') focusQuestPanel()
+    }
+  } catch { /* stay on the City */ }
 }
 
 refresh()

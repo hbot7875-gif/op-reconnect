@@ -3,6 +3,8 @@ import { call } from './api.js'
 import { getAgentNo } from './session.js'
 import { CHAT_WARNING, selectionProblem, captionSuggestions, questLinkPayload, publicQuest } from '../supabase/functions/op-reconnect/lib/quest-share-rules.js'
 import { questLayout, QUEST_FONTS } from '../supabase/functions/op-reconnect/lib/quest-share-layout.js'
+import { drawQuestPostcard } from './quest-postcard.js'
+import { previewPngBase64 } from './share-card-kit.js'
 
 const drafts = new Map()
 let fontReady=null
@@ -13,6 +15,13 @@ export function loadQuestFonts(){
 function node(tag, cls, text) { const n=el(tag,cls); if(text!==undefined)n.textContent=text; return n }
 
 export function drawQuestCanvas(data, portrait=false) {
+  // The postcard needs the district (its scene and name); shares made before
+  // the district was recorded keep the text card.
+  if(data.districtId){
+    const canvas=drawQuestPostcard(data,portrait)
+    canvas.setAttribute('role','img');canvas.setAttribute('aria-label',`${data.districtName}: ${data.title}, ${data.progress} of ${data.target}`)
+    return canvas
+  }
   const layout=questLayout(data,portrait)
   const canvas=document.createElement('canvas');canvas.width=layout.width;canvas.height=layout.height
   const ctx=canvas.getContext('2d');ctx.fillStyle=layout.background;ctx.fillRect(0,0,canvas.width,canvas.height)
@@ -98,6 +107,15 @@ export function questShareSheet(districtId, options={}) {
       const result=await request('createShareSnapshot',{agentNo:getAgentNo(),kind:'quest',districtId,includeChat:draft.includeChat,messageIds:draft.includeChat?draft.ids:[]})
       if(!result?.success)throw new Error(result?.error||'Could not prepare this share. Please retry.')
       snapshot=result
+      // The link preview is this postcard, drawn here (the district scene only
+      // exists in the browser) and attached to the share. If that fails the
+      // link still works: the server draws its text card instead.
+      if(result.id&&!result.imageReady&&result.data?.districtId){
+        try{
+          const png=previewPngBase64(drawQuestCanvas(result.data))
+          await request('attachShareImage',{agentNo:getAgentNo(),id:result.id,png})
+        }catch{/* the text card covers it */}
+      }
       share.textContent='SHARE NOW';story.textContent='SHARE IMAGE NOW';render();return true
     } catch(e){status.textContent=e.message;return false}
     finally{setBusy(false)}

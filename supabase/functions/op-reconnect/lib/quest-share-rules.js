@@ -58,8 +58,15 @@ export function publicQuest(data) {
       label: /^(YOU|AGENT(?: [2-5])?)$/.test(m.label) ? m.label : 'AGENT', body: safeText(m.body, 150),
     })),
     capturedAt: safeText(data.capturedAt, 35), version: SHARE_VERSION,
+    // Where the Quest is: the postcard's scene, its name in the link title,
+    // and the deep link back into the game. Ids are plain slugs only.
+    ...(PLACE_ID.test(String(data.districtId || '')) ? {
+      districtId: String(data.districtId), districtName: safeText(data.districtName, 60),
+      wardId: PLACE_ID.test(String(data.wardId || '')) ? String(data.wardId) : '',
+    } : {}),
   }
 }
+const PLACE_ID = /^[a-z0-9][a-z0-9-]{0,79}$/
 
 export function publicSnapshot(row) {
   if (!row || !['district', 'red_zone_active', 'red_zone_success', 'quest', 'city_bomb', 'badge'].includes(row.kind)) return null

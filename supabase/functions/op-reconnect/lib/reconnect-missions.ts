@@ -654,9 +654,13 @@ export async function getQuestShareSource(supabase: SupabaseDB, params: any) {
     : mission.sharedTrackProgress ? mission.sharedTrackProgress.progress
     : multi ? multi.progress
     : goal.variant === 'invite' ? joined.length : joined.filter((p:any)=>p.streamed_at).length
-  const {data: definition} = await supabase.from('rc_goals').select('label').eq('id',goal.id).maybeSingle()
+  const [{data: definition}, {data: place}] = await Promise.all([
+    supabase.from('rc_goals').select('label').eq('id',goal.id).maybeSingle(),
+    supabase.from('rc_districts').select('name, ward_id').eq('id',districtId).maybeSingle(),
+  ])
   const title = mission.sharedTrackProgress?.label || definition?.label || 'ReConnect Quest'
-  const quest = publicQuest({title,countingType,progress,target:mission.sharedTrackProgress?.target || multi?.goal || mission.required_agents,complete,
+  const quest = publicQuest({title,countingType,
+    districtId, districtName: place?.ward_id==='relay-zero' ? 'Home Base' : (place?.name || ''), wardId: place?.ward_id || '',progress,target:mission.sharedTrackProgress?.target || multi?.goal || mission.required_agents,complete,
     joined:joined.length,capacity:mission.required_agents,availableSeats:complete?0:Math.max(0,mission.required_agents-joined.length-reserved),
     capturedAt:new Date().toISOString(),messages:[]})
   if(params.skipMessages===true)return {success:true,quest,messages:[]}

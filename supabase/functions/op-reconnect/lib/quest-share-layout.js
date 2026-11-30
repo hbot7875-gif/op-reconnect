@@ -16,7 +16,7 @@ export function questLayout(input, portrait = false) {
   const ops = []; const add = (text,x,y,size,color='#eee8f6',weight=400) => ops.push({text,x,y,size,color,weight})
   const chat = q.messages.length > 0
   if(!chat&&!portrait){
-    add('RECONNECT QUEST',64,58,28,'#ab90df',600)
+    add(q.districtName?`${q.districtName.toUpperCase()} · RECONNECT QUEST`:'RECONNECT QUEST',64,58,28,'#ab90df',600)
     let y=150
     for(const line of wrapText(q.title,25)){add(line,64,y,44,'#f5effb',700);y+=55}
     y+=45;add(`${q.progress.toLocaleString()} / ${q.target.toLocaleString()}`,64,y,80,'#c4a5ff',700)
@@ -33,7 +33,7 @@ export function questLayout(input, portrait = false) {
   const missionW = portrait ? 950 : chat ? 340 : 1070
   const longTitle=q.title.length>42
   const titleLines = wrapText(q.title, portrait || !chat ? 36 : longTitle ? 21 : 16)
-  add('RECONNECT QUEST',64,48,22,'#ab90df',600)
+  add(q.districtName?`${q.districtName.toUpperCase()} · RECONNECT QUEST`:'RECONNECT QUEST',64,48,22,'#ab90df',600)
   let y = portrait ? 118 : 120
   for (const line of titleLines) { add(line,missionX,y,portrait ? 42 : longTitle ? 23 : 30,'#f5effb',700); ops.at(-1).family='Orbitron'; y += portrait ? 54 : longTitle ? 30 : 38 }
   y += 26
