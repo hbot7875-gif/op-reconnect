@@ -6,7 +6,7 @@
 // once per KST day until the agent taps a Join link or "I've joined".
 
 export const GC_LINKS = {
-  updates: 'https://ig.me/j/AbZZsW13xRAgMb_D/',
+  updates: 'https://www.instagram.com/channel/zLXVgKeMzbiItt-l/',
   discussion: 'https://ig.me/j/AbZYVFwKMMuh1zzV/',
 }
 
