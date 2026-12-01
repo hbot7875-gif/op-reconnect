@@ -18,6 +18,8 @@ import { resolveReconnectStatus } from './reconnect-goal.ts'
 import { todayKst, nextKstMidnightUtc, kstDateOf } from './kst.ts'
 import { getBombView, launchDefuse } from './bomb.ts'
 import { getEraTimeline } from './era-timeline.ts'
+import { evaluateSavedInvites } from './quest-invites.ts'
+import { savedInviteDue, pendingQuestInvite } from './quest-invite-rules.js'
 import { getMyInvites, getMyRecruitMissions, countWaitingAgents, getReconnectMatchAlerts, getTeamBoostOverlay, extendQuestsWithAttempt } from './reconnect-missions.ts'
 import { creditChargeCells, resolveWalletCells, STREAMS_PER_CHARGE_CELL } from './charge-economy.ts'
 import { getAgentChargeView } from './agent-charge.ts'
@@ -44,7 +46,7 @@ import { awardCollectibleXp, questKeys } from './collectible-rewards.ts'
 // that let an agent pick lb / direct-scrobble (webhook + ListenBrainz-like)
 // / stats.fm / musicat as their counted source, mirrored into
 // AgentSourceRow's shape.
-async function getAgent(supabase: SupabaseDB, agentNo: string) {
+export async function getAgent(supabase: SupabaseDB, agentNo: string) {
   const { data } = await supabase
     .from('rc_agents')
     .select('agent_no, handle, lb_username, stream_source_preference, statsfm_username, musicat_public_id')
@@ -85,13 +87,13 @@ function validateCodename(codename: string, agentNo: string, handle: string | nu
   return null
 }
 
-async function getPlayer(supabase: SupabaseDB, agentNo: string) {
+export async function getPlayer(supabase: SupabaseDB, agentNo: string) {
   const { data } = await supabase.from('rc_players').select('*')
     .eq('agent_no', String(agentNo).trim().toUpperCase()).maybeSingle()
   return data
 }
 
-function wardStates(content: GameContent, restored: Set<string>) {
+export function wardStates(content: GameContent, restored: Set<string>) {
   const unlockedWards = new Set<string>()
   const sorted = [...content.wards].sort((a, b) => a.sort_order - b.sort_order)
   for (let i = 0; i < sorted.length; i++) {
@@ -655,9 +657,22 @@ async function buildState(supabase: SupabaseDB, content: GameContent, agent: any
   const bucket = todayRow?.track_counts || {}
   const counted = goalXpCountForDate(bucket, today, allowlist, cap, goalXpScope, trackArtistOverrides(content))
 
+  // Quest invitations. Saved invites are only looked at by an agent with no
+  // active district who has some (both read from the player row this poll
+  // already has), right after a district ends or at most every 30 minutes.
+  const stillActive = !!activePd && !restoredNow && !expiredDistrict
+  const districtJustEnded = restoredNow ? activePd?.district_id : (expiredDistrict?.id || null)
+  let savedInviteAlert = stillActive ? null : (player.saved_invite_alert || null)
+  if (savedInviteDue({ hasActiveDistrict: stillActive, savedUntil: player.saved_invites_until, checkedAt: player.saved_invites_checked_at, districtJustEnded: !!districtJustEnded })) {
+    savedInviteAlert = await timed('savedInvites', evaluateSavedInvites(supabase, content, player, restored, { districtJustEnded }))
+      .catch((e: unknown) => { console.error('saved invites failed:', e instanceof Error ? e.message : e); return null }) || savedInviteAlert
+  }
+
   return {
     success: true,
     joined: true,
+    questInvite: pendingQuestInvite(player.quest_invite),
+    savedInviteAlert,
     player: {
       codename: player.codename, mode: player.mode, xp: xpNow, spendableXp: walletXp + (collection?.awardedXp || 0),
       rank: rankFor(content, xpNow),
@@ -842,32 +857,30 @@ export async function joinGame(supabase: SupabaseDB, params: any) {
   return buildState(supabase, content, agent, player)
 }
 
-export async function startDistrict(supabase: SupabaseDB, params: any) {
-  const content = await loadContent(supabase)
-  const agentNo = String(params.agentNo || '').trim().toUpperCase()
-  const agent = await getAgent(supabase, agentNo)
-  const player = await getPlayer(supabase, agentNo)
-  if (!agent || !player) return { success: false, error: 'Not joined' }
-
-  const district = content.districts.find((d: DistrictRow) => d.id === params.districtId)
-  if (!district || district.is_centerpiece) return { success: false, error: 'district_unavailable' }
+/** Every check and computation startDistrict makes before it writes the
+ *  attempt, shared with joining a team from an invite (quest-invites.ts),
+ *  which writes the attempt and the team seat in one database transaction. */
+export async function prepareDistrictStart(supabase: SupabaseDB, content: GameContent, agent: any, player: any, districtId: string) {
+  const agentNo = player.agent_no
+  const district = content.districts.find((d: DistrictRow) => d.id === districtId)
+  if (!district || district.is_centerpiece) return { ok: false as const, error: 'district_unavailable' }
 
   const { data: pdRows } = await supabase.from('rc_player_districts').select('district_id, status')
     .eq('agent_no', agentNo)
   const restored = new Set<string>((pdRows || []).filter((r: any) => r.status === 'restored').map((r: any) => r.district_id))
-  if ((pdRows || []).some((r: any) => r.status === 'active')) return { success: false, error: 'district_already_active' }
+  if ((pdRows || []).some((r: any) => r.status === 'active')) return { ok: false as const, error: 'district_already_active' }
   // A leave pauses the clocks of the attempt that was running when it began;
   // starting a fresh 7-day attempt mid-leave would just run down unpaused.
-  if (await activeLeave(supabase, agentNo)) return { success: false, error: 'on_leave' }
-  if (restored.has(district.id)) return { success: false, error: 'district_already_restored' }
-  if (!wardStates(content, restored).has(district.ward_id)) return { success: false, error: 'ward_locked' }
+  if (await activeLeave(supabase, agentNo)) return { ok: false as const, error: 'on_leave' }
+  if (restored.has(district.id)) return { ok: false as const, error: 'district_already_restored' }
+  if (!wardStates(content, restored).has(district.ward_id)) return { ok: false as const, error: 'ward_locked' }
   // Tutorial districts source their checklist from config.tutorial.trackGoalId
   // (see freezeGoals), not district_id assignment — exempt from this check.
   // Requires a TRACK goal specifically, not just any goal: districtProgress's
   // allTracksDone is only ever true when trackGoals.length > 0, so a district
   // assigned only album/reconnect goals would otherwise be unwinnable.
   if (!district.is_tutorial && !content.goals.some((g) => g.kind === 'track' && g.district_id === district.id)) {
-    return { success: false, error: 'district_not_configured' }
+    return { ok: false as const, error: 'district_not_configured' }
   }
 
   const rollups = await ensureDailyRollups(supabase, agent, player, content)
@@ -878,6 +891,19 @@ export async function startDistrict(supabase: SupabaseDB, params: any) {
   const xpCap = PERSONAL_COUNT_CAP
   const goalCap = PERSONAL_COUNT_CAP
   const baseline = computeBaseline(todayRow?.track_counts || {}, frozen, goalCap, xpCap)
+  return { ok: true as const, district, frozen, baseline, restored }
+}
+
+export async function startDistrict(supabase: SupabaseDB, params: any) {
+  const content = await loadContent(supabase)
+  const agentNo = String(params.agentNo || '').trim().toUpperCase()
+  const agent = await getAgent(supabase, agentNo)
+  const player = await getPlayer(supabase, agentNo)
+  if (!agent || !player) return { success: false, error: 'Not joined' }
+
+  const prepared = await prepareDistrictStart(supabase, content, agent, player, String(params.districtId || ''))
+  if (!prepared.ok) return { success: false, error: prepared.error }
+  const { district, frozen, baseline } = prepared
   const { error: insErr } = await supabase.from('rc_player_districts')
     .insert({ agent_no: agentNo, district_id: district.id, status: 'active', goals: frozen, baseline })
   if (insErr) {

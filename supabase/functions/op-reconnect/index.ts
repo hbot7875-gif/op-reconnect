@@ -3,7 +3,8 @@
 // stays small and modular (every file under ~300 lines).
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.110.0'
-import { getGameState, joinGame, startDistrict, setMode, updateCodename, adminLaunchDefuse, extendDistrictDeadline, resetLapsedDistrict } from './lib/handlers.ts'
+import { getGameState, joinGame, startDistrict, setMode, updateCodename, adminLaunchDefuse, extendDistrictDeadline, resetLapsedDistrict, prepareDistrictStart, getAgent, getPlayer } from './lib/handlers.ts'
+import { getQuestInvite, resolveQuestInvite, joinQuestByInvite, saveQuestInvite, listSavedQuestInvites, removeSavedQuestInvite, dismissSavedInviteAlert, clearQuestInvite } from './lib/quest-invites.ts'
 import { registerAgent, loginAgent, logoutAgent, checkHandle, checkSessionState } from './lib/auth.ts'
 import { getAccount, updateEmail, updateXHandle, changePassword, generateScrobblePin, getWebhookPin, setStreamSource, setAppearOffline, retireAccount } from './lib/settings.ts'
 import { requestPasswordReset, resetPassword } from './lib/recovery.ts'
@@ -57,7 +58,7 @@ import { getHelpingZone } from './lib/helping-zone.ts'
 import { getChestStatus, openChest } from './lib/supply-chest.ts'
 import { getCommunityChestStatus, openCommunityChest } from './lib/vma-community-chest.ts'
 import { createShareSnapshot, getPublicShareSnapshot, shareImageResponse, attachShareImage, getBadgeShareStory } from './lib/share-snapshots.ts'
-import { getQuestShareSource } from './lib/reconnect-missions.ts'
+import { getQuestShareSource, getInviteReasons } from './lib/reconnect-missions.ts'
 import { getDistrictPresence, getWardRoster, sendDistrictMessage } from './lib/district-presence.ts'
 import { getRecelebrateState, issuePartyPass, startTeamChoice, chooseTeam } from './lib/recelebrate.ts'
 import { getRecelebrateBattle, claimRecelebrateAfterParty } from './lib/recelebrate-battle.ts'
@@ -107,6 +108,17 @@ type Handler = (supabase: unknown, params: Record<string, unknown>) => Promise<u
 // 'badge' = a verified agent session PLUS membership of rc_config.badge_editors
 // (AGENT000 always). It unlocks the Badge Vault routes and nothing else — it
 // is deliberately not a general admin role. See lib/badge-admin.ts.
+/** startDistrict's checks and frozen goals for an invite join that starts
+ *  the district in the same transaction (rc_quest_join). */
+function prepareStartFor(sb: any) {
+  return async (agentNo: string, districtId: string) => {
+    const [content, agent, player] = await Promise.all([loadContent(sb), getAgent(sb, agentNo), getPlayer(sb, agentNo)])
+    if (!agent || !player) return { ok: false as const, error: 'not_joined' }
+    const r = await prepareDistrictStart(sb, content, agent, player, districtId)
+    return r.ok ? { ok: true as const, frozen: r.frozen, baseline: r.baseline } : { ok: false as const, error: r.error }
+  }
+}
+
 interface Route { auth: 'public' | 'agent' | 'admin' | 'badge' | 'cron'; handler: Handler }
 
 const ROUTES: Record<string, Route> = {
@@ -116,6 +128,7 @@ const ROUTES: Record<string, Route> = {
   // MAMA 2026 live voting banner/popup state (lib/mama-live.ts) — read-only, no session.
   getMamaLive: { auth: 'public', handler: (sb, p) => getMamaLive(sb, p) },
   getPublicShareSnapshot: { auth: 'public', handler: (sb, p) => getPublicShareSnapshot(sb, p) },
+  getQuestInvite: { auth: 'public', handler: (sb, p) => getQuestInvite(sb, p) },
   // MAMA Battle page + share poster: team totals only, from the shared cache.
   getPublicBattle: { auth: 'public', handler: (sb) => getPublicBattle(sb) },
   // Rap Line to 1B card on City: three tracks' Spotify totals, no player data.
@@ -247,7 +260,17 @@ const ROUTES: Record<string, Route> = {
   openReconnectMission: { auth: 'agent', handler: async (sb, p) => openReconnectMission(sb, await loadContent(sb), p) },
   inviteReconnectMission: { auth: 'agent', handler: async (sb, p) => inviteReconnectMission(sb, await loadContent(sb), p) },
   removeReconnectParticipant: { auth: 'agent', handler: async (sb, p) => removeReconnectParticipant(sb, await loadContent(sb), p) },
-  respondReconnectInvite: { auth: 'agent', handler: async (sb, p) => respondReconnectInvite(sb, await loadContent(sb), p) },
+  respondReconnectInvite: { auth: 'agent', handler: async (sb, p) => respondReconnectInvite(sb, await loadContent(sb), p, prepareStartFor(sb)) },
+  // Quest invitations (quest-invites.ts). getQuestInvite is public: the
+  // invite page's identity-free live view of the team behind a share link.
+  resolveQuestInvite: { auth: 'agent', handler: async (sb, p) => resolveQuestInvite(sb, await loadContent(sb), p) },
+  joinQuestByInvite: { auth: 'agent', handler: async (sb, p) => joinQuestByInvite(sb, await loadContent(sb), p, prepareStartFor(sb)) },
+  saveQuestInvite: { auth: 'agent', handler: async (sb, p) => saveQuestInvite(sb, await loadContent(sb), p) },
+  listSavedQuestInvites: { auth: 'agent', handler: async (sb, p) => listSavedQuestInvites(sb, await loadContent(sb), p) },
+  removeSavedQuestInvite: { auth: 'agent', handler: (sb, p) => removeSavedQuestInvite(sb, p) },
+  dismissSavedInviteAlert: { auth: 'agent', handler: (sb, p) => dismissSavedInviteAlert(sb, p) },
+  clearQuestInvite: { auth: 'agent', handler: (sb, p) => clearQuestInvite(sb, p) },
+  getInviteReasons: { auth: 'agent', handler: async (sb, p) => getInviteReasons(sb, await loadContent(sb), p) },
   sendReconnectMessage: { auth: 'agent', handler: async (sb, p) => sendReconnectMessage(sb, await loadContent(sb), p) },
   leaveRecruitTeam: { auth: 'agent', handler: async (sb, p) => leaveRecruitTeam(sb, await loadContent(sb), p) },
   getTeamBoostStatus: { auth: 'agent', handler: (sb, p) => getTeamBoostStatus(sb, p) },

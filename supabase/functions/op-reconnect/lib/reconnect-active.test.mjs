@@ -39,11 +39,16 @@ test('labels name the stream, never a last-seen time', () => {
 
 test('wiring: filtered on the server, fails open, and the panel explains a short list', () => {
   const src = read('./reconnect-missions.ts')
-  const fn = src.slice(src.indexOf('export async function getInviteCandidates'), src.indexOf('/** Opt-in only: remember that this agent'))
+  const fn = src.slice(src.indexOf('async function localInviteCandidates'), src.indexOf('export async function getInviteCandidates'))
   assert.match(fn, /if \(activity\) free = free\.filter\(\(f\) => activity\.get\(f\.agentNo\)\?\.active\)/, 'a failed read hides nobody')
   assert.match(fn, /emptyReason: 'nobody_active'/)
   assert.match(fn, /rankInviteCandidates\(free/)
   assert.doesNotMatch(fn.slice(fn.indexOf('const candidates = ')), /last_seen_at|lastSeenAt/, 'no last-seen time reaches the browser')
+  // Agents between districts are filtered on the server the same way, and
+  // only their number and last stream day leave it.
+  const startable = src.slice(src.indexOf('export async function startableCandidates'), src.indexOf('export async function getInviteReasons'))
+  assert.match(startable, /inviteActivity\(supabase, fits\)/)
+  assert.match(startable, /\(\{ agentNo: a, streamedDaysAgo: activity\?\.get\(a\)\?\.streamedDaysAgo \?\? null \}\)/)
   const ui = read('../../../../js/screen-district.js')
   assert.match(ui, /nobody_active: /)
   assert.match(ui, /'Showing recently active ARMYs'/)

@@ -71,8 +71,8 @@ test('freezeGoals keeps crossDistrictSeats, or the rule would vanish at activati
 test('every way onto a team checks the seat rule', () => {
   const fn = (name) => missions.slice(missions.indexOf(`export async function ${name}(`), missions.indexOf('\nexport async function', missions.indexOf(`export async function ${name}(`) + 10))
   // invite list: filtered to open seats, recruits tagged
-  assert.match(fn('getInviteCandidates'), /free = free\.filter\(\(f\) => hasSeatFor\(rule, counts, !!helperOf\.get\(f\.agentNo\)\)\)/)
-  assert.match(fn('getInviteCandidates'), /\{ helpers: 0, locals: 1 \}/, 'before opening, the caller is the first local')
+  assert.match(fn('localInviteCandidates'), /free = free\.filter\(\(f\) => hasSeatFor\(rule, counts, !!helperOf\.get\(f\.agentNo\)\)\)/)
+  assert.match(fn('localInviteCandidates'), /\{ helpers: 0, locals: 1 \}/, 'before opening, the caller is the first local')
   // invite
   assert.match(fn('inviteReconnectMission'), /return \{ success: false, error: seatError\(inviteeIsHelper\) \}/)
   // accept: before the row-locked RPC, and the race undo after it

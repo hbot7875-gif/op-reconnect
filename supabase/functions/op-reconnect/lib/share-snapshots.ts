@@ -96,9 +96,10 @@ function redLine(progress: number, target: number, activeFrom: string | null, en
   return 'ARMY, we could use you in here 😭'
 }
 
-async function insert(supabase: SupabaseDB, kind: SnapshotKind, data: Record<string, unknown>, agentNo?:string, cacheKey?:string) {
+async function insert(supabase: SupabaseDB, kind: SnapshotKind, data: Record<string, unknown>, agentNo?:string, cacheKey?:string, missionId?:string) {
   const id = opaqueId()
-  const { error } = await supabase.from('rc_share_snapshots').insert({ id, kind, data, ...(agentNo?{created_by:agentNo,cache_key:cacheKey}: {}) })
+  // mission_id stays server-side: the public projection never includes it.
+  const { error } = await supabase.from('rc_share_snapshots').insert({ id, kind, data, ...(agentNo?{created_by:agentNo,cache_key:cacheKey}: {}), ...(missionId?{mission_id:missionId}:{}) })
   if (error) throw new Error('share_snapshot_failed')
   const pathKind = kind === 'city_bomb' ? 'city' : kind === 'quest' ? 'quest' : kind === 'district' ? 'district' : 'red-zone'
   const url = `${SITE}/share/${pathKind}/${id}`
@@ -116,7 +117,17 @@ export async function createShareSnapshot(supabase: SupabaseDB, params: any) {
     catch { return {success:false,error:'Selected conversation does not fit. Choose fewer messages.'} }
     // Recorded as the sharer's, so their browser can attach the postcard image
     // (attachShareImage); until it does, /share/image serves the text card.
-    const {id,url} = await insert(supabase,'quest',selected.data,agentNo)
+    // A plain invite (no chat) from the same team within 12 hours reuses its
+    // link: the page is live, so a fresh copy would only differ in its image.
+    if(params.invite===true && !selected.data.messages?.length && selected.missionId){
+      const {data:prior}=await supabase.from('rc_share_snapshots').select('id,data,image_png')
+        .eq('created_by',agentNo).eq('mission_id',selected.missionId).eq('kind','quest')
+        .gt('created_at',new Date(Date.now()-12*3600000).toISOString()).gt('expires_at',new Date().toISOString())
+        .order('created_at',{ascending:false}).limit(1).maybeSingle()
+      if(prior && !(prior.data?.messages||[]).length)
+        return {success:true,id:prior.id,url:`${SITE}/share/quest/${prior.id}`,title:prior.data?.title,data:prior.data,imageReady:!!prior.image_png}
+    }
+    const {id,url} = await insert(supabase,'quest',selected.data,agentNo,undefined,selected.missionId)
     return {success:true,id,url,title:selected.data.title,data:selected.data,imageReady:false}
   }
   const requested = clean(params.kind, 30)
