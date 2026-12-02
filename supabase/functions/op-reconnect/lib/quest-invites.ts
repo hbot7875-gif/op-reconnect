@@ -118,7 +118,7 @@ export async function sharedOpenTeams(supabase: SupabaseDB, districtId: string, 
     const live = await missionLive(supabase, share.mission_id)
     // The sharer has to still be on the team for the link to stand as an invitation.
     if (!live || live.status !== 'open' || live.openSpots <= 0 || !live.memberNos.includes(share.created_by)) continue
-    out.push({ shareId: share.id, ...publicLive(live) })
+    out.push({ shareId: share.id, missionId: share.mission_id, ...publicLive(live) })
   }
   return out
 }
@@ -212,7 +212,7 @@ export async function resolveQuestInvite(supabase: SupabaseDB, content: GameCont
   // another team here through that team's own link.
   const wantsAlternatives = ['team_complete', 'team_ended', 'team_full', 'no_team', 'version_mismatch'].includes(state)
   const alternatives = wantsAlternatives && (pdHere || (check.ok && !check.active && check.wardOpen && !done && !leave))
-    ? await sharedOpenTeams(supabase, districtId, myGoalId, live?.missionId || null)
+    ? (await sharedOpenTeams(supabase, districtId, myGoalId, live?.missionId || null)).map(({ missionId: _m, ...alt }: any) => alt)
     : []
 
   const busy = state === 'busy' && check.ok && check.active
@@ -370,17 +370,20 @@ export async function evaluateSavedInvites(supabase: SupabaseDB, content: GameCo
   const live = saves.filter((r: any) => r.expires_at > nowIso)
 
   let alert: any = null
+  const dropped = new Set<string>()
   const leave = live.length ? await activeLeave(supabase, agentNo) : null
   for (const save of live) {
     if (leave || alert) break
     const district = content.districts.find((d: any) => d.id === save.district_id)
     if (!district || restored.has(district.id)) {
       await supabase.from('rc_saved_quest_invites').delete().eq('agent_no', agentNo).eq('district_id', save.district_id)
+      dropped.add(save.district_id)
       continue
     }
     if (!openWards(content, restored).has(district.ward_id)) continue
     if (await completedHere(supabase, agentNo, district.id)) {
       await supabase.from('rc_saved_quest_invites').delete().eq('agent_no', agentNo).eq('district_id', save.district_id)
+      dropped.add(save.district_id)
       continue
     }
     const goalId = freezeGoals(content, player.mode, district)?.reconnect?.id || null
@@ -392,10 +395,7 @@ export async function evaluateSavedInvites(supabase: SupabaseDB, content: GameCo
       // The saved team filled up or finished: interest in the district stays,
       // and another team with its own shared link can be suggested instead.
       const [other] = await sharedOpenTeams(supabase, district.id, goalId, save.mission_id, 1)
-      if (other) {
-        const { data: s } = await supabase.from('rc_share_snapshots').select('mission_id').eq('id', other.shareId).maybeSingle()
-        pick = { shareId: other.shareId, missionId: s?.mission_id, kind: 'other', openSpots: other.openSpots }
-      }
+      if (other) pick = { shareId: other.shareId, missionId: other.missionId, kind: 'other', openSpots: other.openSpots }
     }
     // One bell per team: a team already announced isn't announced again.
     if (pick && pick.missionId !== save.notified_mission_id) {
@@ -408,10 +408,11 @@ export async function evaluateSavedInvites(supabase: SupabaseDB, content: GameCo
         .eq('agent_no', agentNo).eq('district_id', district.id)
     }
   }
-  const { data: remaining } = await supabase.from('rc_saved_quest_invites').select('expires_at').eq('agent_no', agentNo)
+  // What is left, from what was read above (no second read).
+  const remaining = live.filter((r: any) => !dropped.has(r.district_id))
   await supabase.from('rc_players').update({
     saved_invites_checked_at: nowIso,
-    saved_invites_until: nextSavedUntil((remaining || []).map((r: any) => r.expires_at), Date.now()),
+    saved_invites_until: nextSavedUntil(remaining.map((r: any) => r.expires_at), Date.now()),
     ...(alert ? { saved_invite_alert: alert } : {}),
   }).eq('agent_no', agentNo)
   return alert || null

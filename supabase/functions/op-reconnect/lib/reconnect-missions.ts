@@ -1883,6 +1883,9 @@ export async function localInviteCandidates(supabase: SupabaseDB, content: GameC
   if (!districtId) return { success: false, error: 'district_required' }
 
   const pd = await myActivePd(supabase, agentNo, districtId)
+  // getInviteCandidates reuses what this already read (no second query).
+  const ctx = params.__ctx && typeof params.__ctx === 'object' ? params.__ctx : null
+  if (ctx) ctx.pd = pd
   if (pd?.status !== 'active') return { success: true, candidates: [], emptyReason: 'district_not_active', alertActive: false }
   const reconnect = myReconnectGoal(pd)
   if (!reconnect) return { success: true, candidates: [], emptyReason: 'no_team_goal', alertActive: false }
@@ -1918,6 +1921,7 @@ export async function localInviteCandidates(supabase: SupabaseDB, content: GameC
   }
 
   const rosters = await openMissionRosters(supabase, districtId, reconnect.id)
+  if (ctx) ctx.rosters = rosters
   const done = await agentsDoneWithGoal(supabase, districtId, reconnect.id)
   let free = freeAgentsWithWait(rosters, eligible, done, stillOn)
   reasons.onTeam = Math.max(0, eligible.filter((a: string) => !done.has(a)).length - free.length)
@@ -1987,18 +1991,20 @@ export async function localInviteCandidates(supabase: SupabaseDB, content: GameC
  *  start it and join. Each candidate says whether they already invited the
  *  caller, so the drawer offers Accept instead of crossing invites. */
 export async function getInviteCandidates(supabase: SupabaseDB, content: GameContent, params: any) {
-  const base: any = await localInviteCandidates(supabase, content, params)
+  // A fresh context object: never one that arrived with the request.
+  const ctx: { pd?: any; rosters?: Map<string, any[]> } = {}
+  const base: any = await localInviteCandidates(supabase, content, { ...params, __ctx: ctx })
   const agentNo = String(params.agentNo || '').trim().toUpperCase()
   const districtId = String(params.districtId || '')
   if (!base?.success || ['district_not_active', 'no_team_goal', 'requirement_skipped'].includes(base.emptyReason)) return base
-  const pd = await myActivePd(supabase, agentNo, districtId)
+  const pd = ctx.pd !== undefined ? ctx.pd : await myActivePd(supabase, agentNo, districtId)
   const reconnect = myReconnectGoal(pd)
   if (!reconnect) return base
   const listed = new Set<string>((base.candidates || []).map((c: any) => c.agentNo))
   listed.add(agentNo)
   // Anyone already holding a live invite for this quest is answering it,
   // as in the local list: never offered again as "can join".
-  const rosters = await openMissionRosters(supabase, districtId, reconnect.id)
+  const rosters = ctx.rosters || await openMissionRosters(supabase, districtId, reconnect.id)
   for (const rows of rosters.values()) {
     for (const r of rows) if (r.status === 'invited' && !inviteExpired(r)) listed.add(r.agent_no)
   }
