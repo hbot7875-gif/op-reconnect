@@ -15,7 +15,7 @@ import { loadLib, libView, libCall, onLibChange, serverNow, at, team as teamOf }
 import { fmtLeftShort } from './countdown.js'
 import { LIB_TEAMS } from '../supabase/functions/op-reconnect/lib/love-is-blind-rules.js'
 import { mountTeamChat } from './love-is-blind-team-chat.js'
-import { closerCardHtml, wireCloserCard, tickCloserCard, releaseGoalsHtml } from './love-is-blind-letter.js'
+import { closerCardHtml, wireCloserCard, tickCloserCard } from './love-is-blind-letter.js'
 
 const fmt = (n) => Number(n || 0).toLocaleString('en-US')
 const TABS = [['board', 'Scoreboard'], ['ranks', 'Rankings'], ['team', 'Team']]
@@ -114,8 +114,8 @@ function boardHtml(v) {
   const sc = teamScores(v)
   if (v.phase === 'pre') {
     // During Closer to You the team scores already move (mission points).
-    return `${closerCardHtml(v)}<div class="bt-lock"><p>🔒 Opens when the song is out</p><h2>Dec 3 · ${esc(at(v.config.releaseAt).ist.replace(/\s*IST$/, ''))}</h2>
-      <big data-bt-cd="${esc(v.config.releaseAt)}">${fmtLeftShort(Date.parse(v.config.releaseAt) - serverNow()).toLowerCase()}</big>${sidesHtml(v, sc, !v.closer)}</div>${releaseGoalsHtml()}${howHtml(v)}`
+    return `${closerCardHtml(v)}<div class="bt-lock"><p>🔒 Main battle begins</p><h2>Dec 3 · ${esc(at(v.config.releaseAt).ist.replace(/\s*IST$/, ''))}</h2>
+      <big data-bt-cd="${esc(v.config.releaseAt)}">${fmtLeftShort(Date.parse(v.config.releaseAt) - serverNow()).toLowerCase()}</big>${sidesHtml(v, sc, !v.closer)}</div>${howHtml(v)}`
   }
   const share = sc.total.love + sc.total.people > 0 ? Math.round(sc.total.love / (sc.total.love + sc.total.people) * 100) : 50
   const lead = sc.leader === 'love' || sc.leader === 'people' ? teamOf(sc.leader) : null
@@ -125,7 +125,7 @@ function boardHtml(v) {
       <p class="bt-call">${lead ? `${esc(lead.mark)} ${esc(lead.short)} ${lead.id === 'people' ? 'are' : 'is'} <em>pulling ahead</em>` : sc.leader === 'tie' ? 'Neck and <em>neck</em>' : 'No streams counted <em>yet</em>'}</p>
     </section>
     ${t ? `<p class="bt-you-k">You · ${esc(t.mark)} ${esc(t.short)}</p><div class="bt-you" data-bt="you">${youCells(v, null)}</div>` : ''}
-    ${closerCardHtml(v)}${releaseGoalsHtml()}${howHtml(v)}`
+    ${closerCardHtml(v)}${howHtml(v)}`
 }
 
 function youCells(v, all) {
@@ -182,8 +182,8 @@ const FILTER_TEST = {
   nosource: (m) => !m.sourceSaved,
   nogda: (m) => !m.gda,
 }
-const LAST = { now: 'just now', hour: 'within the hour' }
-const lastLabel = (b) => !b ? null : LAST[b] || (b.startsWith('h:') ? `${b.slice(2)} h ago` : `${b.slice(2)} d ago`)
+const LAST = { now: 'just now', hour: 'under 1h ago' }
+const lastLabel = (b) => !b ? null : LAST[b] || `${b.slice(2)}${b[0]} ago`
 const badge = (n) => n > 0 ? `<i class="th-badge" aria-label="${n > 9 ? 'more than 9' : n} unread">${n > 9 ? '9+' : n}</i>` : ''
 
 function unreadOf(v) { return sub === 'chat' && tab === 'team' ? 0 : Number(v.teamChat?.unread) || 0 }
@@ -197,10 +197,9 @@ async function hubData(force = false) {
 
 function statusText(m, pre) {
   const last = lastLabel(m.lastPlay)
-  if (m.state === 'streamed') return `Streamed${last ? ` · last play ${last}` : ''}`
-  if (m.state === 'nosource') return 'No source saved'
-  if (m.state === 'quiet') return 'Source saved · quiet for 48 h'
-  return pre ? `Ready · recording${last ? ` · ${last}` : ''}` : `Recording · no event streams yet${last ? ` · ${last}` : ''}`
+  if (m.state === 'nosource') return 'Not ready · No streaming source'
+  if (m.state === 'quiet') return 'Not ready · No recent streams'
+  return `${m.state === 'streamed' ? 'Streamed' : 'Ready'}${last ? ` · Last stream ${last}` : ''}`
 }
 const STATE_CLS = { streamed: 'is-on', ready: 'is-ready', quiet: 'is-quiet', nosource: 'is-none' }
 
@@ -235,9 +234,23 @@ function overviewHtml(v, r) {
     ${card('nogda', 'CHOEAEDOL added', T.gda, `${fmt(T.members - T.gda)} not added`)}
     <li><div class="th-stat"><small>Invites</small><b>${fmt(T.invited)}</b><em>${fmt(T.qualified)} qualified${pre ? '' : ` · +${fmt(sc.invites[r.team])} pts`}</em></div></li>
   </ul>
-  ${pre && cl ? `<p class="th-from"><span>${esc(cl.title)} <b>+${fmt(sc.closer[r.team])}</b></span><span>${fmt(T.closerStreams)} streams</span></p>` : ''}
-  ${pre ? '<p class="th-from">Streams count from release. Until then this shows who’s ready: a source saved and plays recording in the last 48 h.</p>'
+  ${cl ? closerStatsHtml(cl, r, sc) : ''}
+  ${pre ? '<p class="th-from">Main battle streams count from release. Until then this shows who’s ready: a streaming source saved and a stream in the last 48 h.</p>'
     : `<p class="th-from"><span>Streaming <b>${fmt(sc.streaming[r.team])}</b></span>${cl ? `<span>${esc(cl.title)} <b>+${fmt(sc.closer[r.team])}</b></span>` : ''}<span>Debate <b>${fmt(sc.debate[r.team])}</b></span><span>Invites <b>+${fmt(sc.invites[r.team])}</b></span><span>CHOEAEDOL <b>+${fmt(sc.gda[r.team])}</b></span></p>`}`
+}
+
+/** Team Overview: the mission's own numbers for this side. */
+function closerStatsHtml(cl, r, sc) {
+  const active = cl.status === 'active' && serverNow() < Date.parse(cl.endsAt)
+  const helped = r.members.filter((m) => (m.closerStreams || 0) > 0).length
+  return `<section class="th-cl" aria-label="${esc(cl.title)} for your side">
+    <div class="th-cl-top"><h3 class="th-cl-t">${esc(cl.title)}</h3><span class="th-cl-st">${active ? 'Active' : 'Completed'}</span></div>
+    <ul class="th-cl-nums">
+      <li><b>+${fmt(sc.closer[r.team])}</b><small>team mission points</small></li>
+      <li><b>${fmt(r.totals.closerStreams || 0)}</b><small>streams</small></li>
+      <li><b>${fmt(helped)}<span>/${fmt(r.totals.members)}</span></b><small>teammates</small></li>
+    </ul>
+  </section>`
 }
 
 function memberHtml(m, pre, open, closer = '') {
@@ -258,7 +271,7 @@ function memberHtml(m, pre, open, closer = '') {
       <div><dt>Love Is Blind streams</dt><dd>${pre ? '–' : fmt(m.libStreams)}</dd></div><div><dt>Rap Line streams</dt><dd>${pre ? '–' : fmt(m.rapStreams)}</dd></div>
       <div><dt>Streaming points</dt><dd>${fmt(m.streamPoints)}</dd></div><div><dt>Invite points</dt><dd>+${fmt(m.invitePoints)}</dd></div>
       <div><dt>CHOEAEDOL</dt><dd>${m.gda ? `Added · +${fmt(m.gdaPoints)}` : 'Not added yet'}</dd></div><div><dt>Invites</dt><dd>${fmt(m.invited)} sent · ${fmt(m.qualified)} qualified</dd></div>
-      <div><dt>Tracker</dt><dd>${!m.sourceSaved ? 'No source saved' : m.recording ? 'Recording' : 'Saved · quiet'}</dd></div><div><dt>Last play seen</dt><dd>${esc(lastLabel(m.lastPlay) || 'None in 48 h')}</dd></div>
+      <div><dt>Status</dt><dd>${!m.sourceSaved ? 'Not ready · No streaming source' : m.recording ? 'Ready' : 'Not ready · No recent streams'}</dd></div><div><dt>Last stream</dt><dd>${esc(lastLabel(m.lastPlay) || 'No recent streams')}</dd></div>
     </dl>` : ''}
   </li>`
 }
@@ -290,7 +303,7 @@ function membersHtml(r) {
   return `<div class="th-chips" role="group" aria-label="Show">${filters.map(([k, l]) => `<button type="button" data-filter="${k}" aria-pressed="${k === hubFilter}">${l} <span>${fmt(counts[k])}</span></button>`).join('')}</div>
     <input class="bt-search th-search" type="search" enterkeyhint="search" placeholder="Search codename or username" aria-label="Search codename or username" value="${esc(hubQ)}">
     <ul class="th-mems" data-th="mems"></ul>
-    <p class="th-legend">${r.pre ? '' : '<span class="is-on"><i class="th-dot"></i>Streamed</span>'}<span class="is-ready"><i class="th-dot"></i>${r.pre ? 'Ready' : 'Recording'}</span><span class="is-quiet"><i class="th-dot"></i>Saved, quiet</span><span class="is-none"><i class="th-dot"></i>No source</span></p>
+    <p class="th-legend">${r.pre ? '' : '<span class="is-on"><i class="th-dot"></i>Streamed</span>'}<span class="is-ready"><i class="th-dot"></i>Ready</span><span class="is-quiet"><i class="th-dot"></i>No recent streams</span><span class="is-none"><i class="th-dot"></i>No streaming source</span></p>
     <p class="th-more" data-th="count"></p>
     ${which ? `<div class="bt-optin"><span>Show my ${which} on the team lists</span><button type="button" class="bt-sw${r.socials.on ? ' on' : ''}" role="switch" aria-checked="${!!r.socials.on}" aria-label="Show my ${which} on the team lists" data-bt="socials"></button></div>` : ''}
     <button type="button" class="th-other" data-th="other">See who’s on ${esc(other.mark)} ${esc(other.short)} ›</button>`
@@ -430,10 +443,8 @@ function paint(v, { body = true } = {}) {
   if (tab !== 'team') { closeChat(); paintBadges(v) }
   if (tab === 'board') {
     const open = box.querySelector('details.bt-how')?.open
-    const goals = box.querySelector('details.rg')?.open
     box.innerHTML = boardHtml(v)
     if (open) box.querySelector('details.bt-how').open = true
-    if (goals) box.querySelector('details.rg').open = true
     wireCloserCard(box, v)
     if (v.phase !== 'pre' && v.me?.team) ranks('all').then((a) => { const y = root?.querySelector('[data-bt="you"]'); if (y) y.innerHTML = youCells(v, a) })
   } else if (tab === 'ranks') paintRanks(box, v)

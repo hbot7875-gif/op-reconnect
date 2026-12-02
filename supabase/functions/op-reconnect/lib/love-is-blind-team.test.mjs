@@ -52,7 +52,7 @@ async function playAndCount(ctx) {
 test('last play is only ever a coarse bucket', () => {
   const now = T(LIVE_AT)
   const s = (min) => Math.floor(now / 1000) - min * 60
-  assert.deepEqual([lastPlayBucket(s(3), now), lastPlayBucket(s(40), now), lastPlayBucket(s(190), now), lastPlayBucket(s(3 * 1440 + 5), now), lastPlayBucket(null, now)], ['now', 'hour', 'h:3', 'd:3', null])
+  assert.deepEqual([lastPlayBucket(s(3), now), lastPlayBucket(s(40), now), lastPlayBucket(s(190), now), lastPlayBucket(s(3 * 1440 + 5), now), lastPlayBucket(null, now)], ['now', 'm:40', 'h:3', 'd:3', null])
 })
 
 test('before the song is out: readiness only, nobody "not streamed"', async () => {
@@ -79,7 +79,7 @@ test('hub: own side only, no agent numbers or private fields, socials only when 
   assert.equal(gh.instagram, 'golden.hour.jk')
   assert.equal(love.members.find((m) => m.codename === 'Spring Day').instagram, undefined)
   assert.equal(love.members[0].mine, true, 'you first')
-  for (const m of love.members) assert.ok(m.lastPlay === null || /^(now|hour|h:\d+|d:\d+)$/.test(m.lastPlay))
+  for (const m of love.members) assert.ok(m.lastPlay === null || /^(now|m:\d+|h:\d+|d:\d+)$/.test(m.lastPlay))
 })
 
 test('member contributions add up to the Scoreboard for each side', async () => {

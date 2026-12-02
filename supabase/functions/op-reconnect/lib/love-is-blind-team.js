@@ -39,8 +39,8 @@ export function lastPlayBucket(lastSec, nowMs) {
   const s = Number(lastSec)
   if (!Number.isFinite(s) || s <= 0) return null
   const min = Math.max(0, (nowMs / 1000 - s) / 60)
-  if (min < 15) return 'now'
-  if (min < 60) return 'hour'
+  if (min < 10) return 'now'
+  if (min < 60) return `m:${Math.floor(min / 10) * 10}`
   if (min < 24 * 60) return `h:${Math.floor(min / 60)}`
   return `d:${Math.floor(min / 1440)}`
 }

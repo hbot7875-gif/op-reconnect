@@ -1,5 +1,5 @@
 // IS LOVE BLIND? — "Closer to You", the pre-release love letter, its mission
-// card on the Streaming Battle page, and the Release Goals section.
+// card on the Streaming Battle page.
 //
 // Nothing about the mission lives in this file: the wording, the times and
 // the playlist all come from getLibEvent's `closer`, which the server sends
@@ -81,6 +81,18 @@ function paperHtml(c) {
     </div>`
 }
 
+/** The unfolded sheet ends just under the sign-off: --ll-cut is the empty
+ *  paper below it, trimmed off and split above/below so the letter sits in
+ *  the middle. The envelope and the folding are unchanged (they use the
+ *  full scene); only the open sheet is shorter. */
+function fitPaper(sheet, paper) {
+  const sign = paper?.querySelector('.ll-sign')
+  if (!sign) return
+  const pad = 22
+  const cut = Math.max(0, Math.floor(paper.clientHeight - (sign.offsetTop + sign.offsetHeight + pad)))
+  sheet.style.setProperty('--ll-cut', `${cut}px`)
+}
+
 /** The letter. `opened`: straight to the unfolded letter (no animation). */
 export function openLibLetter(c, { opened = false } = {}) {
   const agentNo = getAgentNo()
@@ -105,6 +117,9 @@ export function openLibLetter(c, { opened = false } = {}) {
   if (opened) { sheet.querySelector('[data-ll="break"]').removeAttribute('data-autofocus'); sheet.querySelector('.ll-title').dataset.autofocus = 'true' }
   showOverlay(sheet)
   const paper = sheet.querySelector('.ll-paper')
+  fitPaper(sheet, paper)
+  // The handwriting font can land after the sheet is up: measure again.
+  globalThis.document?.fonts?.ready?.then(() => { if (sheet.isConnected) fitPaper(sheet, paper) })
   const done = () => {
     sheet.dataset.stage = 'open'
     paper.removeAttribute('aria-hidden')
@@ -116,6 +131,7 @@ export function openLibLetter(c, { opened = false } = {}) {
   const btn = sheet.querySelector('[data-ll="break"]')
   btn.onclick = () => {
     if (agentNo) mark(agentNo, 'opened')
+    fitPaper(sheet, paper)
     if (reduce) { done(); return }
     // seal → flap → slide out → unfold → read (about two seconds).
     const steps = [['seal', 0], ['flap', 320], ['slide', 780], ['unfold', 1300], ['read', 1950]]
@@ -141,7 +157,7 @@ export function closerCardHtml(v) {
     <div class="ll-card-nums">
       <div><b>${fmt(c.me.streams)}</b><small>your streams</small></div>
       <div><b>+${fmt(c.me.points)}</b><small>your points</small></div>
-      <div><b>+${fmt(c.team.points)}</b><small>team points</small></div>
+      <div><b>+${fmt(c.team.points)}</b><small>team mission points</small></div>
     </div>
     <div class="ll-card-acts">
       <button type="button" class="ll-card-read" data-ll="read">${svgHeart}<span>Read the letter</span></button>
@@ -168,42 +184,3 @@ export function tickCloserCard(root) {
   if (n) n.textContent = `${fmtLeftShort(Math.max(0, Date.parse(n.dataset.llLeft) - serverNow())).toLowerCase()} left`
 }
 
-// ── Release Goals (Scoreboard; informational only) ────────────────────
-// Fan-organized goals, word for word from the owner (closer-to-you-spec.md).
-// Not official targets, not tracked or scored by HT.
-export const RELEASE_GOALS = Object.freeze({
-  title: 'Love is blind. Our goals aren’t. ♡',
-  groups: Object.freeze([
-    Object.freeze({ id: 'global', label: 'Global goals', credit: 'Shared by ARMY fan projects', items: Object.freeze([
-      'Spotify: 3.5–4.5M filtered streams',
-      'Spotify: 4–5M unfiltered streams',
-      'Billboard Hot 100 debut',
-      'Top 10 Billboard Global 200 and Global Excl. US',
-      '#1 Billboard Digital Song Sales',
-      'Apple Music Global Top 100 debut',
-      'iTunes: 90 worldwide #1s on Day 1',
-      'Instagram and TikTok: 20K+ videos',
-      'Pandora: 20K+ Day 1 streams and 50K+ weekly streams',
-    ]) }),
-    Object.freeze({ id: 'india', label: 'India goals', credit: 'Set by BTS India Charts', items: Object.freeze([
-      'Spotify: Top 100 Daily Top Songs and Weekly Top Songs debut',
-      'Apple Music: #1 K-Pop chart, Top 20 Pop chart and All Genres chart entry',
-      'YouTube: Top 10 Trending and Daily Top Music Videos entry, if an MV is released',
-      'iTunes: #1 Singles Chart',
-      'Amazon Music: Top 100 K-Pop Songs Chart',
-      'Shazam: Top 200 entry',
-      'IMI Charts: Top 5',
-    ]) }),
-  ]),
-})
-
-export function releaseGoalsHtml() {
-  const G = RELEASE_GOALS
-  return `<details class="rg">
-    <summary><span class="rg-t">${esc(G.title)}</span><span class="rg-tag">Fan goals</span></summary>
-    <div class="rg-body">
-      ${G.groups.map((g) => `<section class="rg-grp"><h4>${esc(g.label)}</h4><ul>${g.items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul><p class="rg-credit">${esc(g.credit)}</p></section>`).join('')}
-      <p class="rg-note">Fan-organized goals, not official targets. Shared for motivation only: HT doesn’t track or score them.</p>
-    </div>
-  </details>`
-}
