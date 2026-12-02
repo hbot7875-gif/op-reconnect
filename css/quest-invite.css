@@ -3,7 +3,7 @@
 :root {
   color-scheme: dark;
   --bg: #0b0a12; --surface: #13111e; --raised: #1a1727;
-  --line: rgba(255,255,255,.09); --line-2: rgba(255,255,255,.16);
+  --line: rgba(255,255,255,.09); --line-2: rgba(255,255,255,.16); --ink-2: #c4bdd6;
   --text: #ece9f2; --muted: #a39db6; --dim: #85809a;
   --purple: #8b5cf6; --purple-lt: #a78bfa; --purple-soft: rgba(139,92,246,.14);
   --gold: #e4c27a; --green: #34d17c;
@@ -27,19 +27,19 @@ html, body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.
 .qi-eyebrow { font: 11px var(--mono); letter-spacing: 1.4px; text-transform: uppercase; color: #cdbdff; }
 .qi-hero h1, .qi-gone h1 { font: 800 26px/1.08 var(--disp); margin: 0; letter-spacing: .3px; text-wrap: balance; }
 .qi-hero p { margin: 0; color: #ddd6ee; font-size: 13.5px; }
-.qi-status { display: flex; align-items: center; gap: 8px; font: 12.5px var(--mono); letter-spacing: .3px; color: var(--green); }
+.qi-status { display: flex; align-items: center; gap: 8px; font: 12.5px var(--mono); letter-spacing: .3px; color: #d6c9ff; }
 .qi-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex: none; }
-.qi-status.is-live .qi-dot { animation: qi-blink 2s ease-in-out infinite; }
+.qi-status.is-live .qi-dot { color: var(--purple-lt); animation: qi-blink 2s ease-in-out infinite; }
 .qi-status.is-gold { color: var(--gold); }
 .qi-status.is-muted { color: var(--muted); }
 @keyframes qi-blink { 50% { opacity: .35; } }
 .qi-bar { height: 6px; border-radius: 3px; background: rgba(255,255,255,.07); overflow: hidden; }
 .qi-bar i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--purple), var(--purple-lt)); box-shadow: 0 0 10px rgba(167,139,250,.5); }
-.qi-bar.is-done i { background: var(--green); box-shadow: none; }
+.qi-bar.is-done i { box-shadow: none; }
 .qi-seats { display: flex; align-items: center; gap: 5px; }
 .qi-seats i { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--muted); }
 .qi-seats i.on { background: var(--purple-lt); border-color: var(--purple-lt); }
-.qi-seats span { margin-left: 6px; font-size: 12.5px; color: var(--muted); }
+.qi-seats span { margin-left: 6px; font-size: 13px; color: var(--ink-2); }
 .qi-facts { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 8px; }
 .qi-facts li { display: grid; grid-template-columns: 18px 1fr; gap: 10px; font-size: 13.5px; color: #d6d1e2; }
 .qi-facts svg { width: 16px; height: 16px; margin-top: 2px; fill: none; stroke: var(--purple-lt); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }

@@ -73,14 +73,14 @@ export function seatCountLabel(count, { unit = null, of = null } = {}) {
  *  ('streams' or 'tracks', with `countOf` for tracks) adds each joined
  *  teammate's count under their state. Agent numbers ride along as data
  *  attributes only. */
-export function lobbySeatsHtml(seats, { canInvite = false, canCancel = false, localName = '', helperFrom = '', countUnit = null, countOf = null } = {}) {
+export function lobbySeatsHtml(seats, { canInvite = false, canCancel = false, localName = '', helperFrom = '', countUnit = null, countOf = null, openNote = 'spot' } = {}) {
   const from = (s) => (typeof s.helper === 'boolean' && localName && helperFrom
     ? `<em class="rl-from${s.helper ? ' is-helper' : ''}">${escHtml(s.helper ? helperFrom : localName)}</em>` : '')
   return seats.map((s, i) => {
     if (s.kind === 'empty') {
       return canInvite
         ? `<button class="rl-seat is-empty" type="button" data-seat-invite="${i}"><span class="rl-avatar" aria-hidden="true">${rcIcon('userPlus')}</span><b>Invite</b><small>Open spot</small>${from(s)}</button>`
-        : `<div class="rl-seat is-empty"><span class="rl-avatar" aria-hidden="true">${rcIcon('users')}</span><b>Open</b><small>spot</small>${from(s)}</div>`
+        : `<div class="rl-seat is-empty is-static"><span class="rl-avatar" aria-hidden="true">${rcIcon('users')}</span><b>Open</b><small>${escHtml(openNote)}</small>${from(s)}</div>`
     }
     const initial = escHtml(s.isMe ? 'You'.charAt(0) : [...s.name][0] || '?').toUpperCase()
     const cancel = canCancel && s.kind === 'invited' && s.removable && s.agentNo

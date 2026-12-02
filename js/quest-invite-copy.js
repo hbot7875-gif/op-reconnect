@@ -55,8 +55,9 @@ export function stateCopy(res) {
       return { tone: 'muted', icon: 'lock', title: r ? `Opens after ${r.wardName}` : 'Not open for you yet', sub: r ? `${r.done} of ${r.total} ${r.wardName} districts restored` : '' }
     }
     case 'no_team': return { tone: 'muted', icon: 'users', title: 'This link shows progress only', sub: 'It was shared before invites.' }
-    case 'team_complete': return { tone: 'ok', icon: 'checkCircle', title: 'This team finished', sub: live?.codes?.total ? `${live.target} streams · ${plural(live.codes.total, 'code')} cracked` : '' }
-    case 'team_full': return { tone: 'gold', icon: 'users', title: 'This team is full', sub: live ? `${live.joined} / ${live.capacity}` : '' }
+    // The strip above already shows the numbers; these say only what changed.
+    case 'team_complete': return { tone: 'ok', icon: 'checkCircle', title: 'This team finished the quest', sub: live?.codes?.total ? `All ${plural(live.codes.total, 'code')} cracked` : '' }
+    case 'team_full': return { tone: 'gold', icon: 'users', title: 'This team is full' }
     case 'team_ended': return { tone: 'muted', icon: 'clock', title: 'This invite has ended', sub: 'The team ran out of time.' }
     case 'version_mismatch': return { tone: 'muted', icon: 'users', title: 'This team is on an earlier version', sub: 'You can join a team on yours.' }
     default: return { tone: 'muted', icon: 'x', title: 'This invite has ended' }

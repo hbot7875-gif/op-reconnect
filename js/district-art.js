@@ -3,7 +3,8 @@
 // (quest-postcard.js), so a district looks the same everywhere it is shared.
 import { buildModel, renderScene } from './scene.js'
 
-const LIGHT = 0.72
+// Brighter than the postcard (0.72): a small banner has to read at a glance.
+const LIGHT = 0.95
 const cache = new Map()
 
 /** A canvas showing the district at w×h CSS pixels (drawn at device pixel

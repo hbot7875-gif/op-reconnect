@@ -15,13 +15,29 @@ const node = (tag, cls, html) => el(tag, cls, html)
 function hero(res) {
   const box = node('div', 'qi-hero')
   const d = res.district || { id: res.quest?.districtId, name: res.quest?.districtName, wardId: res.quest?.wardId }
-  if (d?.id) box.appendChild(districtArtCanvas(d, 360, 128))
+  if (d?.id) box.appendChild(districtArtCanvas(d, 360, 108))
   const ward = res.wardName ? ` · ${esc(res.wardName)}` : ''
   box.appendChild(node('div', 'qi-hero-copy', `
     <span class="qi-eyebrow">ReConnect Quest${ward}</span>
     <h3 tabindex="-1" data-autofocus="true">${esc(d?.name || 'ReConnect Quest')}</h3>
     ${res.quest?.title ? `<p>${esc(res.quest.title)}</p>` : ''}`))
   return box
+}
+
+/** Progress and the team in one strip: the bar, the count, the seats. */
+export function questStrip(live) {
+  if (!live) return null
+  const pct = Math.min(100, Math.round((live.progress / Math.max(1, live.target)) * 100))
+  const done = live.status === 'complete'
+  const codesLeft = live.codes?.total ? live.codes.total - live.codes.solved : 0
+  const left = live.streamsDone && codesLeft && !done
+    ? `Streams done · ${codesLeft} code${codesLeft === 1 ? '' : 's'} left`
+    : liveLine({ ...live, status: 'open', streamsDone: false }).split(' · ')[0]
+  const right = live.status === 'open' && live.openSpots > 0
+    ? `${live.openSpots} spot${live.openSpots === 1 ? '' : 's'} open` : `${live.joined} / ${live.capacity} ARMY`
+  const dots = Array.from({ length: live.capacity || 0 }, (_, i) => `<i class="${i < live.joined ? 'on' : ''}"></i>`).join('')
+  return node('div', `qi-strip${done ? ' is-done' : ''}`, `<div class="qi-bar"><i style="width:${pct}%"></i></div>
+    <div class="qi-strip-row"><span>${esc(left)}</span><span class="qi-team"><span class="qi-dots" aria-hidden="true">${dots}</span>${esc(right)}</span></div>`)
 }
 
 function stateRow(kind, icon, title, sub = '') {
@@ -54,7 +70,7 @@ async function load(sheet, id, opts) {
   sheet.querySelectorAll(':scope > :not(.rl-grab):not(.sheet-x)').forEach((n) => n.remove())
   if (!res?.success) {
     sheet.appendChild(stateRow('error', 'refresh', "Couldn't open this invite", 'Check your connection and try again.'))
-    const retry = button('btn-primary', 'Try again', 'refresh')
+    const retry = button('qi-btn is-primary', 'Try again', 'refresh')
     retry.onclick = () => { retry.disabled = true; load(sheet, id, opts) }
     sheet.appendChild(retry)
     return
@@ -67,7 +83,7 @@ function render(sheet, id, res, opts) {
   const s = res.state
   const copy = stateCopy(res)
   if (s !== 'not_found') sheet.appendChild(hero(res))
-  if (res.live && !['completed_self'].includes(s)) sheet.appendChild(node('p', 'qi-live', `<i></i>${esc(liveLine(res.live))}`))
+  if (res.live && !['completed_self', 'restored', 'skipped'].includes(s)) sheet.appendChild(questStrip(res.live))
 
   const actions = node('div', 'qi-actions')
   const msg = node('p', 'qi-msg')
@@ -83,7 +99,7 @@ function render(sheet, id, res, opts) {
     for (const [icon, text] of copy.points) list.appendChild(node('li', '', `${rcIcon(icon)}<span>${esc(text)}</span>`))
     sheet.appendChild(node('h4', 'qi-q', esc(copy.title)))
     sheet.appendChild(list)
-    const go = button('btn-primary qi-main', s === 'can_start' ? 'Start and join' : 'Join team', 'userPlus')
+    const go = button('qi-btn is-primary', s === 'can_start' ? 'Start and join' : 'Join team', 'userPlus')
     go.onclick = async () => {
       go.disabled = true
       msg.textContent = ''
@@ -101,41 +117,42 @@ function render(sheet, id, res, opts) {
         setTimeout(() => { sheet.querySelectorAll(':scope > :not(.rl-grab):not(.sheet-x)').forEach((n) => n.remove()); load(sheet, id, opts) }, 1400)
       } else go.disabled = false
     }
-    const later = button('btn-ghost', 'Not now')
+    const later = button('qi-btn is-quiet', 'Not now')
     later.onclick = () => done(true)
     actions.append(go, later)
   } else {
     sheet.appendChild(stateRow(copy.tone, copy.icon, copy.title, copy.sub))
     if (s === 'locked' && res.requirement) {
       const pct = Math.round((res.requirement.done / Math.max(1, res.requirement.total)) * 100)
-      sheet.appendChild(node('div', 'qi-bar', `<i style="width:${pct}%"></i>`))
+      sheet.lastElementChild.querySelector('div').appendChild(node('div', 'qi-bar is-small', `<i style="width:${pct}%"></i>`))
     }
     if (['member', 'invited', 'other_team'].includes(s)) {
-      const open = button('btn-primary qi-main', s === 'other_team' ? 'Open your team' : 'Open quest', 'arrowRight')
+      const open = button('qi-btn is-primary', s === 'other_team' ? 'Open your team' : 'Open quest', 'arrowRight')
       open.onclick = async () => { done(true); await landOn(res.district.id) }
       actions.appendChild(open)
     }
     if (res.canSave) actions.appendChild(saveButton(id, res, msg))
     if (s === 'busy' && res.busy) {
-      const back = button('btn-ghost', `Back to ${res.busy.name}`, 'arrowRight')
+      const back = button('qi-btn is-quiet', `Go to ${res.busy.name}`, 'arrowRight')
       back.onclick = () => { done(false); goDistrict(res.busy.wardId, res.busy.id) }
       actions.appendChild(back)
     }
     if (s === 'locked' && res.homeBase) {
-      const hb = button('btn-ghost', 'Go to Home Base', 'arrowRight')
+      const hb = button('qi-btn is-quiet', 'Go to Home Base', 'arrowRight')
       hb.onclick = () => { done(false); goDistrict(res.homeBase.wardId, res.homeBase.id) }
       actions.appendChild(hb)
     }
   }
 
   if (res.alternatives?.length) {
-    sheet.appendChild(node('div', 'qi-label', `<span>Open teams here</span><span>${res.alternatives.length}</span>`))
+    sheet.appendChild(node('div', 'rl-sec', `<span>Teams with a spot here</span><span>${res.alternatives.length}</span>`))
     const list = node('div', 'qi-alts')
     for (const alt of res.alternatives) {
       const row = node('div', 'qi-alt')
       row.appendChild(districtArtCanvas(res.district, 44, 44))
       row.appendChild(node('div', 'qi-alt-copy', `<b>${alt.openSpots} spot${alt.openSpots === 1 ? '' : 's'} open</b><span>${esc(`${alt.progress} / ${alt.target} · team of ${alt.joined}`)}</span>`))
-      const join = button('btn-primary btn-small', 'View')
+      const join = node('button', 'rl-act is-invite', '<span>View</span>')
+      join.type = 'button'
       // Each team is joined through its own shared link, never directly.
       join.onclick = () => { sheet.querySelectorAll(':scope > :not(.rl-grab):not(.sheet-x)').forEach((n) => n.remove()); sheet.appendChild(node('p', 'qi-loading', 'Opening…')); load(sheet, alt.shareId, opts) }
       row.appendChild(join)
@@ -144,12 +161,9 @@ function render(sheet, id, res, opts) {
     sheet.appendChild(list)
   }
 
-  if (!actions.childElementCount) {
-    const ok = button('btn-ghost', 'Close')
-    ok.onclick = () => done(true)
-    actions.appendChild(ok)
-  }
-  sheet.append(actions, msg)
+  // Nothing to do here: the × and the handle close it, no extra button.
+  if (actions.childElementCount) sheet.append(actions)
+  sheet.append(msg)
 }
 
 function saveButton(id, res, msg) {
@@ -158,12 +172,13 @@ function saveButton(id, res, msg) {
     wrap.replaceChildren()
     if (saved) {
       wrap.appendChild(node('span', 'qi-saved', `${rcIcon('check')}Saved for your next district`))
-      const manage = button('btn-link', 'Manage')
+      const manage = node('button', 'rl-link', 'Manage')
+      manage.type = 'button'
       manage.onclick = () => { hideOverlay(); openSavedInvites() }
       wrap.appendChild(manage)
       return
     }
-    const save = button('btn-primary qi-main', res.state === 'locked' ? 'Save for when it opens' : 'Save for next district', 'bookmark')
+    const save = button('qi-btn is-primary', res.state === 'locked' ? 'Save for when it opens' : 'Save for next district', 'bookmark')
     save.onclick = async () => {
       save.disabled = true
       const r = await call('saveQuestInvite', { agentNo: getAgentNo(), id })
@@ -195,11 +210,13 @@ export function openSavedInvites() {
       row.appendChild(node('div', 'qi-alt-copy', `<b>${esc(s.districtName)}</b><span>${days} day${days === 1 ? '' : 's'} left</span>`))
       const btns = node('div', 'qi-row-btns')
       if (s.shareId) {
-        const open = button('btn-ghost btn-small', 'Open')
+        const open = node('button', 'rl-act is-invite', '<span>Open</span>')
+        open.type = 'button'
         open.onclick = () => openQuestInvite(s.shareId)
         btns.appendChild(open)
       }
-      const remove = button('btn-ghost btn-small', 'Remove')
+      const remove = node('button', 'rl-act is-quiet', '<span>Remove</span>')
+      remove.type = 'button'
       remove.onclick = async () => {
         remove.disabled = true
         const x = await call('removeSavedQuestInvite', { agentNo: getAgentNo(), districtId: s.districtId })

@@ -12,6 +12,7 @@ import { inviteErrorText } from './quest-invite-copy.js'
 
 const node = (tag, cls, html) => el(tag, cls, html)
 const HOURS = 3600000
+const initial = (name) => esc([...String(name || '?')][0].toUpperCase())
 
 function button(cls, label, icon) {
   const b = node('button', `btn ${cls}`, `${icon ? rcIcon(icon) : ''}<span>${esc(label)}</span>`)
@@ -19,8 +20,21 @@ function button(cls, label, icon) {
   return b
 }
 
+/** The one small action every row ends with: Invite, Accept, or a state. */
+function pill(kind, label, icon) {
+  const b = node('button', `rl-act is-${kind}`, `${icon ? rcIcon(icon) : ''}<span>${esc(label)}</span>`)
+  b.type = 'button'
+  return b
+}
+function markSent(b) {
+  b.className = 'rl-act is-sent'
+  b.disabled = true
+  b.innerHTML = `${rcIcon('check')}<span>Sent</span>`
+}
+
 function activity(c) {
   if (c.online) return 'Online now'
+  if (c.startsHere) return 'Available to start this district'
   if (c.streamedDaysAgo != null) return streamedLabel(c.streamedDaysAgo)
   return 'Waiting for a partner'
 }
@@ -80,58 +94,88 @@ export async function shareInviteLink(d, statusEl) {
   catch { say(r.url); return false }
 }
 
+/** The team as small dots: joined filled, invited dashed, open hollow. */
+function seatDots(mission, pendingCount) {
+  const cap = Number(mission?.requiredAgents) || 0
+  if (!cap) return ''
+  const joined = (mission.participants || []).filter((p) => p.status === 'joined' && !p.leftDistrict).length
+  return `<span class="rl-dots" aria-hidden="true">${Array.from({ length: cap }, (_, i) =>
+    `<i class="${i < joined ? 'on' : i < joined + pendingCount ? 'wait' : ''}"></i>`).join('')}</span>`
+}
+
 /** The drawer. `preload` is a getInviteCandidates reply already in hand. */
 export function inviteDrawer({ d, res, mission, need, pending = [], preload = null, onChanged }) {
   const me = getAgentNo()
   const sheet = node('div', 'sheet reconnect-picker rl-invite')
   let open = Math.max(0, need - pending.length)
-  const head = node('div', 'rl-inv-head', `<h3 tabindex="-1" data-autofocus="true">Invite</h3><span class="rl-pill">${esc(open > 0 ? spotsLeftLabel(open) : 'Every spot has an invite')}</span>`)
+  const spotsText = () => (open > 0 ? spotsLeftLabel(open) : 'Every spot has an invite')
+  const head = node('header', 'rl-inv-head', `<h3 tabindex="-1" data-autofocus="true">Invite teammates</h3>
+    <div class="rl-inv-sub"><span>${esc(d.name || '')}</span><b>${seatDots(mission, pending.length)}<em>${esc(spotsText())}</em></b></div>`)
   const body = node('div', 'rl-inv-body')
-  const status = node('p', 'reconnect-row-msg')
+  const foot = node('footer', 'rl-inv-foot')
+  const status = node('p', 'rl-inv-msg')
   status.setAttribute('role', 'status')
-  sheet.append(head, body, status)
-  const pill = head.querySelector('.rl-pill')
+  sheet.append(head, body, foot)
+  const spotsEl = head.querySelector('.rl-inv-sub em')
   const helperFrom = res.config?.seats?.helperFrom || 'Home Base'
+
+  const section = (label, count) => node('div', 'rl-sec', `<span>${esc(label)}</span>${count ? `<span>${count}</span>` : ''}`)
+
+  const pendingRows = () => {
+    if (!pending.length) return null
+    const wrap = node('div', 'rl-group')
+    wrap.appendChild(section('Pending invitations', pending.length))
+    for (const p of pending) {
+      const left = Math.max(1, 24 - Math.floor((Date.now() - Date.parse(p.joinedAt || '')) / HOURS))
+      const row = node('div', 'rl-inv-row is-pending', `<span class="rl-inv-av">${initial(p.codename)}</span><div><b>${esc(p.codename)}</b><span>${Number.isFinite(left) ? `Expires in ${left}h` : 'Waiting for a reply'}</span></div>`)
+      const tag = node('span', 'rl-act is-pending', `${rcIcon('clock')}<span>Pending</span>`)
+      row.appendChild(tag)
+      wrap.appendChild(row)
+    }
+    return wrap
+  }
+
+  const paintFoot = (res2) => {
+    foot.replaceChildren()
+    const share = button('btn-primary rl-inv-share', 'Share invite link', 'share')
+    share.onclick = async () => { share.disabled = true; await shareInviteLink(d, status); share.disabled = false }
+    foot.append(share, status)
+    if (res2?.success) foot.appendChild(whyBlock(res2, whyRows(res2, {}, helperFrom), !(res2.candidates || []).length))
+    if (res2?.success && !(res2.candidates || []).length) foot.appendChild(alertToggle(res2))
+  }
 
   const paint = (res2) => {
     body.replaceChildren()
     if (!res2?.success) {
-      const row = node('div', 'rl-inv-error', `${rcIcon('refresh')}<span>Couldn't load the list</span>`)
-      const retry = button('btn-link', 'Retry')
+      const row = node('div', 'rl-inv-error', `${rcIcon('refresh')}<span>Couldn't load who can join</span>`)
+      const retry = node('button', 'rl-link', 'Retry')
+      retry.type = 'button'
       retry.onclick = () => { body.replaceChildren(node('p', 'rl-inv-loading', 'Checking who can join…')); load() }
       row.appendChild(retry)
       body.appendChild(row)
-      body.appendChild(linkRow())
+      const p = pendingRows(); if (p) body.appendChild(p)
+      paintFoot(null)
       return
     }
-    const list = node('div', 'rl-inv-list')
     const candidates = orderCandidates(res2.candidates || [])
-    for (const c of candidates) list.appendChild(candidateRow(c))
-    for (const p of pending) {
-      const left = Math.max(1, 24 - Math.floor((Date.now() - Date.parse(p.joinedAt || '')) / HOURS))
-      list.appendChild(node('div', 'rl-inv-row is-pending', `<span class="rl-inv-av">${esc([...String(p.codename || '?')][0].toUpperCase())}</span><div><b>${esc(p.codename)}</b><span>Waiting for reply · ${Number.isFinite(left) ? `${left}h left` : 'pending'}</span></div><em>Pending</em>`))
-    }
-    if (!candidates.length) {
-      body.appendChild(node('div', 'rl-inv-empty', `<span>${rcIcon('users')}</span><div><b>Nobody here can join right now</b><small>Your link works for any ARMY who can play ${esc(d.name || 'here')}.</small></div>`))
-      const share = button('btn-primary rl-inv-share', 'Share invite link', 'share')
-      share.onclick = async () => { share.disabled = true; await shareInviteLink(d, status); share.disabled = false }
-      body.appendChild(share)
-      if (list.childElementCount) body.appendChild(list)
+    if (candidates.length) {
+      const wrap = node('div', 'rl-group')
+      wrap.appendChild(section('Available agents', candidates.length))
+      for (const c of candidates) wrap.appendChild(candidateRow(c))
+      body.appendChild(wrap)
     } else {
-      body.appendChild(list)
+      body.appendChild(node('div', 'rl-inv-empty', `<span class="rl-empty-ic">${rcIcon('users')}</span><b>Nobody here can join right now</b><small>Share your link. Any ARMY who can play ${esc(d.name || 'here')} can join from it.</small>`))
     }
-    const rows = whyRows(res2, {}, helperFrom)
-    body.appendChild(whyBlock(res2, rows, !candidates.length))
-    if (candidates.length) body.appendChild(linkRow())
-    else body.appendChild(alertToggle(res2))
+    const p = pendingRows(); if (p) body.appendChild(p)
+    paintFoot(res2)
   }
 
   const candidateRow = (c) => {
     const row = node('div', `rl-inv-row${c.online ? ' is-online' : ''}`)
-    const sub = c.invitedYou ? 'Invited you' : c.startsHere ? `<i class="rl-tag">Between districts</i> · would start here` : esc(activity(c))
-    row.innerHTML = `<span class="rl-inv-av${c.online ? ' on' : ''}">${esc([...String(c.codename || '?')][0].toUpperCase())}</span><div><b>${esc(c.codename)}</b><span>${sub}</span></div>`
+    const sub = c.invitedYou ? 'Invited you' : esc(activity(c))
+    row.innerHTML = `<span class="rl-inv-av${c.online ? ' on' : ''}">${initial(c.codename)}</span><div><b>${esc(c.codename)}</b><span class="${c.online ? 'is-online' : ''}">${sub}</span></div>`
     if (c.invitedYou) {
-      const accept = button('btn-primary btn-small', 'Accept')
+      const accept = pill('accept', 'Accept')
       accept.onclick = async () => {
         accept.disabled = true
         const r = await call('respondReconnectInvite', { agentNo: me, districtId: d.id, accept: true })
@@ -142,18 +186,17 @@ export function inviteDrawer({ d, res, mission, need, pending = [], preload = nu
       row.appendChild(accept)
       return row
     }
-    const invite = button(c.online ? 'btn-primary btn-small' : 'btn-ghost btn-small', 'Invite')
+    const invite = pill('invite', 'Invite')
     invite.disabled = open <= 0
     invite.onclick = async () => {
       invite.disabled = true
       status.textContent = ''
       const r = await call('inviteReconnectMission', { agentNo: me, districtId: d.id, inviteeAgentNo: c.agentNo })
       if (r?.success) {
-        invite.className = 'btn btn-small is-sent'
-        invite.innerHTML = `${rcIcon('check')}<span>Sent</span>`
+        markSent(invite)
         open = Math.max(0, open - 1)
-        pill.textContent = open > 0 ? spotsLeftLabel(open) : 'Every spot has an invite'
-        if (open <= 0) for (const b of body.querySelectorAll('.rl-inv-row button:not(.is-sent)')) b.disabled = true
+        spotsEl.textContent = spotsText()
+        if (open <= 0) for (const b of body.querySelectorAll('.rl-act.is-invite')) b.disabled = true
         onChanged?.({ quiet: true })
         return
       }
@@ -167,7 +210,8 @@ export function inviteDrawer({ d, res, mission, need, pending = [], preload = nu
 
   const whyBlock = (res2, rows, empty) => {
     const why = node('details', 'rl-why')
-    why.innerHTML = `<summary><span>${empty ? 'Why?' : 'Why only these?'}</span>${rcIcon('chevronDown')}</summary>`
+    why.open = empty
+    why.innerHTML = `<summary><span>${empty ? 'Why is nobody listed?' : 'Why only these agents?'}</span>${rcIcon('chevronDown')}</summary>`
     const list = node('div', 'rl-why-rows')
     const fill = (all) => {
       list.replaceChildren()
@@ -177,29 +221,25 @@ export function inviteDrawer({ d, res, mission, need, pending = [], preload = nu
     fill(rows)
     why.appendChild(list)
     let asked = false
-    why.addEventListener('toggle', async () => {
+    const more = async () => {
       if (!why.open || asked) return
       asked = true
       const r = await call('getInviteReasons', { agentNo: me, districtId: d.id })
       if (r?.success && r.busyElsewhere) fill(whyRows(res2, { busyElsewhere: r.busyElsewhere }, helperFrom))
-    })
+    }
+    why.addEventListener('toggle', more)
+    if (empty) more()
     return why
-  }
-
-  const linkRow = () => {
-    const row = node('button', 'rl-inv-link', `<span class="rl-inv-ic">${rcIcon('share')}</span><div><b>Share invite link</b><small>Anyone who can play here can join</small></div>${rcIcon('arrowRight')}`)
-    row.type = 'button'
-    row.onclick = async () => { row.disabled = true; await shareInviteLink(d, status); row.disabled = false }
-    return row
   }
 
   const alertToggle = (res2) => {
     const row = node('label', 'rl-inv-toggle')
     const input = document.createElement('input')
     input.type = 'checkbox'
+    input.className = 'rl-switch'
     input.id = `rl-alert-${d.id}`
     input.checked = !!res2.alertActive
-    row.append(node('span', '', 'Tell me when someone is free'), input)
+    row.append(node('span', '', `${rcIcon('clock')}Tell me when someone is free`), input)
     input.onchange = async () => {
       input.disabled = true
       const r = await call('setReconnectMatchAlert', { agentNo: me, districtId: d.id, active: input.checked })
@@ -212,8 +252,12 @@ export function inviteDrawer({ d, res, mission, need, pending = [], preload = nu
 
   const load = () => call('getInviteCandidates', { agentNo: me, districtId: d.id }).then(paint, () => paint(null))
   if (preload) paint(preload)
-  else { body.appendChild(node('p', 'rl-inv-loading', 'Checking who can join…')); load() }
-  void mission
+  else {
+    body.appendChild(node('p', 'rl-inv-loading', 'Checking who can join…'))
+    const p = pendingRows(); if (p) body.appendChild(p)
+    paintFoot(null)
+    load()
+  }
   return asBottomSheet(sheet, hideOverlay)
 }
 
@@ -227,12 +271,12 @@ export function suggestionCard({ d, res2, onChanged }) {
   if (!picks.length) return null
   const invitedMe = picks.find((c) => c.invitedYou)
   const card = node('section', `rl-suggest${invitedMe ? ' is-invited' : ''}`)
-  card.appendChild(node('span', 'rl-suggest-h', invitedMe ? `${esc(invitedMe.codename)} invited you` : 'Also waiting for a partner'))
-  const status = node('p', 'reconnect-row-msg')
+  card.appendChild(node('span', 'rl-sec', `<span>${invitedMe ? `${esc(invitedMe.codename)} invited you` : 'Also waiting for a partner'}</span>`))
+  const status = node('p', 'rl-inv-msg')
   for (const c of invitedMe ? [invitedMe] : picks) {
     const row = node('div', `rl-inv-row${c.online ? ' is-online' : ''}`)
-    row.innerHTML = `<span class="rl-inv-av${c.online ? ' on' : ''}">${esc([...String(c.codename || '?')][0].toUpperCase())}</span><div><b>${esc(c.codename)}</b><span>${c.invitedYou ? 'Waiting for your answer' : c.online ? 'Online · alone in their team' : esc(activity(c))}</span></div>`
-    const b = button(c.invitedYou || c.online ? 'btn-primary btn-small' : 'btn-ghost btn-small', c.invitedYou ? 'Accept' : 'Invite')
+    row.innerHTML = `<span class="rl-inv-av${c.online ? ' on' : ''}">${initial(c.codename)}</span><div><b>${esc(c.codename)}</b><span class="${c.online ? 'is-online' : ''}">${c.invitedYou ? 'Waiting for your answer' : c.online ? 'Online · alone in their team' : esc(activity(c))}</span></div>`
+    const b = pill(c.invitedYou ? 'accept' : 'invite', c.invitedYou ? 'Accept' : 'Invite')
     b.onclick = async () => {
       b.disabled = true
       const r = c.invitedYou
@@ -240,9 +284,8 @@ export function suggestionCard({ d, res2, onChanged }) {
         : await call('inviteReconnectMission', { agentNo: getAgentNo(), districtId: d.id, inviteeAgentNo: c.agentNo })
       if (r?.success) {
         if (c.invitedYou) { toast(`You teamed up with ${c.codename}`); onChanged?.(); return }
-        b.className = 'btn btn-small is-sent'
-        b.innerHTML = `${rcIcon('check')}<span>Sent</span>`
-        for (const other of card.querySelectorAll('button:not(.is-sent)')) other.disabled = true
+        markSent(b)
+        for (const other of card.querySelectorAll('.rl-act.is-invite')) other.disabled = true
         onChanged?.({ quiet: true })
         return
       }

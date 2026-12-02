@@ -1376,9 +1376,13 @@ function paintMissionPanel(box, d, res) {
   let openPicker = null
   const canInvite = myRow?.status === 'joined' && !res.recruit && need > pending.length
   const seatsHost = el('section', 'reconnect-seats')
-  seatsHost.innerHTML = `<div class="rl-head"><span>${rcIcon('users')}Your team</span><b>${spotsLeftLabel(need, pending.length)}</b></div>
+  // A helper (recruit seat) can't invite: say their role, and open seats
+  // stay plain labels rather than buttons that do nothing.
+  const roleTag = res.recruit ? `<em class="rl-role">Helper · ${esc(seatInfo?.helperFrom || 'Home Base')}</em>` : ''
+  seatsHost.innerHTML = `<div class="rl-head"><span>${rcIcon('users')}Your team${roleTag}</span><b>${spotsLeftLabel(need, pending.length)}</b></div>
     <div class="rl-seats">${lobbySeatsHtml(lobbySeats(m.participants, m.requiredAgents, seatInfo), {
       canInvite, canCancel: !!m.isCreator, localName, helperFrom: seatInfo?.helperFrom || '',
+      openNote: res.recruit ? 'Team invites' : 'spot',
       // Each teammate's own count since joining; invite quests count nothing.
       countUnit: res.variant === 'invite' ? null : m.checklist ? 'tracks' : 'streams', countOf: m.checklist?.total ?? null })}</div>`
   for (const b of seatsHost.querySelectorAll('[data-seat-invite]')) {
