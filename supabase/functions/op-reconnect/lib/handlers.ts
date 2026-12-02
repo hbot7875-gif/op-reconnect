@@ -759,6 +759,9 @@ async function buildState(supabase: SupabaseDB, content: GameContent, agent: any
     // the player-facing state. See lib/broadcasts.ts.
     legalNotice: legalInfoNoticeDue(player.joined_at) ? LEGAL_INFO_NOTICE_ID : null,
     socialNotice: await socialNoticePending,
+    // Phase + switch-on date for every agent (no read: content config is
+    // already loaded) — the City card and the announcement order use it.
+    socialPhase: (({ phase, liveAt }) => ({ phase, liveAt }))(socialPhase(content.config?.social_identity)),
     vma,
     voting,
     ...(timing ? { timing } : {}),

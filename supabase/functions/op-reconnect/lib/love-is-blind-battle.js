@@ -89,10 +89,11 @@ export function createLibBattle(store, clock, config) {
     const q = norm(params?.q)
     const page = Math.max(0, Math.min(100, Number.isInteger(Number(params?.page)) ? Number(params.page) : 0))
     const rows = await store.teamRoster(team)
-    const open = rows.filter((r) => r.socials_public).map((r) => r.agent_no)
-    const [names, socials] = await Promise.all([store.profiles(rows.map((r) => r.agent_no)), store.socials([...new Set([...open, agentNo])])])
+    const identity = !!await store.socialIdentityLive?.()
+    const open = identity ? rows.map((r) => r.agent_no) : rows.filter((r) => r.socials_public).map((r) => r.agent_no)
+    const [names, socials] = await Promise.all([store.profiles(rows.map((r) => r.agent_no)), identity ? store.identitySocials(open) : store.socials([...new Set([...open, agentNo])])])
     const all = rows.map((r) => {
-      const s = r.socials_public ? socialsOf(socials.get(r.agent_no)) : {}
+      const s = identity || r.socials_public ? socialsOf(socials.get(r.agent_no)) : {}
       return { mine: r.agent_no === agentNo, codename: names.get(r.agent_no)?.name || 'Agent', avatar: names.get(r.agent_no)?.avatar || null, ...s }
     })
       .filter((x) => !q || norm(x.codename).includes(q) || norm(x.instagram).includes(q) || norm(x.x).includes(q))
@@ -107,7 +108,7 @@ export function createLibBattle(store, clock, config) {
       more: all.length > (page + 1) * ROSTER_PAGE,
       items: all.slice(page * ROSTER_PAGE, (page + 1) * ROSTER_PAGE),
       // For the switch: is it on, and which usernames would it show?
-      socials: { on: !!mine.socials_public, has: { instagram: !!own.instagram, x: !!own.x } },
+      socials: identity ? { identity: true, on: true, has: {} } : { on: !!mine.socials_public, has: { instagram: !!own.instagram, x: !!own.x } },
     }
   }
 

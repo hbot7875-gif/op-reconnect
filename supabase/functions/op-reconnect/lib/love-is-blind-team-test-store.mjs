@@ -7,7 +7,7 @@ export function teamMem(store) {
   s.tmsgs = []; s.treports = []; s.treacts = []
   const side = (a) => s.members.get(a)?.team || null
   Object.assign(store, {
-    async teamHubData(team) {
+    async teamHubData(team, identity = false) {
       const rows = [...s.members.values()].filter((m) => m.team === team).map((m) => {
         const t = (s.tally || []).find((x) => x.agent_no === m.agent_no && x.team === m.team)
         const inv = [...s.invites.values()].filter((i) => i.inviter === m.agent_no)
@@ -19,7 +19,8 @@ export function teamMem(store) {
         }
       })
       s.hubReads = (s.hubReads || 0) + 1
-      return { rows, names: await store.profiles(rows.map((r) => r.agent_no)), socials: await store.socials(rows.filter((r) => r.socials_public).map((r) => r.agent_no)) }
+      const socials = identity ? await store.identitySocials(rows.map((r) => r.agent_no)) : await store.socials(rows.filter((r) => r.socials_public).map((r) => r.agent_no))
+      return { rows, names: await store.profiles(rows.map((r) => r.agent_no)), socials }
     },
     async invalidateTeamHub(team) { s.invalidated = [...(s.invalidated || []), team] },
     async teamUnread(team, readId, a, cap) { return s.tmsgs.filter((m) => m.team === team && m.status === 'visible' && m.id > readId && m.agent_no !== a).slice(0, cap).length },

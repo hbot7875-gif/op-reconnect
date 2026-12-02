@@ -270,7 +270,7 @@ function membersHtml(r) {
   const filters = r.pre ? FILTERS_PRE : FILTERS_LIVE
   if (!filters.some(([k]) => k === hubFilter)) hubFilter = 'all'
   const counts = Object.fromEntries(filters.map(([k]) => [k, r.members.filter(FILTER_TEST[k]).length]))
-  const has = r.socials?.has || {}
+  const has = r.socials?.identity ? {} : r.socials?.has || {}
   const which = has.instagram && has.x ? 'Instagram and X' : has.instagram ? 'Instagram' : has.x ? 'X' : ''
   const other = teamOf(r.team === 'love' ? 'people' : 'love')
   return `<div class="th-chips" role="group" aria-label="Show">${filters.map(([k, l]) => `<button type="button" data-filter="${k}" aria-pressed="${k === hubFilter}">${l} <span>${fmt(counts[k])}</span></button>`).join('')}</div>
@@ -422,6 +422,13 @@ function paint(v, { body = true } = {}) {
   } else if (tab === 'ranks') paintRanks(box, v)
   // A data refresh leaves the chat, search box and open rows alone.
   else paintTeam(box, v, { refresh: !body })
+}
+
+/** Open the screen on a given tab (the Team GC announcement's button). */
+export function openLibBattleAt(t = 'board', s = 'overview') {
+  tab = TABS.some(([k]) => k === t) ? t : 'board'
+  sub = SUBS.some(([k]) => k === s) ? s : 'overview'
+  otherSide = false
 }
 
 export function renderLibBattle(scene) {

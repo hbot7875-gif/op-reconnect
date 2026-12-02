@@ -39,21 +39,86 @@ export function shownShort(social) {
 
 let noticeShownThisSession = false
 
-/** Called after every state refresh (main.js). Shows the notice once per
- *  session until the agent confirms it; the server stamps the confirmation. */
-export function checkForSocialNotice(state) {
+// ── City (home) card during the notice period ───────────────────────
+// Same card stack as broadcasts (screen-world.js), its own dismissal key.
+const CARD_KEY = 'rc_social_card_seen'
+export const OPEN_FLAG = 'rc_open_social_choice'
+
+/** The announcement card on the City while the notice period runs (and
+ *  until dismissed on this device). "Choose My Username" opens the choice
+ *  in Settings. Empty wrapper when there's nothing to show. */
+export function socialIdentityCard(state, goSettings) {
+  const wrap = el('div', 'bcast-stack')
+  const ph = state?.socialPhase
+  if (!ph || ph.phase !== 'notice' || !getAgentNo()) return wrap
+  try { if (localStorage.getItem(CARD_KEY) === ph.liveAt) return wrap } catch { return wrap }
+  const card = el('div', 'bcast-card si-card')
+  card.innerHTML = `
+    <div class="bcast-head"><span class="bcast-eyebrow">♡ Announcement</span><button class="bcast-x" type="button" aria-label="Dismiss">✕</button></div>
+    <div class="bcast-title">LET'S GET TO KNOW EACH OTHER! ♡</div>
+    <p class="bcast-msg">Starting from ${esc(liveDateLabel(ph.liveAt))}, your Instagram or X username will appear below your codename across HT. Signed-in HT agents only, never on public pages or shared links.</p>
+    <button class="btn btn-primary si-card-btn" type="button">Choose My Username</button>`
+  card.querySelector('.bcast-x').onclick = () => { try { localStorage.setItem(CARD_KEY, ph.liveAt) } catch { /* ok */ } card.remove() }
+  card.querySelector('.si-card-btn').onclick = () => { try { sessionStorage.setItem(OPEN_FLAG, '1') } catch { /* ok */ } goSettings() }
+  wrap.appendChild(card)
+  return wrap
+}
+
+/** Called after every state refresh (main.js). The announcement shows once:
+ *  the server stamps it seen as soon as it opens (any close counts as
+ *  dismissed), and the choice itself stays in Settings. onClosed runs when
+ *  it closes, so the next announcement in line can follow straight away. */
+export function checkForSocialNotice(state, { onClosed = null } = {}) {
   const n = state?.socialNotice
-  if (!n || n.noticeSeen || noticeShownThisSession || !getAgentNo()) return
-  if (n.phase !== 'notice' && n.phase !== 'live') return
+  if (!n || n.noticeSeen || noticeShownThisSession || !getAgentNo()) return false
+  if (n.phase !== 'notice' && n.phase !== 'live') return false
   const overlay = document.getElementById('overlay')
-  if (overlay && !overlay.hidden) return // the next poll retries
+  if (overlay && !overlay.hidden) return false // the next poll retries
   noticeShownThisSession = true
-  openSocialSheet(n, { mode: 'notice' })
+  openSocialNotice(n, { onClosed })
+  return true
+}
+
+/** True while the social announcement is (or was, this session) on screen. */
+export const socialNoticeShownThisSession = () => noticeShownThisSession
+
+/** The announcement (owner's wording). "Choose My Username" opens the
+ *  same choice as Settings. */
+export function openSocialNotice(social, { onClosed = null } = {}) {
+  const live = social.phase === 'live'
+  const date = liveDateLabel(social.liveAt)
+  call('setSocialIdentity', { agentNo: getAgentNo(), ack: true }).catch(() => {})
+  const sheet = el('div', 'sheet si-sheet si-announce')
+  sheet.innerHTML = `
+    <h3>LET'S GET TO KNOW EACH OTHER! ♡</h3>
+    <p>HopeTrackers is made by ARMY, for ARMY. We want HT to be a place where you can find new moots, connect with fellow streamers and make friends along the way.</p>
+    <p>${live ? 'Your Instagram or X username now appears below your codename across HT.' : `Starting from ${esc(date)}, your Instagram or X username will appear below your codename across HT.`}</p>
+    <p>If you have multiple accounts registered, you can choose which one to display in Settings. At least one social username will be displayed.</p>
+    <p>Your username will only be visible to signed-in HT agents, never on public pages or shared links.</p>
+    <p>Let's make HT a little more connected! 💜</p>
+    <div class="si-actions"><button class="btn btn-ghost" type="button" data-si="later">Later</button><button class="btn btn-primary" type="button" data-si="choose">Choose My Username</button></div>`
+  let choosing = false
+  let done = false
+  const finish = () => { if (done) return; done = true; watch.disconnect(); onClosed?.() }
+  // Any way the sheet goes away (Later, backdrop, swipe, Escape) counts.
+  const overlay = document.getElementById('overlay')
+  const watch = new MutationObserver(() => {
+    if (choosing) return
+    if (overlay.hidden || !overlay.contains(sheet)) finish()
+  })
+  sheet.querySelector('[data-si="later"]').onclick = () => hideOverlay()
+  sheet.querySelector('[data-si="choose"]').onclick = () => {
+    choosing = true
+    watch.disconnect()
+    openSocialSheet(social, { mode: 'settings', onClosed: finish })
+  }
+  showOverlay(asBottomSheet(sheet, hideOverlay))
+  watch.observe(overlay, { attributes: true, attributeFilter: ['hidden'], childList: true })
 }
 
 /** The sheet. mode 'notice' (first time, from the game) or 'settings'.
  *  onSaved(social) gets the server's fresh description. */
-export function openSocialSheet(social, { mode = 'settings', onSaved = null } = {}) {
+export function openSocialSheet(social, { mode = 'settings', onSaved = null, onClosed = null } = {}) {
   const notice = mode === 'notice'
   const live = social.phase === 'live'
   const date = liveDateLabel(social.liveAt)
@@ -129,4 +194,9 @@ export function openSocialSheet(social, { mode = 'settings', onSaved = null } = 
     onSaved?.(res.social)
   })
   showOverlay(asBottomSheet(sheet, hideOverlay))
+  if (onClosed) {
+    const overlay = document.getElementById('overlay')
+    const w = new MutationObserver(() => { if (overlay.hidden || !overlay.contains(sheet)) { w.disconnect(); onClosed() } })
+    w.observe(overlay, { attributes: true, attributeFilter: ['hidden'], childList: true })
+  }
 }

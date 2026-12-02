@@ -197,3 +197,19 @@ test('the socials switch refreshes that side’s cached team list', async () => 
   assert.equal((await svc.setSocials({ agentNo: 'L3', on: true })).success, true)
   assert.deepEqual(store.s.invalidated, ['love'])
 })
+
+test('once global social identity is live: everyone shows their chosen username, no event switch', async () => {
+  const ctx = await setup()
+  ctx.store.socialIdentityLive = async () => true
+  ctx.store.identitySocials = async (ids) => new Map(ids.filter((a) => ['L1', 'L3', 'P2'].includes(a)).map((a) => [a, { handle: a === 'L3' ? null : `ig_${a.toLowerCase()}`, handle_source: a === 'L3' ? 'x' : 'instagram', x_handle: a === 'L3' ? 'springday_x' : null }]))
+  const hub = await ctx.svc.teamHub({ agentNo: 'L1' })
+  assert.equal(hub.socials.identity, true)
+  const by = Object.fromEntries(hub.members.map((m) => [m.codename, [m.instagram || null, m.x || null]]))
+  assert.deepEqual(by['Moonlit Comet'], ['ig_l1', null])
+  assert.deepEqual(by['Spring Day'], [null, 'springday_x'], 'shown without the old opt-in')
+  assert.deepEqual(by['Golden Hour'], [null, null], 'the old opt-in alone no longer shows anything')
+  const other = await ctx.svc.roster({ agentNo: 'L1', team: 'people' })
+  assert.equal(other.socials.identity, true)
+  assert.equal(other.items.find((m) => m.codename === 'Hope World').instagram, 'ig_p2')
+  assert.equal(other.items.find((m) => m.codename === 'Agent Jin').instagram, undefined)
+})

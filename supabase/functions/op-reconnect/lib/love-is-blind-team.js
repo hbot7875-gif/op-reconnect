@@ -59,7 +59,7 @@ export function memberState(row, nowMs, pre) {
 }
 
 /** Rows from rc_lib_team_hub → the hub payload (no agent numbers). */
-export function shapeHub(rows, { agentNo, names, socials, cfg, nowMs, pre }) {
+export function shapeHub(rows, { agentNo, names, socials, cfg, nowMs, pre, identity = false }) {
   const each = cfg.invite.pointsEach
   const members = rows.map((r) => {
     const streams = (Number(r.lib_counted) || 0) + (Number(r.rap_counted) || 0)
@@ -67,7 +67,7 @@ export function shapeHub(rows, { agentNo, names, socials, cfg, nowMs, pre }) {
     const qualified = Number(r.qualified) || 0
     const invitePoints = qualified * each
     const gdaPoints = r.gda ? GDA_POINT : 0
-    const s = r.socials_public ? socialsOf(socials.get(r.agent_no)) : {}
+    const s = identity || r.socials_public ? socialsOf(socials.get(r.agent_no)) : {}
     return {
       mine: r.agent_no === agentNo,
       codename: names.get(r.agent_no)?.name || 'Agent',
@@ -119,9 +119,12 @@ export function createLibTeam(store, clock = () => Date.now(), config = async ()
     if (!await store.throttle(`lib-hub:${agentNo}`, 40, 60)) return fail('slow_down')
     const now = clock()
     const pre = eventPhase(cfg, now) === 'pre'
-    const { rows, names, socials } = await store.teamHubData(mine.team)
-    const { members, totals } = shapeHub(rows, { agentNo, names, socials, cfg, nowMs: now, pre })
-    const own = socialsOf((await store.socials([agentNo])).get(agentNo))
+    // Once the global social identity system is live, everyone's chosen
+    // username shows and the event's own opt-in switch goes away.
+    const identity = !!await store.socialIdentityLive?.()
+    const { rows, names, socials } = await store.teamHubData(mine.team, identity)
+    const { members, totals } = shapeHub(rows, { agentNo, names, socials, cfg, nowMs: now, pre, identity })
+    const own = identity ? {} : socialsOf((await store.socials([agentNo])).get(agentNo))
     return {
       success: true,
       team: mine.team,
@@ -129,7 +132,7 @@ export function createLibTeam(store, clock = () => Date.now(), config = async ()
       members,
       totals,
       // The opt-in switch stays until the global social identity system is live.
-      socials: { on: !!mine.socials_public, has: { instagram: !!own.instagram, x: !!own.x } },
+      socials: identity ? { identity: true, on: true, has: {} } : { on: !!mine.socials_public, has: { instagram: !!own.instagram, x: !!own.x } },
     }
   }
 

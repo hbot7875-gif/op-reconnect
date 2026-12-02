@@ -8620,6 +8620,11 @@ select.rc-multi-native {
 .auth-showpick input { width: 16px; height: 16px; margin: 0; accent-color: #8b5cf6; }
 .auth-showpick[hidden] { display: none; }
 
+
+/* Social identity announcement card (City) + Team GC announcement list. */
+.si-card .si-card-btn { margin-top: 10px; width: 100%; }
+.lib-gc-list { list-style: none; margin: 4px 0 10px; padding: 0; text-align: left; }
+.lib-gc-list li { margin: 4px 0; font-size: 13.5px; line-height: 1.45; color: var(--muted, #a39cbb); }
 /* ════════════════════════════════════════════════════════════════
    SETTINGS POLISH (prototype). The same system as City, Pack and Candy:
    Orbitron for the page title only, system sans for everything else,

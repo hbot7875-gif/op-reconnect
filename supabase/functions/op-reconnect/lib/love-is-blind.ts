@@ -8,6 +8,7 @@ import { resolveEquippedBadges } from './badge-profile.ts'
 import { createLibService } from './love-is-blind-service.js'
 import { LIB_CONFIG_KEY } from './love-is-blind-rules.js'
 import { cachedJson } from './cache.ts'
+import { socialLive, identityMap } from './social-identity.ts'
 
 const MEMBER_COLS = 'agent_no, team, chosen_at, attempt_deadline, attempts, member_key, invite_code, choeaedol, choeaedol_public, choeaedol_at, choeaedol_ref, choeaedol_ref_public, choeaedol_ref_at, choeaedol_first_at, chat_muted_until, photo_id, photo_on_card, team_assigned_by, socials_public, team_read_id'
 
@@ -91,6 +92,21 @@ function makeStore(sb: SupabaseDB) {
     async teamRoster(team: string) {
       const { data } = await sb.from('rc_lib_members').select('agent_no, socials_public').eq('team', team).limit(5000)
       return data || []
+    },
+    /** True once the global social identity system is live (noticeAt + 7 days):
+     *  the event then shows everyone's chosen username and drops its switch. */
+    async socialIdentityLive() { return socialLive(sb).catch(() => false) },
+    /** Chosen identity usernames, in the same row shape as socials() so the
+     *  event's socialsOf() reads them unchanged. */
+    async identitySocials(agentNos: string[]) {
+      const out = new Map<string, any>()
+      const m = await identityMap(sb, agentNos, { live: true })
+      for (const [k, id] of m) {
+        const ig = id.social?.ig || null
+        const x = id.social?.x || null
+        if (ig || x) out.set(k, { handle: ig, handle_source: ig ? 'instagram' : 'x', x_handle: x })
+      }
+      return out
     },
     /** Instagram / X usernames from sign-up — only ever asked for agents who
      *  opted in (and the caller, for their own switch). */
@@ -405,14 +421,14 @@ function makeStore(sb: SupabaseDB) {
     // ── Team Hub (migration 20261202150000) ─────────────────────────
     /** One side's hub rows + codenames/avatars + opted-in socials, cached
      *  per side for a minute (one SQL call for the whole side). */
-    async teamHubData(team: string) {
-      const v: any = await cachedJson(sb, `lib_team_hub:${team}`, 60_000, async () => {
+    async teamHubData(team: string, identity = false) {
+      const v: any = await cachedJson(sb, `lib_team_hub:${team}${identity ? ':id' : ''}`, 60_000, async () => {
         const { data, error } = await sb.rpc('rc_lib_team_hub', { p_team: team })
         if (error) throw new Error(`lib_team_hub: ${error.message}`)
         const rows = data || []
         const ids = rows.map((r: any) => r.agent_no)
-        const open = rows.filter((r: any) => r.socials_public).map((r: any) => r.agent_no)
-        const [names, socials] = await Promise.all([this.profiles(ids), this.socials(open)])
+        const open = identity ? ids : rows.filter((r: any) => r.socials_public).map((r: any) => r.agent_no)
+        const [names, socials] = await Promise.all([this.profiles(ids), identity ? this.identitySocials(open) : this.socials(open)])
         return {
           rows,
           names: [...names.entries()],
@@ -422,7 +438,7 @@ function makeStore(sb: SupabaseDB) {
       return { rows: v.rows, names: new Map(v.names), socials: new Map(v.socials) }
     },
     async invalidateTeamHub(team: string) {
-      await sb.from('rc_cache').delete().eq('key', `lib_team_hub:${team}`)
+      await sb.from('rc_cache').delete().in('key', [`lib_team_hub:${team}`, `lib_team_hub:${team}:id`])
     },
     /** Unread team messages (capped): own side, visible, not your own. */
     async teamUnread(team: string, readId: number, agentNo: string, cap: number) {
