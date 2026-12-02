@@ -42,6 +42,8 @@ create table if not exists public.rc_saved_quest_invites (
 create index if not exists rc_saved_quest_invites_expiry on public.rc_saved_quest_invites (expires_at);
 alter table public.rc_saved_quest_invites enable row level security;
 revoke all on public.rc_saved_quest_invites from anon, authenticated;
+-- Explicit, not left to default privileges: the edge function reads and writes it.
+grant select, insert, update, delete on public.rc_saved_quest_invites to service_role;
 comment on table public.rc_saved_quest_invites is
   'Save for next district: interest in a district''s ReConnect Quest, 14 days, no seat held. Service role only.';
 
