@@ -20,6 +20,7 @@ import { createLibLive } from './love-is-blind-live.js'
 import { createLibResults } from './love-is-blind-results.js'
 import { createLibParty } from './love-is-blind-party.js'
 import { createLibBattle } from './love-is-blind-battle.js'
+import { createLibTeam } from './love-is-blind-team.js'
 
 const fail = (error, extra = {}) => ({ success: false, error, ...extra })
 const agentOf = (p) => String(p?.agentNo || '').trim().toUpperCase()
@@ -32,6 +33,7 @@ export function createLibService(store, clock = () => Date.now()) {
   const results = createLibResults(store, clock, live)
   const battle = createLibBattle(store, clock, config)
   const party = createLibParty(store, clock)
+  const team = createLibTeam(store, clock, config)
   // A feed problem never blocks the moment itself.
   const quietly = async (fn) => { try { await fn() } catch (e) { console.error('lib party:', e?.message || e) } }
 
@@ -125,6 +127,8 @@ export function createLibService(store, clock = () => Date.now()) {
       result: eventPhase(cfg, now) === 'final' ? await results.publicResult(agentNo) : null,
       // The venue: stage + the newest feed line (the City card shows it).
       party: await party.summary(cfg, now, { limit: 1, scan: 40 }).catch(() => null),
+      // Team Hub chat badge: own side's topic and unread count (null without a side).
+      teamChat: me?.team ? await team.teamChatSummary(cfg, now, me, agentNo).catch(() => null) : null,
     }
   }
 
@@ -418,7 +422,61 @@ export function createLibService(store, clock = () => Date.now()) {
     return { success: true }
   }
 
-  return { getEvent, getParty, startChoice, autoAssign, chooseTeam, attributeInvite, setChoeaedol, setRefCode, gdaMe, setPhoto, friendSearch, friendMark, adminOverview, adminSetConfig, adminInvite, ensureInviteCode, ...live, ...results, ...battle }
+  // ── Team rooms in the admin chat panel ─────────────────────────────
+  // The debate's admin calls, plus two more rooms: room 'team-love' /
+  // 'team-people' lists a side's team chat; moderate { room: 'team' } acts
+  // on a team message; the room call also pins a side's admin message
+  // (pinTeam + pin) and pauses / resumes the team rooms (teamPaused).
+  const teamRoomOf = (room) => ({ 'team-love': 'love', 'team-people': 'people' })[String(room || '')] || null
+
+  async function adminChat(params) {
+    const t = teamRoomOf(params?.room)
+    return t ? team.adminTeamChat(t) : live.adminChat(params)
+  }
+
+  async function adminModerate(params) {
+    if (params?.room !== 'team') return live.adminModerate(params)
+    const id = Number(params?.messageId)
+    const action = String(params?.action || '')
+    if (!Number.isSafeInteger(id) || id <= 0 || !['remove', 'restore'].includes(action)) return fail('bad_request')
+    return team.adminTeamModerate(id, action)
+  }
+
+  async function adminRoom(params) {
+    const teamKeys = typeof params?.teamPaused === 'boolean' || params?.pinTeam !== undefined
+    const debateKeys = typeof params?.paused === 'boolean' || params?.closeRound != null || params?.reopenRound != null
+    let out = { success: true }
+    if (teamKeys) {
+      const room = await store.room()
+      const r = await team.adminTeamRoom(params, room)
+      if (r.error) return fail(r.error)
+      await store.updateRoom(r.patch)
+      for (const t of r.pinTeam ? [r.pinTeam] : 'team_paused' in r.patch ? ['love', 'people'] : []) await store.teamPing(t)
+      await store.audit('admin', 'team_room_changed', { teamPaused: r.patch.team_paused, pinTeam: r.pinTeam || null, pinned: r.pinTeam ? !!r.patch.team_pins?.[r.pinTeam] : undefined })
+      out = { success: true, teamPaused: r.patch.team_paused ?? !!room?.team_paused, pins: r.patch.team_pins ?? room?.team_pins ?? {} }
+    }
+    if (debateKeys || !teamKeys) {
+      const d = await live.adminRoom(params)
+      out = { ...d, ...(teamKeys ? { teamPaused: out.teamPaused, pins: out.pins } : {}) }
+    }
+    return out
+  }
+
+  /** The socials switch, then a fresh team list for that side. */
+  async function setSocials(params) {
+    const r = await battle.setSocials(params)
+    if (r.success) {
+      const m = await store.member(agentOf(params))
+      if (m?.team) await store.invalidateTeamHub?.(m.team)
+    }
+    return r
+  }
+
+  return {
+    getEvent, getParty, startChoice, autoAssign, chooseTeam, attributeInvite, setChoeaedol, setRefCode, gdaMe, setPhoto, friendSearch, friendMark, adminOverview, adminSetConfig, adminInvite, ensureInviteCode, ...live, ...results, ...battle,
+    teamHub: team.teamHub, teamChatFeed: team.teamChatFeed, teamChatSend: team.teamChatSend, teamChatReact: team.teamChatReact, teamChatReport: team.teamChatReport,
+    adminChat, adminModerate, adminRoom, setSocials,
+  }
 }
 
 export { LIB_DEFAULTS }

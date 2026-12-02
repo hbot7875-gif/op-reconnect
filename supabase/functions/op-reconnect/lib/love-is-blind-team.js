@@ -1,0 +1,283 @@
+// IS LOVE BLIND? — the Team Hub (Streaming Battle → Team): Overview and
+// Members for the caller's own side, and that side's private group chat.
+// Plain JS over the event `store` (love-is-blind.ts is the Supabase adapter).
+//
+// Isolation, in one place:
+//   * agentNo is only ever the session-verified caller (index.ts), and the
+//     side is always read from the caller's own member row. No call here
+//     takes a team parameter.
+//   * The SQL functions (migration 20261202150000) check the side again for
+//     every send, reply, reaction, report and read marker.
+//   * Responses never carry agent numbers, tracker names, tracker usernames,
+//     PINs, the CHOEAEDOL username or exact play times: booleans, counts and
+//     a coarse "last play" bucket only.
+//   * Instagram / X usernames still follow the event's opt-in switch
+//     (socials_public) until the global social identity system takes over.
+//
+// Scoring: nothing is counted or awarded here. A teammate's points are
+// their tally streaming points + invite points + the CHOEAEDOL point, with
+// the same rules as the team score (overallScores), so the member list adds
+// up to the Scoreboard.
+import { checkChatText } from './battle-text-filter.js'
+import { libConfig, eventPhase, REACTIONS, GDA_POINT } from './love-is-blind-rules.js'
+import { socialsOf } from './love-is-blind-battle.js'
+
+const fail = (error, extra = {}) => ({ success: false, error, ...extra })
+const agentOf = (p) => String(p?.agentNo || '').trim().toUpperCase()
+const idOf = (v) => (Number.isSafeInteger(Number(v)) && Number(v) > 0 ? Number(v) : null)
+export const TEAM_FEED_LIMIT = 100
+export const TEAM_OVERLAP = 40
+export const UNREAD_CAP = 10
+export const RECORDING_HOURS = 48
+export const PIN_MAX = 300
+export const TEAM_REPORT_REASONS = Object.freeze(['harassment', 'hate', 'sexual', 'personal_info', 'spam', 'other'])
+
+/** "now" | "hour" | "h:N" | "d:N" — never an exact time. */
+export function lastPlayBucket(lastSec, nowMs) {
+  const s = Number(lastSec)
+  if (!Number.isFinite(s) || s <= 0) return null
+  const min = Math.max(0, (nowMs / 1000 - s) / 60)
+  if (min < 15) return 'now'
+  if (min < 60) return 'hour'
+  if (min < 24 * 60) return `h:${Math.floor(min / 60)}`
+  return `d:${Math.floor(min / 1440)}`
+}
+
+/** One teammate's status. Before the song is out nobody can have streamed,
+ *  so it's readiness only: ready (source saved and recording), quiet (saved,
+ *  nothing recorded in 48 h) or nosource. After: streamed when an event
+ *  stream has counted. */
+export function isRecording(row, nowMs) {
+  const last = Number(row.last_play)
+  return Number.isFinite(last) && last > 0 && nowMs / 1000 - last <= RECORDING_HOURS * 3600
+}
+export function memberState(row, nowMs, pre) {
+  const streams = (Number(row.lib_counted) || 0) + (Number(row.rap_counted) || 0)
+  if (!pre && streams > 0) return 'streamed'
+  if (!row.source_saved) return 'nosource'
+  return isRecording(row, nowMs) ? 'ready' : 'quiet'
+}
+
+/** Rows from rc_lib_team_hub → the hub payload (no agent numbers). */
+export function shapeHub(rows, { agentNo, names, socials, cfg, nowMs, pre }) {
+  const each = cfg.invite.pointsEach
+  const members = rows.map((r) => {
+    const streams = (Number(r.lib_counted) || 0) + (Number(r.rap_counted) || 0)
+    const streamPoints = Number(r.stream_points) || 0
+    const qualified = Number(r.qualified) || 0
+    const invitePoints = qualified * each
+    const gdaPoints = r.gda ? GDA_POINT : 0
+    const s = r.socials_public ? socialsOf(socials.get(r.agent_no)) : {}
+    return {
+      mine: r.agent_no === agentNo,
+      codename: names.get(r.agent_no)?.name || 'Agent',
+      avatar: names.get(r.agent_no)?.avatar || null,
+      ...s,
+      state: memberState(r, nowMs, pre),
+      recording: isRecording(r, nowMs),
+      lastPlay: lastPlayBucket(r.last_play, nowMs),
+      sourceSaved: !!r.source_saved,
+      gda: !!r.gda,
+      streams, libStreams: Number(r.lib_counted) || 0, rapStreams: Number(r.rap_counted) || 0,
+      streamPoints, invitePoints, gdaPoints, points: streamPoints + invitePoints + gdaPoints,
+      invited: Number(r.invited) || 0, qualified,
+    }
+  }).sort((a, b) => (b.mine - a.mine) || (b.points - a.points) || (b.streams - a.streams) || a.codename.localeCompare(b.codename))
+  const n = (f) => members.filter(f).length
+  const sum = (k) => members.reduce((t, m) => t + m[k], 0)
+  const totals = {
+    members: members.length,
+    streams: sum('streams'),
+    streamed: n((m) => m.streams > 0),
+    sourceSaved: n((m) => m.sourceSaved),
+    recording: n((m) => m.sourceSaved && m.recording),
+    ready: n((m) => m.state === 'ready' || m.state === 'streamed'),
+    gda: n((m) => m.gda),
+    invited: sum('invited'),
+    qualified: sum('qualified'),
+    points: { streaming: sum('streamPoints'), invites: sum('invitePoints'), gda: sum('gdaPoints') },
+  }
+  return { members, totals }
+}
+
+export function createLibTeam(store, clock = () => Date.now(), config = async () => libConfig(await store.config())) {
+  async function me(agentNo) {
+    const m = agentNo ? await store.member(agentNo) : null
+    return m?.team ? m : null
+  }
+  const chatOpen = (cfg, now) => cfg.enabled && now < Date.parse(cfg.trackingEndsAt)
+
+  // ── Hub ─────────────────────────────────────────────────────────────
+
+  /** Overview + Members for the caller's own side (cached per side). */
+  async function teamHub(params) {
+    const agentNo = agentOf(params)
+    const cfg = await config()
+    if (!cfg.enabled) return fail('event_off')
+    const mine = await me(agentNo)
+    if (!mine) return fail('team_required')
+    if (!await store.throttle(`lib-hub:${agentNo}`, 40, 60)) return fail('slow_down')
+    const now = clock()
+    const pre = eventPhase(cfg, now) === 'pre'
+    const { rows, names, socials } = await store.teamHubData(mine.team)
+    const { members, totals } = shapeHub(rows, { agentNo, names, socials, cfg, nowMs: now, pre })
+    const own = socialsOf((await store.socials([agentNo])).get(agentNo))
+    return {
+      success: true,
+      team: mine.team,
+      pre,
+      members,
+      totals,
+      // The opt-in switch stays until the global social identity system is live.
+      socials: { on: !!mine.socials_public, has: { instagram: !!own.instagram, x: !!own.x } },
+    }
+  }
+
+  // ── Chat ────────────────────────────────────────────────────────────
+
+  /** What getLibEvent carries for the Team tab badge (own side only). */
+  async function teamChatSummary(cfg, now, member, agentNo) {
+    if (!member?.team) return null
+    const room = await store.room()
+    const unread = await store.teamUnread(member.team, Number(member.team_read_id) || 0, agentNo, UNREAD_CAP)
+    return { topic: room?.team_topics?.[member.team] || null, unread, open: chatOpen(cfg, now) && !room?.team_paused }
+  }
+
+  async function shape(rows, agentNo, team) {
+    const ids = [...new Set(rows.map((m) => m.agent_no))]
+    const replyIds = [...new Set(rows.map((m) => m.reply_to).filter(Boolean))]
+    const [profiles, repliesRaw, reacts] = await Promise.all([store.profiles(ids), store.teamMessagesByIds(replyIds), store.teamReactions(rows.map((m) => m.id), agentNo)])
+    // Belt and braces: a reply can only ever show a message of this side.
+    const replies = repliesRaw.filter((m) => m.team === team)
+    const rp = await store.profiles(replies.map((m) => m.agent_no))
+    const byId = new Map(replies.map((m) => [m.id, m]))
+    return rows.filter((m) => m.team === team).map((m) => {
+      const re = m.reply_to ? byId.get(m.reply_to) : null
+      return {
+        id: m.id, team: m.team, body: m.body, at: m.created_at, mine: m.agent_no === agentNo,
+        codename: profiles.get(m.agent_no)?.name || 'Agent', avatar: profiles.get(m.agent_no)?.avatar || null,
+        reactions: reacts.counts.get(m.id) || {},
+        myReactions: reacts.mine.get(m.id) || [],
+        replyTo: re ? { id: re.id, codename: rp.get(re.agent_no)?.name || 'Agent', body: re.status === 'visible' ? String(re.body).slice(0, 80) : null } : null,
+      }
+    })
+  }
+
+  /** Newest messages of the caller's side (or only those after `after`).
+   *  Fetching the newest marks them read. */
+  async function teamChatFeed(params) {
+    const agentNo = agentOf(params)
+    const now = clock()
+    const cfg = await config()
+    if (!cfg.enabled) return fail('event_off')
+    const mine = await me(agentNo)
+    if (!mine) return fail('team_required')
+    const after = idOf(params?.after)
+    const [rows, hidden, room] = await Promise.all([
+      // Overlap re-reads the last ids (a lower id can commit after a higher one).
+      store.teamMessages(mine.team, after ? Math.max(0, after - TEAM_OVERLAP) : null, TEAM_FEED_LIMIT),
+      store.teamHiddenIds(mine.team),
+      store.room(),
+    ])
+    const messages = await shape(rows, agentNo, mine.team)
+    const newest = messages.length ? messages[messages.length - 1].id : 0
+    const readBefore = Number(mine.team_read_id) || 0
+    if (newest > readBefore) await store.teamRead(agentNo, newest)
+    const pin = room?.team_pins?.[mine.team]
+    return {
+      success: true,
+      team: mine.team,
+      open: chatOpen(cfg, now),
+      paused: !!room?.team_paused,
+      closesAt: cfg.trackingEndsAt,
+      serverNow: new Date(now).toISOString(),
+      mutedUntil: mine.chat_muted_until && Date.parse(mine.chat_muted_until) > now ? mine.chat_muted_until : null,
+      pin: pin?.body ? { body: String(pin.body), at: pin.at || null } : null,
+      // Where the "new" line goes: the first message after what you'd read.
+      readBefore,
+      messages,
+      reactions: after ? Object.fromEntries((await store.teamReactions(await store.teamRecentIds(mine.team, 40), agentNo)).counts) : undefined,
+      hidden,
+      more: !after && rows.length === TEAM_FEED_LIMIT,
+    }
+  }
+
+  async function teamChatSend(params) {
+    const agentNo = agentOf(params)
+    const cfg = await config()
+    if (!cfg.enabled) return fail('event_off')
+    if (!chatOpen(cfg, clock())) return fail('room_closed')
+    const text = checkChatText(params?.body)
+    if (!text.ok) return fail('chat_text', { reason: text.reason })
+    const res = await store.teamSend({ agentNo, body: text.value, replyTo: idOf(params?.replyTo), closesAt: cfg.trackingEndsAt })
+    if (!res?.ok) return fail(res?.error || 'server_error', { ...(res?.wait ? { wait: Number(res.wait) } : {}), ...(res?.until ? { until: res.until } : {}) })
+    return { success: true, id: res.id }
+  }
+
+  async function teamChatReact(params) {
+    const agentNo = agentOf(params)
+    const id = idOf(params?.messageId)
+    if (!id || !REACTIONS.includes(params?.emoji)) return fail('bad_request')
+    const cfg = await config()
+    if (!cfg.enabled) return fail('event_off')
+    const res = await store.teamReact({ agentNo, messageId: id, emoji: params.emoji, closesAt: cfg.trackingEndsAt })
+    return res?.ok ? { success: true, on: !!res.on } : fail(res?.error || 'server_error')
+  }
+
+  async function teamChatReport(params) {
+    const agentNo = agentOf(params)
+    const id = idOf(params?.messageId)
+    if (!id || !TEAM_REPORT_REASONS.includes(params?.reason)) return fail('bad_request')
+    if (!await store.throttle(`lib-treport:${agentNo}`, 20, 3600)) return fail('slow_down')
+    const res = await store.teamReport(agentNo, id, params.reason)
+    return res?.ok ? { success: true, hidden: !!res.hidden } : fail(res?.error || 'server_error')
+  }
+
+  // ── Admin (admin key) ───────────────────────────────────────────────
+
+  async function adminTeamChat(team) {
+    const [rows, reports, room] = await Promise.all([store.adminTeamMessages(team, 300), store.openTeamReports(), store.room()])
+    const profiles = await store.profiles([...new Set(rows.map((m) => m.agent_no))])
+    const reportsBy = new Map()
+    for (const x of reports) { const l = reportsBy.get(x.message_id) || []; l.push(x.reason); reportsBy.set(x.message_id, l) }
+    const pin = room?.team_pins?.[team]
+    return {
+      success: true,
+      room: `team-${team}`,
+      team,
+      paused: !!room?.team_paused,
+      pin: pin?.body ? { body: String(pin.body), at: pin.at || null } : null,
+      messages: rows.map((m) => ({
+        id: m.id, agentNo: m.agent_no, codename: profiles.get(m.agent_no)?.name || 'Agent', team: m.team, body: m.body,
+        status: m.status, at: m.created_at, reports: (reportsBy.get(m.id) || []).length, reasons: [...new Set(reportsBy.get(m.id) || [])],
+      })),
+    }
+  }
+
+  async function adminTeamModerate(id, action) {
+    const team = await store.setTeamMessageStatus(id, action === 'remove' ? 'removed' : 'visible')
+    if (!team) return fail('not_found')
+    await store.resolveTeamReports(id)
+    await store.teamPing(team)
+    await store.audit('admin', `team_message_${action}`, { messageId: id, team })
+    return { success: true }
+  }
+
+  /** Pin (or clear) one admin message for a side; pause / resume team rooms. */
+  async function adminTeamRoom(params, room) {
+    const patch = {}
+    if (typeof params?.teamPaused === 'boolean') patch.team_paused = params.teamPaused
+    const pinTeam = params?.pinTeam
+    if (pinTeam !== undefined) {
+      if (!['love', 'people'].includes(pinTeam)) return { error: 'bad_request' }
+      const body = params?.pin == null ? '' : String(params.pin).trim().slice(0, PIN_MAX)
+      const pins = { ...(room?.team_pins || {}) }
+      if (body) pins[pinTeam] = { body, at: new Date(clock()).toISOString() }
+      else delete pins[pinTeam]
+      patch.team_pins = pins
+    }
+    return { patch, pinTeam }
+  }
+
+  return { teamHub, teamChatSummary, teamChatFeed, teamChatSend, teamChatReact, teamChatReport, adminTeamChat, adminTeamModerate, adminTeamRoom }
+}

@@ -7,8 +7,9 @@ import { throttle } from './auth.ts'
 import { resolveEquippedBadges } from './badge-profile.ts'
 import { createLibService } from './love-is-blind-service.js'
 import { LIB_CONFIG_KEY } from './love-is-blind-rules.js'
+import { cachedJson } from './cache.ts'
 
-const MEMBER_COLS = 'agent_no, team, chosen_at, attempt_deadline, attempts, member_key, invite_code, choeaedol, choeaedol_public, choeaedol_at, choeaedol_ref, choeaedol_ref_public, choeaedol_ref_at, choeaedol_first_at, chat_muted_until, photo_id, photo_on_card, team_assigned_by, socials_public'
+const MEMBER_COLS = 'agent_no, team, chosen_at, attempt_deadline, attempts, member_key, invite_code, choeaedol, choeaedol_public, choeaedol_at, choeaedol_ref, choeaedol_ref_public, choeaedol_ref_at, choeaedol_first_at, chat_muted_until, photo_id, photo_on_card, team_assigned_by, socials_public, team_read_id'
 
 function makeStore(sb: SupabaseDB) {
   return {
@@ -174,7 +175,7 @@ function makeStore(sb: SupabaseDB) {
       return data || []
     },
     async room() {
-      const { data } = await sb.from('rc_lib_room').select('topic, paused, closed_rounds').eq('id', 1).maybeSingle()
+      const { data } = await sb.from('rc_lib_room').select('topic, paused, closed_rounds, team_paused, team_pins, team_topics').eq('id', 1).maybeSingle()
       return data || null
     },
     async updateRoom(p: Record<string, unknown>) {
@@ -401,6 +402,102 @@ function makeStore(sb: SupabaseDB) {
       const { data } = await sb.from('rc_lib_tally').select('*').limit(5000)
       return data || []
     },
+    // ── Team Hub (migration 20261202150000) ─────────────────────────
+    /** One side's hub rows + codenames/avatars + opted-in socials, cached
+     *  per side for a minute (one SQL call for the whole side). */
+    async teamHubData(team: string) {
+      const v: any = await cachedJson(sb, `lib_team_hub:${team}`, 60_000, async () => {
+        const { data, error } = await sb.rpc('rc_lib_team_hub', { p_team: team })
+        if (error) throw new Error(`lib_team_hub: ${error.message}`)
+        const rows = data || []
+        const ids = rows.map((r: any) => r.agent_no)
+        const open = rows.filter((r: any) => r.socials_public).map((r: any) => r.agent_no)
+        const [names, socials] = await Promise.all([this.profiles(ids), this.socials(open)])
+        return {
+          rows,
+          names: [...names.entries()],
+          socials: [...socials.entries()].map(([k, r]: [string, any]) => [k, { handle: r.handle, handle_source: r.handle_source, x_handle: r.x_handle }]),
+        }
+      })
+      return { rows: v.rows, names: new Map(v.names), socials: new Map(v.socials) }
+    },
+    async invalidateTeamHub(team: string) {
+      await sb.from('rc_cache').delete().eq('key', `lib_team_hub:${team}`)
+    },
+    /** Unread team messages (capped): own side, visible, not your own. */
+    async teamUnread(team: string, readId: number, agentNo: string, cap: number) {
+      const { data } = await sb.from('rc_lib_team_messages').select('id').eq('team', team).eq('status', 'visible')
+        .gt('id', readId || 0).neq('agent_no', agentNo).order('id', { ascending: true }).limit(cap)
+      return (data || []).length
+    },
+    async teamMessages(team: string, after: number | null, limit: number) {
+      const cols = 'id, team, agent_no, body, reply_to, status, created_at'
+      if (after) {
+        const { data } = await sb.from('rc_lib_team_messages').select(cols).eq('team', team).eq('status', 'visible').gt('id', after).order('id', { ascending: true }).limit(limit)
+        return data || []
+      }
+      const { data } = await sb.from('rc_lib_team_messages').select(cols).eq('team', team).eq('status', 'visible').order('id', { ascending: false }).limit(limit)
+      return (data || []).reverse()
+    },
+    async teamHiddenIds(team: string) {
+      const { data } = await sb.from('rc_lib_team_messages').select('id').eq('team', team).neq('status', 'visible').order('id', { ascending: false }).limit(500)
+      return (data || []).map((r: any) => Number(r.id))
+    },
+    async teamMessagesByIds(ids: number[]) {
+      if (!ids.length) return []
+      const { data } = await sb.from('rc_lib_team_messages').select('id, team, agent_no, body, status').in('id', ids)
+      return data || []
+    },
+    async teamReactions(ids: number[], agentNo: string) {
+      const counts = new Map<number, Record<string, number>>()
+      const mine = new Map<number, string[]>()
+      if (!ids.length) return { counts, mine }
+      const { data } = await sb.from('rc_lib_team_reactions').select('message_id, agent_no, emoji').in('message_id', ids).limit(5000)
+      for (const r of data || []) {
+        const id = Number(r.message_id)
+        const c = counts.get(id) || {}
+        c[r.emoji] = (c[r.emoji] || 0) + 1
+        counts.set(id, c)
+        if (r.agent_no === agentNo) mine.set(id, [...(mine.get(id) || []), r.emoji])
+      }
+      return { counts, mine }
+    },
+    async teamRecentIds(team: string, n: number) {
+      const { data } = await sb.from('rc_lib_team_messages').select('id').eq('team', team).eq('status', 'visible').order('id', { ascending: false }).limit(n)
+      return (data || []).map((r: any) => Number(r.id))
+    },
+    async teamSend(p: { agentNo: string; body: string; replyTo: number | null; closesAt: string }) {
+      const { data, error } = await sb.rpc('rc_lib_team_send', { p_agent_no: p.agentNo, p_body: p.body, p_reply_to: p.replyTo, p_closes: p.closesAt })
+      return error ? { ok: false, error: 'server_error' } : data
+    },
+    async teamReact(p: { agentNo: string; messageId: number; emoji: string; closesAt: string }) {
+      const { data, error } = await sb.rpc('rc_lib_team_react', { p_agent_no: p.agentNo, p_message_id: p.messageId, p_emoji: p.emoji, p_closes: p.closesAt })
+      return error ? { ok: false, error: 'server_error' } : data
+    },
+    async teamReport(agentNo: string, id: number, reason: string) {
+      const { data, error } = await sb.rpc('rc_lib_team_report', { p_agent_no: agentNo, p_message_id: id, p_reason: reason })
+      return error ? { ok: false, error: 'server_error' } : data
+    },
+    async teamRead(agentNo: string, id: number) {
+      await sb.rpc('rc_lib_team_read', { p_agent_no: agentNo, p_id: id })
+    },
+    async teamPing(team: string) { await sb.rpc('rc_lib_team_ping', { p_team: team }) },
+    async adminTeamMessages(team: string, limit: number) {
+      const { data } = await sb.from('rc_lib_team_messages').select('id, team, agent_no, body, status, created_at').eq('team', team).order('id', { ascending: false }).limit(limit)
+      return data || []
+    },
+    async openTeamReports() {
+      const { data } = await sb.from('rc_lib_team_reports').select('message_id, reason').is('resolved_at', null).limit(2000)
+      return (data || []).map((r: any) => ({ ...r, message_id: Number(r.message_id) }))
+    },
+    /** → the message's side (for the doorbell), or null if there's none. */
+    async setTeamMessageStatus(id: number, status: string) {
+      const { data } = await sb.from('rc_lib_team_messages').update({ status }).eq('id', id).select('team')
+      return data?.[0]?.team || null
+    },
+    async resolveTeamReports(id: number) {
+      await sb.from('rc_lib_team_reports').update({ resolved_at: new Date().toISOString() }).eq('message_id', id).is('resolved_at', null)
+    },
     async resolveReports(id: number) {
       await sb.from('rc_lib_reports').update({ resolved_at: new Date().toISOString() }).eq('message_id', id).is('resolved_at', null)
     },
@@ -440,6 +537,11 @@ export const getLibParty = (sb: SupabaseDB) => svc(sb).getParty()
 export const getLibRanks = (sb: SupabaseDB, p: any) => svc(sb).ranks(p)
 export const getLibTeam = (sb: SupabaseDB, p: any) => svc(sb).roster(p)
 export const libSetSocials = (sb: SupabaseDB, p: any) => svc(sb).setSocials(p)
+export const getLibTeamHub = (sb: SupabaseDB, p: any) => svc(sb).teamHub(p)
+export const getLibTeamChat = (sb: SupabaseDB, p: any) => svc(sb).teamChatFeed(p)
+export const sendLibTeamChat = (sb: SupabaseDB, p: any) => svc(sb).teamChatSend(p)
+export const reactLibTeamChat = (sb: SupabaseDB, p: any) => svc(sb).teamChatReact(p)
+export const reportLibTeamChat = (sb: SupabaseDB, p: any) => svc(sb).teamChatReport(p)
 export const adminLibVetoWord = (sb: SupabaseDB, p: Record<string, unknown>) => svc(sb).adminVetoWord(p)
 export const cronLibTally = (sb: SupabaseDB) => svc(sb).runTally()
 export const adminLibRunTally = (sb: SupabaseDB) => svc(sb).runTally({ force: true })
