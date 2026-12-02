@@ -2109,7 +2109,10 @@ export async function getReconnectMatchAlerts(supabase: SupabaseDB, content: Gam
     .select('district_id, goal_id').eq('agent_no', agentNo).eq('active', true)
   const alerts: any[] = []
   for (const row of rows || []) {
-    const result = await getInviteCandidates(supabase, content, { agentNo, districtId: row.district_id })
+    // The local list only, as before invitations: this runs on every game
+    // poll, and the between-districts lookup is only worth it when someone
+    // opens the invite drawer.
+    const result = await localInviteCandidates(supabase, content, { agentNo, districtId: row.district_id })
     if (!result?.candidates?.length) continue
     alerts.push({
       districtId: row.district_id,
