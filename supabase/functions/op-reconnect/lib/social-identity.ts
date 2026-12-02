@@ -17,7 +17,7 @@ import type { SupabaseDB, GameContent } from './config.ts'
 import { loadContent } from './config.ts'
 import { cachedJsonRev } from './cache.ts'
 import {
-  socialPhase, socialPayload, instagramOf, validateChoice, resolveSocial, hasChoice, defaultX,
+  socialPhase, socialPayload, instagramOf, validateChoice, resolveSocial, hasChoice, defaultX, noticeCurrent,
 } from './social-identity-rules.js'
 
 export type Social = { ig?: string; x?: string }
@@ -112,7 +112,7 @@ async function ownOptions(supabase: SupabaseDB, agentNo: string) {
 
 /** What Settings and the notice sheet need: the agent's accounts (contested
  *  ones left out — they can never show), the current choice and what shows. */
-export function describeOwn(agent: any, options: any[], phase: { phase: string; liveAt: string | null }) {
+export function describeOwn(agent: any, options: any[], phase: { phase: string; liveAt: string | null; changedAt?: string }) {
   const ig = instagramOf(agent)
   const xs = options.filter((o) => !o.contested).map((o) => ({ x: o.x, origin: o.origin }))
   const show = agent?.social_show || null
@@ -125,7 +125,10 @@ export function describeOwn(agent: any, options: any[], phase: { phase: string; 
     choice: { show: show || (shown.ig ? 'instagram' : 'x'), x: shown.x || agent?.social_x || defaultX(options) },
     shown,
     hasChoice: hasChoice(ig, options),
-    noticeSeen: !!agent?.social_notice_at,
+    noticeSeen: noticeCurrent(agent?.social_notice_at, phase),
+    // Saw the earlier announcement before the date changed: a short
+    // correction shows instead of the full announcement.
+    correction: !!agent?.social_notice_at && !noticeCurrent(agent?.social_notice_at, phase),
   }
 }
 
@@ -149,17 +152,20 @@ export async function setSocialIdentity(
   const { agent, options } = await ownOptions(supabase, agentNo)
   if (!agent || agent.retired_at) return { success: false, error: 'agent_not_found' }
   const now = new Date().toISOString()
+  const phase = await socialState(supabase)
+  // Keep the first stamp unless it predates a date change (then this ack is
+  // the correction being seen).
+  const seenAt = noticeCurrent(agent.social_notice_at, phase) ? agent.social_notice_at : now
   let patch: Record<string, unknown>
   if (params.ack === true) {
-    patch = { social_notice_at: agent.social_notice_at || now }
+    patch = { social_notice_at: seenAt }
   } else {
     const v = validateChoice({ ig: instagramOf(agent), options }, { show: params.show, x: params.x })
     if (!v.ok) return { success: false, error: v.error }
-    patch = { social_show: v.show, social_x: v.x, social_notice_at: agent.social_notice_at || now }
+    patch = { social_show: v.show, social_x: v.x, social_notice_at: seenAt }
   }
   const { error } = await supabase.from('rc_agents').update(patch).eq('agent_no', agentNo)
   if (error) return { success: false, error: 'save_failed' }
-  const phase = await socialState(supabase)
   return { success: true, social: describeOwn({ ...agent, ...patch }, options, phase) }
 }
 

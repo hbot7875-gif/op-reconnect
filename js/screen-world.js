@@ -22,7 +22,7 @@
 
 import { el, esc, showOverlay, hideOverlay, unlockAfter, toast, getState, setState } from './state.js'
 import { call } from './api.js'
-import { goWorld, goWard, goDistrict, goCandyStar, goGoldenCorner, goSerendipityRoom, goVoting, goGda, goSettings } from './router.js'
+import { goWorld, goWard, goDistrict, goCandyStar, goGoldenCorner, goSerendipityRoom, goVoting, goGda } from './router.js'
 import { districtFraction } from './ui-district.js'
 import { districtGoalsLeft, districtPercent } from './district-progress.js'
 import { renderWardTiles, glanceStrip, wardDisplayName, districtDisplayName, HOME_BASE_WARD } from './ward-tiles.js'
@@ -34,7 +34,6 @@ import { openArirangRecelebrate, arirangPartyIsLive, arirangPartyIsComplete, ari
 import { openCityShare, openRedZoneShare } from './share.js'
 import { agentChargeSheet, boraMeterSheet } from './agent-charge.js'
 import { broadcastCards, legalNoticeCard } from './broadcasts.js'
-import { socialIdentityCard } from './social-identity-sheet.js'
 import { cityFeedCard } from './city-feed.js'
 import { raplineTrackerCard } from './rapline-tracker.js'
 import { openSuggestions } from './suggestions.js'
@@ -75,8 +74,6 @@ export function renderWorld(container, state) {
   // this is not a broadcast row and not a modal.
   const ln = legalNoticeCard(state)
   if (ln.children.length) wrap.appendChild(ln)
-  const si = socialIdentityCard(state, () => goSettings())
-  if (si.children.length) wrap.appendChild(si)
   // Red Zone no longer gets its own banner here — it's the existing ARMY
   // Bomb itself (coreBlock, below) that turns compromised/crimson and shows
   // progress. See maybeShowDefuseResult for the one-shot success/failure

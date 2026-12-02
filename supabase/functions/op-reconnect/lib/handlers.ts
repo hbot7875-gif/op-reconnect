@@ -3,7 +3,7 @@
 // numbers never appear in responses beyond echoing the caller's own request.
 
 import { getOwnSocial } from './social-identity.ts'
-import { socialPhase } from './social-identity-rules.js'
+import { socialPhase, noticeCurrent } from './social-identity-rules.js'
 import type { GameContent, SupabaseDB, DistrictRow } from './config.ts'
 import { loadContent, rankFor, xpRules, restorationDays, streamsPerXpFor, PERSONAL_COUNT_CAP, trackArtistOverrides } from './config.ts'
 import { ensureDailyRollups, computeStreak, awardStreakBadges, totalXp, spendableXp, goalXpCountForDate } from './derive.ts'
@@ -566,7 +566,8 @@ async function buildState(supabase: SupabaseDB, content: GameContent, agent: any
   // Social identity notice: only while the notice period / live phase is on
   // and this agent hasn't confirmed it yet (agent.social_notice_at comes with
   // getAgent's existing read). One small read for those agents only.
-  const socialNoticePending = agent?.social_notice_at || socialPhase(content.config?.social_identity).phase === 'off'
+  const socialPh = socialPhase(content.config?.social_identity)
+  const socialNoticePending = socialPh.phase === 'off' || noticeCurrent(agent?.social_notice_at, socialPh)
     ? Promise.resolve(null)
     : timed('socialNotice', getOwnSocial(supabase, player.agent_no, content).catch(() => null))
   const [

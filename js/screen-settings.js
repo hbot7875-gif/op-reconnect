@@ -24,7 +24,7 @@ import { goRunAmi } from './router.js'
 import { openTesterManager } from './run-ami-testers.js'
 import { openHelp, openHelpInbox } from './help.js'
 import { normalizeXHandle, X_HANDLE_HINT } from '../supabase/functions/op-reconnect/lib/x-handle-rules.js'
-import { openSocialSheet, shownShort, OPEN_FLAG } from './social-identity-sheet.js'
+import { openSocialSheet, shownShort } from './social-identity-sheet.js'
 
 let account = null
 
@@ -65,10 +65,6 @@ export function renderSettings(container, state) {
     const s = getSession()
     if (s) setSession({ ...s, email: account.email })
     paintSections(body, state)
-    // From the City card's "Choose My Username".
-    let open = false
-    try { open = sessionStorage.getItem(OPEN_FLAG) === '1'; sessionStorage.removeItem(OPEN_FLAG) } catch { /* ok */ }
-    if (open && account.social && account.social.phase !== 'off') openSocialSheet(account.social, { mode: 'settings' })
   })
 }
 

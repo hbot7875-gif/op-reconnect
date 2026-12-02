@@ -6,7 +6,11 @@
 // the two agree.
 //
 // Nothing shows before the switch-on date: rc_config.social_identity.noticeAt
-// plus NOTICE_DAYS. With noticeAt unset the feature is off.
+// plus NOTICE_DAYS, or its liveAt when the owner set an earlier one
+// (2026-12-02: brought forward so teammates can find each other during the
+// Streaming Battle). changedAt is when that date changed: agents who saw the
+// notice before then get a short correction once. With noticeAt unset the
+// feature is off.
 
 export const NOTICE_DAYS = 7
 export const SHOW_VALUES = ['instagram', 'x', 'both']
@@ -19,13 +23,24 @@ const DAY = 86400_000
 export function socialPhase(cfg, now = Date.now()) {
   const noticeMs = Date.parse(cfg?.noticeAt || '')
   if (!Number.isFinite(noticeMs)) return { phase: 'off', noticeAt: null, liveAt: null }
-  const liveMs = noticeMs + NOTICE_DAYS * DAY
+  const setLive = Date.parse(cfg?.liveAt || '')
+  const liveMs = Number.isFinite(setLive) ? setLive : noticeMs + NOTICE_DAYS * DAY
+  const changed = Date.parse(cfg?.changedAt || '')
   const t = typeof now === 'number' ? now : Date.parse(now)
   return {
     phase: t < noticeMs ? 'off' : t < liveMs ? 'notice' : 'live',
     noticeAt: new Date(noticeMs).toISOString(),
     liveAt: new Date(liveMs).toISOString(),
+    ...(Number.isFinite(changed) ? { changedAt: new Date(changed).toISOString() } : {}),
   }
+}
+
+/** Seen the notice as it stands now: stamped, and not before the date changed. */
+export function noticeCurrent(seenAt, phase) {
+  const seen = Date.parse(seenAt || '')
+  if (!Number.isFinite(seen)) return false
+  const changed = Date.parse(phase?.changedAt || '')
+  return !Number.isFinite(changed) || seen >= changed
 }
 
 /** The account's Instagram username, or null (X-only sign-ups have none). */

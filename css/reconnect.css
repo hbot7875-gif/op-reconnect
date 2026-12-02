@@ -8621,8 +8621,38 @@ select.rc-multi-native {
 .auth-showpick[hidden] { display: none; }
 
 
-/* Social identity announcement card (City) + Team GC announcement list. */
-.si-card .si-card-btn { margin-top: 10px; width: 100%; }
+/* Social identity announcement (pop-up): compact, centred head. */
+.si-announce { text-align: center; padding-bottom: 14px; }
+.si-announce .si-an-ico { display: inline-grid; place-items: center; width: 42px; height: 42px; margin: 2px auto 8px; border-radius: 50%; background: rgba(167,139,250,.14); color: #c4b5fd; }
+.si-announce h3 { margin: 0 0 6px; font-size: 17px; letter-spacing: .01em; }
+.si-announce .si-an-intro { margin: 0 auto 14px; max-width: 30em; color: #c9c4d6; font-size: 13.5px; line-height: 1.5; }
+.si-an-when { margin: 0 0 12px; padding: 12px 14px; border-radius: 14px; border: 1px solid rgba(167,139,250,.28); background: rgba(139,92,246,.10); }
+.si-an-when > b { display: block; color: #d8cdfd; font-size: 14px; letter-spacing: .02em; }
+.si-an-when > span { display: block; margin-top: 3px; color: #ddd8e8; font-size: 13px; line-height: 1.45; }
+.si-an-eg { display: inline-flex; align-items: center; gap: 10px; margin-top: 10px; padding: 8px 14px 8px 8px; border-radius: 12px; background: rgba(10,8,20,.45); text-align: left; }
+.si-an-ava { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: rgba(167,139,250,.22); color: #e9e3ff; font-weight: 700; font-size: 13px; }
+.si-an-eg b { display: block; color: var(--text); font-size: 13.5px; line-height: 1.2; }
+.si-an-eg small { display: block; color: #b9a8f5; font-size: 12px; }
+.si-an-list { list-style: none; margin: 0 0 10px; padding: 0; text-align: left; }
+.si-an-list li { display: flex; gap: 10px; align-items: flex-start; padding: 7px 2px; color: #d3cfdf; font-size: 13px; line-height: 1.45; }
+.si-an-list li > span:first-child { flex: none; color: #b9a8f5; margin-top: 1px; }
+.si-an-list svg { width: 18px; height: 18px; display: block; }
+.si-an-end { margin: 2px 0 14px; color: #c9c4d6; font-size: 13px; }
+.si-an-acts { display: grid; gap: 4px; }
+.si-an-acts .btn { width: 100%; }
+.si-an-later { padding: 10px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13.5px; cursor: pointer; }
+.si-an-later:hover, .si-an-later:focus-visible { color: var(--text); }
+@media (max-height: 700px) {
+  .si-announce .si-an-ico { width: 34px; height: 34px; margin: 0 auto 4px; }
+  .si-announce .si-an-intro { margin-bottom: 10px; }
+  .si-an-when { padding: 9px 12px; margin-bottom: 6px; }
+  .si-an-eg { margin-top: 7px; padding: 6px 12px 6px 6px; }
+  .si-an-list li { padding: 4px 2px; }
+  .si-an-end { margin: 0 0 8px; }
+  .si-an-later { padding: 6px; }
+}
+
+/* Team GC announcement list. */
 .lib-gc-list { list-style: none; margin: 4px 0 10px; padding: 0; text-align: left; }
 .lib-gc-list li { margin: 4px 0; font-size: 13.5px; line-height: 1.45; color: var(--muted, #a39cbb); }
 /* ════════════════════════════════════════════════════════════════

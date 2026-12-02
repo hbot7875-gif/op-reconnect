@@ -172,6 +172,26 @@ test('ack stamps the notice only; getOwnSocial lists choices without contested o
   assert.equal(limited.error, 'rate_limited')
 })
 
+test('date brought forward: earlier viewers get one correction, then it stays seen', { skip }, async () => {
+  const changedAt = new Date(Date.now() - 60_000).toISOString()
+  const CFG = { social_identity: { noticeAt: new Date(Date.now() - DAY).toISOString(), liveAt: changedAt, changedAt } }
+  const { db, sb } = await setup(CFG)
+  const before = new Date(Date.now() - 3600_000).toISOString()
+  await db.query("update rc_agents set social_notice_at = $1 where agent_no = 'A4'", [before])
+  const own = await social.getOwnSocial(sb, 'A4', content(CFG))
+  assert.equal(own.phase, 'live')
+  assert.equal(own.noticeSeen, false)
+  assert.equal(own.correction, true)
+  const fresh = await social.getOwnSocial(sb, 'A5', content(CFG))
+  assert.equal(fresh.correction, false, 'never saw it: the full announcement, not the correction')
+  ;(await import('./config.ts')).invalidateContentCache() // loadContent caches for 20 s per isolate
+  const r = await social.setSocialIdentity(sb, { agentNo: 'A4', ack: true }, { throttle: allow })
+  assert.equal(r.social.noticeSeen, true)
+  assert.equal(r.social.correction, false)
+  const at = (await db.query("select social_notice_at from rc_agents where agent_no = 'A4'")).rows[0].social_notice_at
+  assert.ok(new Date(at) >= new Date(changedAt))
+})
+
 test('cachedJsonRev: changes, retirement, phase and a mid-compute change never serve stale usernames', { skip }, async () => {
   const { db, sb } = await setup()
   const compute = async () => [...(await social.identityAll(sb, true)).values()].map((v) => ({ c: v.codename, s: v.social }))

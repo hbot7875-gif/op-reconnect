@@ -37,32 +37,20 @@ export function shownShort(social) {
   return 'None'
 }
 
-let noticeShownThisSession = false
-
-// ── City (home) card during the notice period ───────────────────────
-// Same card stack as broadcasts (screen-world.js), its own dismissal key.
-const CARD_KEY = 'rc_social_card_seen'
-export const OPEN_FLAG = 'rc_open_social_choice'
-
-/** The announcement card on the City while the notice period runs (and
- *  until dismissed on this device). "Choose My Username" opens the choice
- *  in Settings. Empty wrapper when there's nothing to show. */
-export function socialIdentityCard(state, goSettings) {
-  const wrap = el('div', 'bcast-stack')
-  const ph = state?.socialPhase
-  if (!ph || ph.phase !== 'notice' || !getAgentNo()) return wrap
-  try { if (localStorage.getItem(CARD_KEY) === ph.liveAt) return wrap } catch { return wrap }
-  const card = el('div', 'bcast-card si-card')
-  card.innerHTML = `
-    <div class="bcast-head"><span class="bcast-eyebrow">♡ Announcement</span><button class="bcast-x" type="button" aria-label="Dismiss">✕</button></div>
-    <div class="bcast-title">LET'S GET TO KNOW EACH OTHER! ♡</div>
-    <p class="bcast-msg">Starting from ${esc(liveDateLabel(ph.liveAt))}, your Instagram or X username will appear below your codename across HT. Signed-in HT agents only, never on public pages or shared links.</p>
-    <button class="btn btn-primary si-card-btn" type="button">Choose My Username</button>`
-  card.querySelector('.bcast-x').onclick = () => { try { localStorage.setItem(CARD_KEY, ph.liveAt) } catch { /* ok */ } card.remove() }
-  card.querySelector('.si-card-btn').onclick = () => { try { sessionStorage.setItem(OPEN_FLAG, '1') } catch { /* ok */ } goSettings() }
-  wrap.appendChild(card)
-  return wrap
+// Small line icons for the announcement (currentColor).
+const svg = (d) => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`
+const ICONS = {
+  people: svg('<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="16.5" cy="9" r="2.6"/><path d="M15.5 14.2c2.6-.3 4.6 1.3 5 4.3"/>'),
+  swap: svg('<path d="M7 7h11l-3-3"/><path d="M17 17H6l3 3"/>'),
+  lock: svg('<rect x="5" y="10.5" width="14" height="9.5" rx="2.2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>'),
 }
+/** "December 9" in the agent's own time zone. */
+export function monthDayLabel(iso) {
+  const t = Date.parse(iso || '')
+  return Number.isFinite(t) ? new Date(t).toLocaleDateString('en-US', { month: 'long', day: 'numeric' }) : ''
+}
+
+let noticeShownThisSession = false
 
 /** Called after every state refresh (main.js). The announcement shows once:
  *  the server stamps it seen as soon as it opens (any close counts as
@@ -89,14 +77,35 @@ export function openSocialNotice(social, { onClosed = null } = {}) {
   const date = liveDateLabel(social.liveAt)
   call('setSocialIdentity', { agentNo: getAgentNo(), ack: true }).catch(() => {})
   const sheet = el('div', 'sheet si-sheet si-announce')
-  sheet.innerHTML = `
+  const when = live ? 'Live now' : `Starting ${esc(monthDayLabel(social.liveAt) || date)}`
+  // Saw the earlier announcement before the date changed: a short correction.
+  if (social.correction) sheet.innerHTML = `
+    <span class="si-an-ico" aria-hidden="true">${ICONS.people}</span>
+    <h3>CHANGE OF PLANS ♡</h3>
+    <p class="si-an-intro">Usernames under codenames are ${live ? 'live now' : `starting ${esc(monthDayLabel(social.liveAt) || date)}`} instead of December 9, so you can find your teammates during the Streaming Battle.</p>
+    <ul class="si-an-list">
+      <li><span aria-hidden="true">${ICONS.swap}</span><span>Check which username shows in Settings.</span></li>
+      <li><span aria-hidden="true">${ICONS.lock}</span><span>Still only signed-in HT agents. Never on public pages or shared links.</span></li>
+    </ul>
+    <div class="si-an-acts"><button class="btn btn-primary" type="button" data-si="choose">Review My Username</button><button class="si-an-later" type="button" data-si="later">OK</button></div>`
+  else sheet.innerHTML = `
+    <span class="si-an-ico" aria-hidden="true">${ICONS.people}</span>
     <h3>LET'S GET TO KNOW EACH OTHER! ♡</h3>
-    <p>HopeTrackers is made by ARMY, for ARMY. We want HT to be a place where you can find new moots, connect with fellow streamers and make friends along the way.</p>
-    <p>${live ? 'Your Instagram or X username now appears below your codename across HT.' : `Starting from ${esc(date)}, your Instagram or X username will appear below your codename across HT.`}</p>
-    <p>If you have multiple accounts registered, you can choose which one to display in Settings. At least one social username will be displayed.</p>
-    <p>Your username will only be visible to signed-in HT agents, never on public pages or shared links.</p>
-    <p>Let's make HT a little more connected! 💜</p>
-    <div class="si-actions"><button class="btn btn-ghost" type="button" data-si="later">Later</button><button class="btn btn-primary" type="button" data-si="choose">Choose My Username</button></div>`
+    <p class="si-an-intro">HopeTrackers is made by ARMY, for ARMY. Find new moots, connect with fellow streamers and make friends along the way.</p>
+    <div class="si-an-when">
+      <b>${when}</b>
+      <span>Your Instagram or X username ${live ? 'appears' : 'will appear'} below your codename across HT.</span>
+      <div class="si-an-eg" aria-label="Example: your codename with your username underneath">
+        <span class="si-an-ava" aria-hidden="true">M</span>
+        <span><b>Moonlit Comet</b><small>@yourusername</small></span>
+      </div>
+    </div>
+    <ul class="si-an-list">
+      <li><span aria-hidden="true">${ICONS.swap}</span><span>More than one account? Choose which to show in Settings. At least one always shows.</span></li>
+      <li><span aria-hidden="true">${ICONS.lock}</span><span>Only signed-in HT agents see it. Never on public pages or shared links.</span></li>
+    </ul>
+    <p class="si-an-end">Let's make HT a little more connected! 💜</p>
+    <div class="si-an-acts"><button class="btn btn-primary" type="button" data-si="choose">Choose My Username</button><button class="si-an-later" type="button" data-si="later">Later</button></div>`
   let choosing = false
   let done = false
   const finish = () => { if (done) return; done = true; watch.disconnect(); onClosed?.() }
