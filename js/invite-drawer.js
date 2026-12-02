@@ -85,7 +85,7 @@ export function inviteDrawer({ d, res, mission, need, pending = [], preload = nu
   const me = getAgentNo()
   const sheet = node('div', 'sheet reconnect-picker rl-invite')
   let open = Math.max(0, need - pending.length)
-  const head = node('div', 'rl-inv-head', `<h3 tabindex="-1" data-autofocus="true">Invite</h3><span class="rl-pill">${esc(spotsLeftLabel(open) || 'Team full')}</span>`)
+  const head = node('div', 'rl-inv-head', `<h3 tabindex="-1" data-autofocus="true">Invite</h3><span class="rl-pill">${esc(open > 0 ? spotsLeftLabel(open) : 'Every spot has an invite')}</span>`)
   const body = node('div', 'rl-inv-body')
   const status = node('p', 'reconnect-row-msg')
   status.setAttribute('role', 'status')
@@ -152,7 +152,7 @@ export function inviteDrawer({ d, res, mission, need, pending = [], preload = nu
         invite.className = 'btn btn-small is-sent'
         invite.innerHTML = `${rcIcon('check')}<span>Sent</span>`
         open = Math.max(0, open - 1)
-        pill.textContent = spotsLeftLabel(open) || 'Every spot has an invite'
+        pill.textContent = open > 0 ? spotsLeftLabel(open) : 'Every spot has an invite'
         if (open <= 0) for (const b of body.querySelectorAll('.rl-inv-row button:not(.is-sent)')) b.disabled = true
         onChanged?.({ quiet: true })
         return

@@ -65,7 +65,7 @@ export function questLanding(snap, id) {
   const place = d.districtName || ''
   const title = place ? `${place} · ReConnect Quest` : `${d.title} · ReConnect Quest`
   const progress = `${d.progress} / ${d.target} ${questProgressLabel(d)}`
-  const seats = d.complete ? 'Quest complete' : d.availableSeats ? `${d.availableSeats} seat${d.availableSeats===1?'':'s'} open` : `${d.joined} / ${d.capacity} ARMY here`
+  const seats = d.complete ? 'Quest complete' : d.availableSeats ? `${d.availableSeats} spot${d.availableSeats===1?'':'s'} open` : `${d.joined} / ${d.capacity} ARMY here`
   const description = place
     ? `${d.title} · ${d.progress} / ${d.target} ${questProgressLabel(d).toLowerCase()} · ${seats}`
     : `${progress} · ${d.joined} / ${d.capacity} ARMY here`

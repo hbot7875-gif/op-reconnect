@@ -16,7 +16,7 @@ const JOIN = '/game?screen=district&amp;d=mono-puple-sky-overlook&amp;focus=ques
 test('the district leads the link title and description, on X too', () => {
   const html = page()
   assert.equal(meta(html, 'og:title'), 'Puple Sky Overlook · ReConnect Quest')
-  assert.equal(meta(html, 'og:description'), 'My You / Still With You · 96 / 250 streams together · 2 seats open')
+  assert.equal(meta(html, 'og:description'), 'My You / Still With You · 96 / 250 streams together · 2 spots open')
   assert.equal(meta(html, 'twitter:title'), meta(html, 'og:title'))
   assert.equal(meta(html, 'twitter:description'), meta(html, 'og:description'))
 })

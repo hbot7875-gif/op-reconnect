@@ -679,6 +679,8 @@ export async function getQuestShareSource(supabase: SupabaseDB, params: any) {
   const quest = publicQuest({title,countingType:n.countingType,
     districtId, districtName: place?.ward_id==='relay-zero' ? 'Home Base' : (place?.name || ''), wardId: place?.ward_id || '',progress:n.progress,target:n.target,complete:n.complete,
     joined:n.joined,capacity:mission.required_agents,availableSeats:n.openSpots,
+    streamsDone:n.streamsDone,
+    codes:Array.isArray(goal.config?.ciphers)&&goal.config.ciphers.length?{total:goal.config.ciphers.length,solved:n.complete?goal.config.ciphers.length:mission.phase==='cipher'?Number(mission.cipher_index)||0:0}:null,
     capturedAt:new Date().toISOString(),messages:[]})
   if(params.skipMessages===true)return {success:true,quest,messages:[],missionId:mission.id}
   const {data: rows,error} = await supabase.from('rc_reconnect_messages').select('id,agent_no,body,created_at')

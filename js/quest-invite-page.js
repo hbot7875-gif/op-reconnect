@@ -41,10 +41,10 @@ function render(main, id, data) {
 
   const hero = document.createElement('section')
   hero.className = 'qi-hero'
-  if (q.districtId) hero.appendChild(districtArtCanvas({ id: q.districtId, name: q.districtName || '', wardId: q.wardId || '' }, Math.min(560, main.clientWidth || 360), 230))
+  if (q.districtId) hero.appendChild(districtArtCanvas({ id: q.districtId, name: q.districtName || '', wardId: q.wardId || '' }, Math.min(560, main.clientWidth || 360), 190))
   const copy = document.createElement('div')
   copy.className = 'qi-hero-copy'
-  copy.innerHTML = `<span class="qi-eyebrow">${signedIn() ? 'ReConnect Quest' : "You're invited · ReConnect Quest"}</span>
+  copy.innerHTML = `<span class="qi-eyebrow">${signedIn() || ended || full ? 'ReConnect Quest' : "You're invited · ReConnect Quest"}</span>
     <h1>${esc(place)}</h1>
     ${q.title && q.title !== place ? `<p>${esc(shortTitle(q.title))} · ARMYs streaming together</p>` : ''}`
   hero.appendChild(copy)
@@ -81,7 +81,7 @@ function render(main, id, data) {
       ? `<a href="${esc(chromeIntent(location.href))}">Open in Chrome</a>`
       : '<em>Tap ••• then Open in browser</em>'}</div>`)
   }
-  main.insertAdjacentHTML('beforeend', `<p class="qi-foot">${signedIn() ? 'Nothing happens until you confirm' : 'Your invite is kept · No spot is held'}</p>
+  main.insertAdjacentHTML('beforeend', `<p class="qi-foot">${signedIn() ? 'Nothing happens until you confirm' : ended || full ? 'Sign in to see teams you can join' : 'Your invite is kept · No spot is held'}</p>
     <p class="qi-brand">OP: ReConnect · hopetrackers.org</p>`)
 }
 

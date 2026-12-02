@@ -1,6 +1,6 @@
 // The ReConnect Quest share card — "Postcard": the district's real scene
 // (scene.js, the same renderer as the district screen), its name large, the
-// Quest's song, one progress bar and the open seats. Landscape 1200×630 is
+// Quest's song, one progress bar and the open spots. Landscape 1200×630 is
 // the link preview (uploaded through attachShareImage); portrait 1080×1350
 // is the story image.
 import { buildModel, renderScene } from './scene.js'
@@ -30,8 +30,13 @@ function scrim(ctx, w, h, from, to) {
 
 function seatLine(d) {
   if (d.complete) return 'Quest complete'
+  // Streaming goal met, codes still to crack: not "complete" yet.
+  if (d.streamsDone && d.codes?.total) {
+    const left = d.codes.total - (d.codes.solved || 0)
+    return `Streams done · ${left} code${left === 1 ? '' : 's'} left`
+  }
   const n = d.availableSeats
-  return n ? `${n} seat${n === 1 ? '' : 's'} open` : 'Team full'
+  return n ? `${n} spot${n === 1 ? '' : 's'} open` : 'Team full'
 }
 
 function progressLine(d) {
@@ -74,26 +79,27 @@ export function drawQuestPostcard(d, portrait = false) {
   if (!portrait) {
     scene(ctx, d, w, h)
     scrim(ctx, w, h, 0.42, 0.74)
-    drawChip(ctx, pad, 44, 'RECONNECT QUEST')
+    drawChip(ctx, pad, 44, 'RECONNECT QUEST', { size: 26 })
     drawChip(ctx, w - pad, 44, 'OP: RECONNECT', { color: QUIET, alignRight: true })
 
     // Bottom up: bar, its label, song, district name.
-    const barY = 566, rightW = 250
+    // The bar gives way to a longer status ("Streams done · 1 code left").
+    const barY = 566, rightW = Math.max(250, textWidth(ctx, seatLine(d), font.body(30, 700)))
     const barW = w - pad * 2 - rightW - 40
     drawBar(ctx, pad, barY, barW, d.target ? d.progress / d.target : 0, { fill: d.complete ? GOLD : VIOLET })
-    drawText(ctx, ellipsize(ctx, progressLine(d), font.mono(24), barW), pad, barY - 16, font.mono(24), MUTED)
+    drawText(ctx, ellipsize(ctx, progressLine(d), font.mono(30), barW), pad, barY - 18, font.mono(30), INK_2)
     const songF = font.body(40, 700)
-    drawText(ctx, ellipsize(ctx, d.title, songF, w - pad * 2), pad, barY - 66, songF, INK_2)
+    drawText(ctx, ellipsize(ctx, d.title, songF, w - pad * 2), pad, barY - 72, songF, INK_2)
     const nl = nameLines(ctx, name, w - pad * 2, 84, 56, 54)
-    let ny = barY - 66 - 52 - (nl.lines.length - 1) * nl.size * 1.04
+    let ny = barY - 72 - 52 - (nl.lines.length - 1) * nl.size * 1.04
     for (const line of nl.lines) { drawText(ctx, line, pad, ny, font.disp(nl.size), INK); ny += nl.size * 1.04 }
 
     // Seats, right of the bar.
     if (!d.complete) drawSeats(ctx, w - pad, barY - 34, d.capacity, d.joined, { alignRight: true })
-    drawText(ctx, seatLine(d), w - pad, barY + 12, font.body(26, 600), d.complete ? GOLD : '#d9ccff', { align: 'right' })
+    drawText(ctx, seatLine(d), w - pad, barY + 12, font.body(30, 700), d.complete ? GOLD : '#d9ccff', { align: 'right' })
 
     if (messages.length) {
-      const top = 112, nameTop = barY - 66 - 52 - (nl.lines.length - 1) * nl.size * 1.04 - nl.size - 18
+      const top = 112, nameTop = barY - 72 - 52 - (nl.lines.length - 1) * nl.size * 1.04 - nl.size - 18
       bubbles(ctx, messages, w - pad - 460, top, 460, nameTop)
     }
     return c
@@ -118,7 +124,7 @@ export function drawQuestPostcard(d, portrait = false) {
   const songF = font.body(48, 700)
   for (const line of wrapLines(ctx, d.title, songF, w - pad * 2, 2)) { drawText(ctx, line, pad, y, songF, INK_2); y += 58 }
   y += 30
-  drawText(ctx, ellipsize(ctx, progressLine(d), font.mono(30), w - pad * 2), pad, y, font.mono(30), MUTED)
+  drawText(ctx, ellipsize(ctx, progressLine(d), font.mono(34), w - pad * 2), pad, y, font.mono(34), INK_2)
   y += 26
   drawBar(ctx, pad, y, w - pad * 2, d.target ? d.progress / d.target : 0, { h: 14, fill: d.complete ? GOLD : VIOLET })
   y += 70

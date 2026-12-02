@@ -15,7 +15,7 @@ const node = (tag, cls, html) => el(tag, cls, html)
 function hero(res) {
   const box = node('div', 'qi-hero')
   const d = res.district || { id: res.quest?.districtId, name: res.quest?.districtName, wardId: res.quest?.wardId }
-  if (d?.id) box.appendChild(districtArtCanvas(d, 360, 150))
+  if (d?.id) box.appendChild(districtArtCanvas(d, 360, 128))
   const ward = res.wardName ? ` · ${esc(res.wardName)}` : ''
   box.appendChild(node('div', 'qi-hero-copy', `
     <span class="qi-eyebrow">ReConnect Quest${ward}</span>

@@ -58,6 +58,10 @@ export function publicQuest(data) {
       label: /^(YOU|AGENT(?: [2-5])?)$/.test(m.label) ? m.label : 'AGENT', body: safeText(m.body, 150),
     })),
     capturedAt: safeText(data.capturedAt, 35), version: SHARE_VERSION,
+    // Streaming goal met while codes remain (Dec 2026): "Streams done · 1
+    // code left" rather than a finished quest. Counts only.
+    ...(!complete && data.streamsDone === true ? { streamsDone: true } : {}),
+    ...(data.codes && count(data.codes.total) > 0 ? { codes: { total: Math.min(20, count(data.codes.total)), solved: Math.min(count(data.codes.total), 20, count(data.codes.solved)) } } : {}),
     // Where the Quest is: the postcard's scene, its name in the link title,
     // and the deep link back into the game. Ids are plain slugs only.
     ...(PLACE_ID.test(String(data.districtId || '')) ? {
