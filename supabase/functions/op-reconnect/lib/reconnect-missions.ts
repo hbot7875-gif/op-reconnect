@@ -2598,6 +2598,9 @@ export async function respondReconnectInvite(supabase: SupabaseDB, content: unkn
   if (!myActive) {
     // Invited while between districts: accepting starts this district and
     // takes the seat in one transaction, after the agent confirmed.
+    // Pages loaded before invitations shipped never send `start` and show the
+    // error text as-is: give them a sentence. New pages send true or false.
+    if (params.start === undefined) return { success: false, error: 'This invite also starts the district. Reopen HopeTrackers, then accept it again.' }
     if (params.start !== true) return { success: false, error: 'needs_start' }
     if (!prepareStart) return { success: false, error: 'join_failed' }
     const prepared = await prepareStart(agentNo, districtId)
