@@ -40,10 +40,15 @@ test('status never says "waiting" while a spot is still uninvited', () => {
   assert.equal(reconnectPlayerNext({ need: 1, pendingNames: ['Rey'] }).title, 'Waiting for Rey')
 })
 
-test('wiring: picker sheet, one Find teammates action, More options, banner hidden on the quest', () => {
+test('wiring: invite drawer, one Invite teammates action, More options, banner hidden on the quest', () => {
   const sd = read('./screen-district.js')
-  assert.match(sd, /el\('button', 'btn btn-primary reconnect-find-btn', 'Find teammates'\)/)
-  assert.match(sd, /function teammatePicker\(d, res, res2, \{ open, pendingNames = \[\], onInvited \}\)/)
+  const drawer = read('./invite-drawer.js')
+  assert.match(sd, /el\('button', 'btn btn-primary reconnect-find-btn', `<span class="rl-find-label">\$\{rcIcon\('userPlus'\)\}Invite teammates<\/span>`\)/)
+  assert.match(drawer, /export function inviteDrawer\(\{ d, res, mission, need, pending = \[\], preload = null, onChanged \}\)/)
+  // Open spots and the main button always open the drawer, loaded or not,
+  // and an empty list never turns the spots back into dead tiles.
+  assert.match(sd, /b\.onclick = \(\) => \(openPicker \? openPicker\(\) : openInviteDrawer\(/)
+  assert.doesNotMatch(sd, /textContent = 'spot'|b\.disabled = true\s+b\.querySelector\('b'\)/)
   assert.doesNotMatch(sd, /'See other agents'|reconnect-best-invite|Team signal|ARMY here/, 'old inline list and dashboard labels are gone')
   // Team Chat and Options are buttons that open sheets, not collapsible sections.
   assert.match(sd, /chatBtn\.onclick = \(\) => openMissionChat\(box\)/)
@@ -57,18 +62,18 @@ test('wiring: picker sheet, one Find teammates action, More options, banner hidd
   // Lucide line icons, decorative only, never emoji in labels.
   assert.match(sd, /import \{ rcIcon \} from '\.\/reconnect-icons\.js'/)
   assert.match(read('./reconnect-icons.js'), /aria-hidden="true"/)
-  assert.doesNotMatch(sd.slice(sd.indexOf('function teammatePicker'), sd.indexOf('function refreshMountedMissionDeadline')), /[\u{1F300}-\u{1FAFF}]/u, 'no emoji in the sheets')
+  assert.doesNotMatch(drawer, /[\u{1F300}-\u{1FAFF}]/u, 'no emoji in the sheets')
   assert.match(sd, /canManage \? 'Manage invites' : 'Team checklists'/)
   assert.match(sd, /const leave = el\('div', 'rl-opt-leave'\)/)
   // Quick replies, arrow send, bottom sheets, once-only effects.
   assert.match(sd, /quickReplies: QUICK_REPLIES,\s+sendIcon: true,/)
-  assert.match(sd, /return asBottomSheet\(sheet, hideOverlay\)/)
+  assert.match(drawer, /return asBottomSheet\(sheet, hideOverlay\)/)
   assert.match(sd, /showOverlay\(asBottomSheet\(sheet, hideOverlay\)\)/)
-  assert.doesNotMatch(sd.slice(sd.indexOf('function teammatePicker'), sd.indexOf('function refreshMountedMissionDeadline')), /'Close'/, 'no big Close buttons: the × closes')
+  assert.doesNotMatch(drawer, /'Close'/, 'no big Close buttons: the × closes')
   assert.match(sd, /share\.onclick = \(\) => showOverlay\(questShareSheet\(d\.id\)\)/)
   assert.match(sd, /decline\.classList\.add\('reconnect-decline'\)\s+primaryHost\.appendChild\(decline\)/, 'Decline sits under Accept')
   // The server still decides who can be invited and removed.
-  assert.match(sd, /call\('inviteReconnectMission'/)
+  assert.match(drawer, /call\('inviteReconnectMission'/)
   assert.match(sd, /call\('removeReconnectParticipant'/)
   assert.match(read('../css/reconnect.css'), /#hud:has\(~ #scene \.reconnect-card\) #hudReconnectStatus \{ display: none; \}/)
 })

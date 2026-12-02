@@ -26,7 +26,6 @@ import { rcIcon } from './reconnect-icons.js'
 import { contributionsSection } from './district-contributions.js'
 import { lobbySeats, lobbySeatsHtml, spotsLeftLabel, seatNeeds, seatNeedsPhrase, newlyJoined, milestoneState, MILESTONES,
   noteMissionOpen, celebrateOnce, QUICK_REPLIES, asBottomSheet } from './reconnect-lobby.js'
-import { streamedLabel, INVITE_ACTIVE_DAYS } from '../supabase/functions/op-reconnect/lib/reconnect-active.js'
 import { openPlaylistVault } from './playlist-vault-sheet.js'
 import { renderHud } from './ui-hud.js'
 import { wardPopulation, knownDistrictPopulation } from './ward-population.js'
@@ -35,6 +34,7 @@ import { getReconnectChatSeen, markReconnectChatSeen,
   reconnectChatUnreadCount, reconnectChatBadgeText } from './reconnect-chat-unread.js'
 import { openShare } from './share.js'
 import { questShareSheet } from './quest-share.js'
+import { openInviteDrawer, suggestionCard } from './invite-drawer.js'
 import { warmShareArtwork } from './share-scene-image.js'
 
 let teardown = null
@@ -903,72 +903,6 @@ function paintPuzzlePanel(box, d, r) {
 
 /* — Co-op variants (connect / invite) — */
 
-/** How long someone's been waiting for a partner, capped at "1 day+".
- *  Deliberately doesn't count past a day: the real numbers run to nearly a
- *  week, and "waiting 6 days" reads as an accusation aimed at whoever's
- *  reading it rather than a nudge to help. Past 24h the exact figure adds
- *  nothing actionable — they're stuck either way. */
-/** The teammate picker: free agents for this quest in their own sheet,
- *  online first (the server sorts), each with one Invite button. `res2` is
- *  getInviteCandidates' reply. */
-function teammatePicker(d, res, res2, { open, pendingNames = [], onInvited }) {
-  const me = getAgentNo()
-  const sheet = el('div', 'sheet reconnect-picker')
-  const waiting = pendingNames.length ? ` · waiting for ${pendingNames.map(esc).join(' and ')}` : ''
-  sheet.innerHTML = `
-    <span class="rl-eyebrow">${rcIcon('handshake')}ReConnect</span>
-    <h3 tabindex="-1" data-autofocus="true">Find teammates</h3>
-    <p class="rl-sub">${spotsLeftLabel(open)}${waiting}. Invite someone and they get a notification to accept.</p>`
-  // Only agents who opened ReConnect and streamed lately are listed
-  // (getInviteCandidates); the count of everyone else isn't shown.
-  sheet.appendChild(el('p', 'rl-active-note', 'Showing recently active ARMYs'))
-  // Optional — becomes the first line of the team's chat.
-  const noteInput = el('input', 'ob-input rl-note')
-  noteInput.placeholder = 'Add a message (optional)'
-  noteInput.maxLength = 240
-  sheet.appendChild(noteInput)
-  const msg = el('div', 'reconnect-row-msg')
-  const list = el('div', 'reconnect-waitlist rl-list')
-  // How recently they streamed: the best sign an invite gets answered.
-  const activeLabel = (c) => (c.streamedDaysAgo == null ? esc(waitedLabel(c.waitingSince)) : esc(streamedLabel(c.streamedDaysAgo)))
-  // Mixed-district team: name where a recruit comes from.
-  const fromTag = (c) => (!res.config?.seats ? ''
-    : ` &middot; ${esc(c.helper ? res.config.seats.helperFrom || 'Home Base' : districtDisplayName(d))}`)
-  for (const c of res2.candidates) {
-    const row = el('div', 'reconnect-wait-row' + (c.online ? ' is-online' : ''))
-    row.innerHTML = (c.online ? '<i class="rw-online-dot" title="Online now"></i>' : '')
-      + `<span class="rw-name">${esc(c.codename)}</span>`
-      + `<span class="rw-since">${c.online ? 'Online &middot; ' : ''}${activeLabel(c)}${fromTag(c)}</span>`
-    const btn = el('button', 'btn btn-ghost rw-invite', 'Invite')
-    btn.type = 'button'
-    // Agent numbers ride along as data and are never rendered.
-    btn.onclick = async () => {
-      for (const b of list.querySelectorAll('.rw-invite')) b.disabled = true
-      msg.textContent = ''
-      msg.classList.remove('is-error')
-      const r = await call('inviteReconnectMission',
-        { agentNo: me, districtId: d.id, inviteeAgentNo: c.agentNo, message: noteInput.value.trim() })
-      if (r.success) { hideOverlay(); toast(`Invited ${r.inviteeCodename || c.codename}`); onInvited?.(); return }
-      msg.textContent = reconnectError(r.error)
-      msg.classList.add('is-error')
-      for (const b of list.querySelectorAll('.rw-invite')) b.disabled = false
-    }
-    row.appendChild(btn)
-    list.appendChild(row)
-  }
-  sheet.append(list, msg)
-  return asBottomSheet(sheet, hideOverlay)
-}
-
-function waitedLabel(waitingSince) {
-  if (!waitingSince) return 'waiting'
-  const mins = Math.max(0, Math.floor((Date.now() - new Date(waitingSince).getTime()) / 60000))
-  if (mins < 60) return 'just opened'
-  const hours = Math.floor(mins / 60)
-  if (hours < 24) return `waiting ${hours}h`
-  return 'waiting 1 day+'
-}
-
 function reconnectQuestSignature(res) {
   const mission = res.mission ? { ...res.mission } : null
   if (mission) {
@@ -1448,7 +1382,7 @@ function paintMissionPanel(box, d, res) {
       // Each teammate's own count since joining; invite quests count nothing.
       countUnit: res.variant === 'invite' ? null : m.checklist ? 'tracks' : 'streams', countOf: m.checklist?.total ?? null })}</div>`
   for (const b of seatsHost.querySelectorAll('[data-seat-invite]')) {
-    b.onclick = () => (openPicker ? openPicker() : primaryHost.querySelector('button')?.focus())
+    b.onclick = () => (openPicker ? openPicker() : openInviteDrawer({ d, res, mission: m, need, pending, onChanged: () => refresh() }))
   }
   for (const b of seatsHost.querySelectorAll('[data-seat-cancel]')) {
     const p = m.participants.find((x) => x.agentNo === b.dataset.seatCancel)
@@ -1697,68 +1631,29 @@ function paintMissionPanel(box, d, res) {
     // second primary invite action while the screen says to wait for the
     // first response; only recruit when uncovered seats remain.
     if (need > pending.length) {
-      // One clear action. The free agents open in their own sheet (the
-      // teammate picker) instead of a long list under the mission.
-      const findBtn = el('button', 'btn btn-primary reconnect-find-btn', 'Find teammates')
+      // One clear action: the invite drawer. It always opens — while the
+      // list loads, when nobody is free (then it offers the invite link),
+      // or after a failed load (then it offers Retry). Open spots open it too.
+      const findBtn = el('button', 'btn btn-primary reconnect-find-btn', `<span class="rl-find-label">${rcIcon('userPlus')}Invite teammates</span>`)
       findBtn.type = 'button'
-      findBtn.disabled = true
       primaryHost.appendChild(findBtn)
-      const inviteMsg = el('div', 'reconnect-row-msg')
-      primaryHost.appendChild(inviteMsg)
-
+      let loaded = null
+      openPicker = () => openInviteDrawer({
+        d, res, mission: m, need, pending, preload: loaded,
+        onChanged: (o) => { if (!o?.quiet) refresh(); else setTimeout(refresh, 600) },
+      })
+      findBtn.onclick = openPicker
       call('getInviteCandidates', { agentNo: me, districtId: d.id }).then((res2) => {
-        if (!findBtn.isConnected) return
-        if (!res2?.success) {
-          findBtn.disabled = false
-          findBtn.onclick = () => refresh()
-          findBtn.textContent = "Couldn't load — try again"
-          return
+        if (!findBtn.isConnected || !res2?.success) return
+        loaded = res2
+        const n = res2.candidates?.length || 0
+        const onlineCount = (res2.candidates || []).filter((c) => c.online).length
+        if (n) findBtn.innerHTML = `<span class="rl-find-label">${rcIcon('userPlus')}Invite teammates</span><small>${n} can join${onlineCount ? ` · ${onlineCount} online` : ''}</small>`
+        // Home Base: people sitting alone in their own team, one tap away.
+        if (d.wardId === 'relay-zero' || d.id === 'relay-zero-hq') {
+          const card = suggestionCard({ d, res2, onChanged: (o) => { if (!o?.quiet) refresh(); else setTimeout(refresh, 600) } })
+          if (card) primaryHost.insertBefore(card, findBtn)
         }
-        if (!res2.candidates?.length) {
-          findBtn.remove()
-          // Nobody to pick: no "tap Find teammates", and open seats aren't buttons.
-          nextBlock.querySelector('p')?.remove()
-          for (const b of seatsHost.querySelectorAll('[data-seat-invite]')) {
-            b.disabled = true
-            b.querySelector('b').textContent = 'Open'
-            b.querySelector('small').textContent = 'spot'
-          }
-          const emptyCopy = {
-            agents_still_on_home_base: `${res2.stillOnHomeBase} ${res2.stillOnHomeBase === 1 ? 'agent is' : 'agents are'} still at Home Base. They can join after reaching this district.`,
-            no_matching_agents: 'Nobody else has this ReConnect goal here yet.',
-            everyone_completed: 'Everyone else with this goal has already completed it.',
-            everyone_busy: 'Compatible agents are already teamed up or answering another invite.',
-            nobody_active: `Nobody free here has opened ReConnect and streamed in the last ${INVITE_ACTIVE_DAYS} days.`,
-            // Mixed-district team: every free agent belongs to a seat type the team has already filled.
-            no_free_helper: `Your team still needs its recruit from ${res.config?.seats?.helperFrom || 'Home Base'}, and nobody there is free right now.`,
-            no_free_local: `Your ${res.config?.seats?.helperFrom || 'Home Base'} seat is filled. You still need another agent from this district, and nobody here is free yet.`,
-          }[res2.emptyReason] || "Nobody's free to invite right now."
-          primaryHost.insertBefore(el('p', 'muted reconnect-empty-reason', emptyCopy), inviteMsg)
-
-          const alertBtn = el('button', 'btn btn-ghost reconnect-alert-toggle',
-            res2.alertActive ? '🔔 Partner alert is on' : '🔔 Tell me when someone is free')
-          alertBtn.onclick = async () => {
-            alertBtn.disabled = true
-            const active = !res2.alertActive
-            const r = await call('setReconnectMatchAlert', { agentNo: me, districtId: d.id, active })
-            if (!r.success) { alertBtn.disabled = false; inviteMsg.textContent = reconnectError(r.error); return }
-            res2.alertActive = active
-            alertBtn.disabled = false
-            alertBtn.className = 'btn btn-ghost reconnect-alert-toggle'
-            alertBtn.textContent = active ? '🔔 Partner alert is on' : '🔔 Tell me when someone is free'
-            toast(active ? "We'll ring the bell when a partner is available." : 'Partner alert turned off')
-          }
-          primaryHost.insertBefore(alertBtn, inviteMsg)
-          return
-        }
-        const n = res2.candidates.length
-        const onlineCount = res2.candidates.filter((c) => c.online).length
-        findBtn.disabled = false
-        findBtn.innerHTML = `<span class="rl-find-label">${rcIcon('userPlus')}Find teammates</span><small>${n} free here${onlineCount ? ` · ${onlineCount} online` : ''}</small>`
-        openPicker = () => showOverlay(teammatePicker(d, res, res2, {
-          open: need - pending.length, pendingNames: pending.map((p) => p.codename), onInvited: refresh,
-        }))
-        findBtn.onclick = openPicker
       })
     }
   }

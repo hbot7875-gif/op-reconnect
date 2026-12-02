@@ -1,7 +1,8 @@
 import { el, hideOverlay, toast } from './state.js'
 import { call } from './api.js'
 import { getAgentNo } from './session.js'
-import { CHAT_WARNING, selectionProblem, captionSuggestions, questLinkPayload, publicQuest } from '../supabase/functions/op-reconnect/lib/quest-share-rules.js'
+import { CHAT_WARNING, selectionProblem, questLinkPayload, publicQuest } from '../supabase/functions/op-reconnect/lib/quest-share-rules.js'
+import { questShareText } from '../supabase/functions/op-reconnect/lib/quest-invite-rules.js'
 import { questLayout, QUEST_FONTS } from '../supabase/functions/op-reconnect/lib/quest-share-layout.js'
 import { drawQuestPostcard } from './quest-postcard.js'
 import { previewPngBase64 } from './share-card-kit.js'
@@ -44,9 +45,8 @@ export function questShareSheet(districtId, options={}) {
   include.append(check,document.createTextNode(' Include chat moment'));sheet.append(include)
   const warning=node('p','quest-share-warning',CHAT_WARNING);warning.hidden=!draft.includeChat;sheet.append(warning)
   const picker=node('div','quest-share-picker');picker.hidden=!draft.includeChat;sheet.append(picker)
-  const captionLabel=node('label','quest-share-caption-label','Caption');const caption=node('textarea','ob-input');caption.id='quest-share-caption';caption.maxLength=1200;caption.rows=3;captionLabel.htmlFor=caption.id
-  caption.setAttribute('aria-label','Caption');caption.value=draft.caption||'';sheet.append(captionLabel,caption)
-  const suggestions=node('div','quest-share-suggestions');sheet.append(suggestions)
+  const captionLabel=node('label','quest-share-caption-label','Message');const caption=node('textarea','ob-input');caption.id='quest-share-caption';caption.maxLength=1200;caption.rows=3;captionLabel.htmlFor=caption.id
+  caption.setAttribute('aria-label','Message');caption.value=draft.caption||'';sheet.append(captionLabel,caption)
   const status=node('p','quest-share-status');status.setAttribute('role','status');status.setAttribute('aria-live','polite');sheet.append(status)
   const actions=node('div','quest-share-actions')
   const share=node('button','btn btn-primary','SHARE'), story=node('button','btn btn-ghost','SHARE IMAGE / STORY'), copy=node('button','btn btn-ghost','COPY LINK')
@@ -88,13 +88,6 @@ export function questShareSheet(districtId, options={}) {
       label.append(input,content);picker.append(label)
       input.onchange=()=>{draft.ids=input.checked?[...draft.ids,m.id]:draft.ids.filter(id=>id!==m.id);invalidate();render()}
     }
-    suggestions.replaceChildren()
-    const pools=captionSuggestions(source.quest,messages.length>0)
-    const tabs=node('div','quest-share-categories'), choices=node('div','quest-share-caption-choices')
-    for(const [name,values] of Object.entries(pools)){
-      const tab=node('button','btn btn-ghost',name);tab.onclick=()=>{choices.replaceChildren();for(const value of values){const b=node('button','quest-share-caption-option',value);b.onclick=()=>{caption.value=value;draft.caption=value};choices.append(b)}};tabs.append(tab)
-    }
-    suggestions.append(tabs,choices)
     for(const b of buttons)b.disabled=busy||!!selectionError
   }
   caption.oninput=()=>{draft.caption=caption.value}
@@ -154,7 +147,8 @@ export function questShareSheet(districtId, options={}) {
     const result=await loadingSource
     if(!result?.success){status.textContent=result?.error||'Could not load Quest.';const retry=node('button','btn btn-ghost','Retry');retry.onclick=()=>{retry.remove();load()};status.append(retry);return}
     source=result
-    if(draft.caption===null){draft.caption=Object.values(captionSuggestions(source.quest,false))[0]?.[0]||'';caption.value=draft.caption}
+    // Facts only: place, progress, spots. The player can still edit it.
+    if(draft.caption===null){draft.caption=questShareText(source.quest);caption.value=draft.caption}
     render()
   }
   load()

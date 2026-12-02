@@ -51,6 +51,7 @@ import { renderLibBattle, teardownLibBattle } from './screen-lib-battle.js'
 import { checkForLibPopup } from './love-is-blind-city.js'
 import { teardownCompactHud, refreshCompactHud } from './compact-hud.js'
 import { rememberDistrictLink, takeDistrictLink, withoutDistrictLink, focusQuestPanel } from './share-deeplink.js'
+import { inviteFromSearch, rememberInvite as rememberQuestInvite, inviteToOpen, forgetInvite, withoutInvite } from './quest-invite-link.js'
 
 const $ = (id) => document.getElementById(id)
 
@@ -66,6 +67,11 @@ try {
     if (clean) history.replaceState(history.state, '', clean)
   }
 } catch { /* no storage: the game opens on the City as usual */ }
+
+// A Quest invite link (/game?invite=<id>, from /share/quest/<id>): kept in
+// the address and in this browser until the agent joins, saves or puts it
+// aside (quest-invite-link.js), so sign-up and a browser switch don't lose it.
+try { const id = inviteFromSearch(location.search); if (id) rememberQuestInvite(id, localStorage) } catch { /* no storage */ }
 
 function show(id) {
   for (const s of ['auth', 'loading', 'onboarding', 'game']) $(s).hidden = s !== id
@@ -353,8 +359,26 @@ async function refresh() {
   openSharedDistrict(res)
 }
 
+/** A Quest invite to answer: from the address, this browser, or the
+ *  account (opened on another browser or phone). Once per tab session. */
+async function openPendingInvite(state) {
+  let id = null
+  try { id = inviteToOpen({ search: location.search, local: localStorage, session: sessionStorage, accountInvite: state.questInvite }) } catch { id = null }
+  if (!id) return false
+  const { openQuestInvite } = await import('./quest-invite-sheet.js')
+  openQuestInvite(id, {
+    onDone: () => {
+      try { forgetInvite(localStorage) } catch { /* no storage */ }
+      const clean = withoutInvite(location.href)
+      if (clean) history.replaceState(history.state, '', clean)
+    },
+  })
+  return true
+}
+
 /** A shared Quest link remembered at boot: open its district, once. */
 function openSharedDistrict(state) {
+  openPendingInvite(state).catch(() => {})
   try {
     const link = takeDistrictLink(state, sessionStorage)
     if (link) {

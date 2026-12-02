@@ -17,9 +17,9 @@ test('all native payloads retain one URL and reaction only',()=>{
   for(const title of ['District','Red Zone','Badge','Quest'])assert.deepEqual(shareLinkPayload(title,`look 😭 ${url} ${url}`,url),{title,text:'look 😭',url})
 })
 test('Quest callouts distinguish full, reserved, open and complete without fake playback',()=>{
-  assert.equal(questCallout({availableSeats:1}),'come stream with us ↗')
-  assert.equal(questCallout({availableSeats:0}),'stream along with us ↗')
-  assert.equal(questCallout({complete:true,availableSeats:0}),'we actually did it 😭')
+  assert.equal(questCallout({availableSeats:1}),'1 spot open')
+  assert.equal(questCallout({availableSeats:0}),'Team full')
+  assert.equal(questCallout({complete:true,availableSeats:0}),'Quest complete')
   for(const q of [{availableSeats:0},{availableSeats:1},{complete:true,availableSeats:0}]){
     const l=questLayout({...q,title:'My You / Still With You',countingType:'pooled',progress:372,target:500,joined:6,capacity:6,messages:[]})
     assert.ok(l.ops.some(o=>o.x>700));assert.ok(!l.ops.some(o=>/TEAM FULL|ARMY STREAMING/.test(o.text)))

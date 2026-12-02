@@ -234,7 +234,7 @@ export function renderHud(container, state) {
   const chestSignal = hasUnseenGroupChests(state?.vma) ? 1 : 0
   const teamChat = reconnectTeamChat(state)
   const helpSignal = (state?.help?.replyUnread || 0) + (state?.help?.inboxOpen || 0)
-  const signalCount = invites.length + reconnectAlerts.length + unreadTotal + backupSignal + chestSignal + (teamChat?.unread || 0) + helpSignal
+  const signalCount = invites.length + reconnectAlerts.length + unreadTotal + backupSignal + chestSignal + (teamChat?.unread || 0) + helpSignal + (state.savedInviteAlert ? 1 : 0)
   // The sticky ReConnect banner was removed everywhere (2026-11-08): the
   // quest card carries the status, and unread Team Chat messages count on
   // the bell (reconnectTeamChat) as well as the card's Team Chat button.
@@ -420,7 +420,34 @@ function invitesSheet(state) {
   const teamChat = reconnectTeamChat(state)
   const helpReplies = state?.help?.replyUnread || 0
   const helpOpen = state?.help?.inboxOpen || 0
-  if (!invites.length && !alerts.length && !unreadSignals.length && !backupNew && !chestsNew && !teamChat && !helpReplies && !helpOpen) {
+  // A saved invite whose team (or another team there) has a spot now.
+  const savedAlert = state.savedInviteAlert || null
+  if (savedAlert) {
+    const block = el('div', 'bd-block')
+    block.innerHTML = `
+      <div class="bd-block-head">${esc(savedAlert.districtName)} has a spot</div>
+      <p class="muted invite-body">${savedAlert.kind === 'saved' ? 'The team you saved' : 'Another team there'} · ${savedAlert.openSpots} open</p>
+    `
+    const actions = el('div', 'invite-actions')
+    const view = el('button', 'btn btn-primary', 'View')
+    view.onclick = async () => {
+      hideOverlay()
+      call('dismissSavedInviteAlert', { agentNo: getAgentNo() }).catch(() => {})
+      state.savedInviteAlert = null
+      const { openQuestInvite } = await import('./quest-invite-sheet.js')
+      openQuestInvite(savedAlert.shareId)
+    }
+    const later = el('button', 'btn btn-ghost', 'Later')
+    later.onclick = () => {
+      call('dismissSavedInviteAlert', { agentNo: getAgentNo() }).catch(() => {})
+      state.savedInviteAlert = null
+      hideOverlay(); setState(state)
+    }
+    actions.append(view, later)
+    block.appendChild(actions)
+    sheet.appendChild(block)
+  }
+  if (!savedAlert && !invites.length && !alerts.length && !unreadSignals.length && !backupNew && !chestsNew && !teamChat && !helpReplies && !helpOpen) {
     sheet.appendChild(el('p', 'muted', "No messages, invites or partner alerts. If another agent signals you, it shows up here."))
   }
 
@@ -566,15 +593,20 @@ function invitesSheet(state) {
     const row = el('div', 'bd-block')
     row.innerHTML = `
       <div class="bd-block-head">${esc(inv.districtName)}</div>
-      <p class="muted invite-body">${esc(inv.fromCodename)} invited you to help restore this district.</p>
+      <p class="muted invite-body">${esc(inv.fromCodename)} invited you to ${inv.needsStart ? 'start this district and join their team' : 'help restore this district'}.</p>
     `
     const actions = el('div', 'invite-actions')
     const accept = el('button', 'btn btn-primary', 'Accept')
     const decline = el('button', 'btn btn-ghost', 'Decline')
     const respond = async (accepted) => {
+      // Invited while between districts: accepting also starts the district,
+      // so it is said plainly first (one transaction on the server).
+      if (accepted && inv.needsStart && !window.confirm(`Start ${inv.districtName} and join?
+
+It becomes your district and its 7-day clock starts now.`)) return
       accept.disabled = true
       decline.disabled = true
-      const res = await call('respondReconnectInvite', { agentNo: getAgentNo(), districtId: inv.districtId, accept: accepted })
+      const res = await call('respondReconnectInvite', { agentNo: getAgentNo(), districtId: inv.districtId, accept: accepted, start: accepted && !!inv.needsStart })
       if (!res.success) {
         toast(res.error || "Couldn't reach that invite")
         accept.disabled = false

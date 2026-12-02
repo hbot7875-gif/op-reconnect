@@ -109,5 +109,6 @@ export function shareLinkPayload(title,caption,url) {
 }
 
 export function questCallout(q) {
-  return q.complete?'we actually did it 😭':q.availableSeats>0?'come stream with us ↗':'stream along with us ↗'
+  // Facts, not captions (Dec 2026): what the team needs, or that it is done.
+  return q.complete?'Quest complete':q.availableSeats>0?`${q.availableSeats} spot${q.availableSeats===1?'':'s'} open`:'Team full'
 }

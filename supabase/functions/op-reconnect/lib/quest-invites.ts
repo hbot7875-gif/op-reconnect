@@ -228,6 +228,9 @@ export async function resolveQuestInvite(supabase: SupabaseDB, content: GameCont
   return {
     success: true, state, quest, live: publicLive(live),
     district: { id: district.id, name: district.ward_id === 'relay-zero' ? 'Home Base' : district.name, wardId: district.ward_id },
+    wardName: content.wards.find((w: any) => w.id === district.ward_id)?.name || null,
+    // Restoring the first district (a new agent): this invite's district opens after it.
+    firstDistrict: busy ? !!busy.is_tutorial : false,
     completedAt: done?.completedAt || null,
     busy: busy ? { id: busy.id, name: busy.ward_id === 'relay-zero' ? 'Home Base' : busy.name, wardId: busy.ward_id } : null,
     requirement,

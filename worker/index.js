@@ -1,4 +1,5 @@
-import { publicSnapshot, questProgressLabel, questCallout } from '../supabase/functions/op-reconnect/lib/quest-share-rules.js'
+import { publicSnapshot, publicQuest, questProgressLabel, questCallout } from '../supabase/functions/op-reconnect/lib/quest-share-rules.js'
+import { questShareLines } from '../supabase/functions/op-reconnect/lib/quest-invite-rules.js'
 const API = 'https://lcvmwlioqpyaprxicdfl.supabase.co/functions/v1/op-reconnect'
 const SITE = 'https://hopetrackers.org'
 const ID_RE = /^[A-Za-z0-9_-]{22}$/
@@ -18,6 +19,42 @@ async function snapshot(id) {
   if (!response.ok) return null
   const body = await response.json()
   return body?.success ? publicSnapshot(body.snapshot) : null
+}
+
+
+/** The live invite behind a Quest link: the frozen share plus the team's
+ *  identity-free state right now (getQuestInvite). Null when unknown. */
+async function questInvite(id) {
+  const response = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'getQuestInvite', id }) })
+  if (!response.ok) return null
+  const body = await response.json()
+  return body?.success ? { quest: publicQuest(body.quest || {}), live: body.live || null } : null
+}
+
+/** Link-preview text from what is true now: the team's live numbers when
+ *  the link knows its team, else the numbers it was shared with. */
+export function questInviteMeta(invite) {
+  const q = invite.quest, live = invite.live
+  const now = live ? { ...q, progress: live.progress, target: live.target, availableSeats: live.openSpots, complete: live.status === 'complete',
+    streamsDone: live.streamsDone, codes: live.codes } : q
+  const lines = questShareLines(now)
+  if (live && live.status !== 'open' && live.status !== 'complete') lines[2] = 'Invite ended'
+  return { title: lines[0], description: lines.slice(1).join(' · ') }
+}
+
+/** The public invite page: the built quest-invite.html with its preview tags
+ *  and live data filled in. Null if the page isn't in the build. */
+export function questInvitePage(template, invite, id) {
+  if (!template || !template.includes('<!--QI_HEAD-->')) return null
+  const { title, description } = questInviteMeta(invite)
+  const url = `${SITE}/share/quest/${id}`, image = `${SITE}/share/image/${id}.png`
+  const head = `<meta name="description" content="${escapeHtml(description)}"><meta property="og:type" content="website"><meta property="og:site_name" content="ReConnect · HopeTrackers"><meta property="og:title" content="${escapeHtml(title)}"><meta property="og:description" content="${escapeHtml(description)}"><meta property="og:url" content="${url}"><meta property="og:image" content="${image}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="${escapeHtml(`${title}. ${description}`)}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${escapeHtml(title)}"><meta name="twitter:description" content="${escapeHtml(description)}"><meta name="twitter:image" content="${image}"><link rel="canonical" href="${url}">`
+  // JSON inside a script element: "<" is escaped so no value can close it.
+  const data = JSON.stringify({ success: true, quest: invite.quest, live: invite.live }).replace(/</g, String.fromCharCode(92) + 'u003c')
+  return template
+    .replace('<title>ReConnect Quest</title>', `<title>${escapeHtml(title)}</title>`)
+    .replace('<!--QI_HEAD-->', head)
+    .replace('<!--QI_DATA-->', `<script type="application/json" id="qi-data">${data}</script>`)
 }
 
 export function questLanding(snap, id) {
@@ -101,6 +138,18 @@ async function route(request, env) {
   const url = new URL(request.url)
   const pageMatch = url.pathname.match(/^\/share\/(district|red-zone|quest|city|badge)\/([A-Za-z0-9_-]{22})\/?$/)
   if (pageMatch) {
+    // A Quest link is a live invitation: the page reads the team's state now
+    // (30 s cache), even when Instagram or X keeps an older preview image.
+    if (pageMatch[1] === 'quest') {
+      const invite = await questInvite(pageMatch[2]).catch(() => null)
+      if (invite) {
+        // Extensionless: the asset server 307s "/quest-invite.html" to this
+        // (default html_handling), and a redirect is not .ok here.
+        const templateRes = await env.ASSETS.fetch(new Request(new URL('/quest-invite', url), { method: 'GET' })).catch(() => null)
+        const html = templateRes?.ok ? questInvitePage(await templateRes.text(), invite, pageMatch[2]) : null
+        if (html) return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=30', 'X-Robots-Tag': 'noindex, nofollow' } })
+      }
+    }
     const snap = await snapshot(pageMatch[2])
     const expected = snap?.kind === 'badge' ? 'badge' : snap?.kind === 'city_bomb' ? 'city' : snap?.kind === 'quest' ? 'quest' : snap?.kind === 'district' ? 'district' : snap ? 'red-zone' : null
     if (!snap || expected !== pageMatch[1]) return new Response('Share not found', { status: 404, headers: { 'Cache-Control': 'no-store' } })

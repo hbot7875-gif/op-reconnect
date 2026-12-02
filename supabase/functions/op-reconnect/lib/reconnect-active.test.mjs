@@ -49,8 +49,8 @@ test('wiring: filtered on the server, fails open, and the panel explains a short
   const startable = src.slice(src.indexOf('export async function startableCandidates'), src.indexOf('export async function getInviteReasons'))
   assert.match(startable, /inviteActivity\(supabase, fits\)/)
   assert.match(startable, /\(\{ agentNo: a, streamedDaysAgo: activity\?\.get\(a\)\?\.streamedDaysAgo \?\? null \}\)/)
-  const ui = read('../../../../js/screen-district.js')
-  assert.match(ui, /nobody_active: /)
-  assert.match(ui, /'Showing recently active ARMYs'/)
-  assert.doesNotMatch(ui, /res2\.hiddenInactive/, 'no count of inactive agents')
+  // The drawer explains a short list with counts behind "Why?", never names.
+  const ui = read('../../../../js/invite-drawer.js')
+  assert.match(ui, /if \(r\.inactive\) rows\.push\(\[r\.inactive, /)
+  assert.doesNotMatch(ui, /lastSeen|last_seen/, 'no last-seen time in the drawer')
 })

@@ -1,0 +1,56 @@
+/* Public Quest invite page (/share/quest/<id>). The game's own palette and
+   type, on its own small sheet: this page loads nothing else of the game. */
+:root {
+  color-scheme: dark;
+  --bg: #0b0a12; --surface: #13111e; --raised: #1a1727;
+  --line: rgba(255,255,255,.09); --line-2: rgba(255,255,255,.16);
+  --text: #ece9f2; --muted: #a39db6; --dim: #85809a;
+  --purple: #8b5cf6; --purple-lt: #a78bfa; --purple-soft: rgba(139,92,246,.14);
+  --gold: #e4c27a; --green: #34d17c;
+  --disp: 'Orbitron', 'Segoe UI', sans-serif;
+  --mono: 'Share Tech Mono', ui-monospace, monospace;
+  --body: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 var(--body); }
+.qi-page {
+  max-width: 560px; margin: 0 auto; display: grid; gap: 14px;
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(28px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+.qi-loading { color: var(--muted); text-align: center; padding: 40px 0; }
+.qi-hero { position: relative; border-radius: 20px; overflow: hidden; border: 1px solid var(--line); min-height: 230px; display: grid; align-content: end; background: var(--surface); }
+.qi-hero .qi-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.qi-hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(11,10,18,0) 30%, rgba(11,10,18,.94)); }
+.qi-hero-copy { position: relative; z-index: 1; padding: 16px; display: grid; gap: 4px; }
+.qi-eyebrow { font: 11px var(--mono); letter-spacing: 1.4px; text-transform: uppercase; color: #cdbdff; }
+.qi-hero h1, .qi-gone h1 { font: 800 26px/1.08 var(--disp); margin: 0; letter-spacing: .3px; text-wrap: balance; }
+.qi-hero p { margin: 0; color: #ddd6ee; font-size: 13.5px; }
+.qi-status { display: flex; align-items: center; gap: 8px; font: 12.5px var(--mono); letter-spacing: .3px; color: var(--green); }
+.qi-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex: none; }
+.qi-status.is-live .qi-dot { animation: qi-blink 2s ease-in-out infinite; }
+.qi-status.is-gold { color: var(--gold); }
+.qi-status.is-muted { color: var(--muted); }
+@keyframes qi-blink { 50% { opacity: .35; } }
+.qi-bar { height: 6px; border-radius: 3px; background: rgba(255,255,255,.07); overflow: hidden; }
+.qi-bar i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--purple), var(--purple-lt)); box-shadow: 0 0 10px rgba(167,139,250,.5); }
+.qi-bar.is-done i { background: var(--green); box-shadow: none; }
+.qi-seats { display: flex; align-items: center; gap: 5px; }
+.qi-seats i { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--muted); }
+.qi-seats i.on { background: var(--purple-lt); border-color: var(--purple-lt); }
+.qi-seats span { margin-left: 6px; font-size: 12.5px; color: var(--muted); }
+.qi-facts { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 8px; }
+.qi-facts li { display: grid; grid-template-columns: 18px 1fr; gap: 10px; font-size: 13.5px; color: #d6d1e2; }
+.qi-facts svg { width: 16px; height: 16px; margin-top: 2px; fill: none; stroke: var(--purple-lt); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.qi-actions { display: grid; gap: 8px; margin-top: 4px; }
+.qi-btn { display: flex; justify-content: center; align-items: center; min-height: 46px; border-radius: 12px; font: 600 15px var(--body); text-decoration: none; color: var(--text); }
+.qi-btn.primary { background: linear-gradient(180deg, #9a6cff, var(--purple)); color: #fff; box-shadow: 0 6px 18px rgba(139,92,246,.35), inset 0 1px 0 rgba(255,255,255,.2); }
+.qi-btn.ghost { border: 1px solid var(--line-2); background: rgba(255,255,255,.04); }
+.qi-btn:focus-visible { outline: 2px solid var(--purple-lt); outline-offset: 2px; }
+.qi-inapp { display: grid; gap: 6px; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; font-size: 12.5px; color: var(--muted); }
+.qi-inapp a { color: var(--purple-lt); font-weight: 600; text-decoration: none; }
+.qi-inapp em { font-style: normal; color: var(--text); }
+.qi-foot { margin: 0; text-align: center; font: 10.5px var(--mono); letter-spacing: 1px; color: var(--dim); text-transform: uppercase; }
+.qi-brand { margin: 0; text-align: center; font: 11px var(--mono); color: var(--dim); }
+.qi-gone { display: grid; gap: 10px; text-align: center; padding: 48px 0; }
+.qi-gone p { color: var(--muted); margin: 0; }
+@media (prefers-reduced-motion: reduce) { .qi-status.is-live .qi-dot { animation: none; } }

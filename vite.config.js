@@ -94,6 +94,9 @@ export default defineConfig({
         // index = the public landing page; game = the game itself.
         index: resolve(__dirname, 'index.html'),
         game: resolve(__dirname, 'game.html'),
+        // Public Quest invite page: the worker serves it at /share/quest/<id>
+        // with the link preview tags and live data filled in (worker/index.js).
+        questInvite: resolve(__dirname, 'quest-invite.html'),
         botz: resolve(__dirname, 'botz.html'),
         // Site-owner-only tool (catalog refresh, Spotify connect) — added
         // when candy-star-admin.html was written, but never added HERE, so

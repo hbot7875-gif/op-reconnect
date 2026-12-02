@@ -205,6 +205,12 @@ function paintSections(body, state) {
         : 'Freeze your district, ARMY Bomb and streak for 3–14 days.',
       onClick: () => showOverlay(leaveSheet(getState() || state)),
     },
+    // ReConnect invites saved for the next district: see and remove them.
+    {
+      icon: 'bookmark', name: 'Saved invites', value: '',
+      body: 'Quest invites kept for when you can join.',
+      onClick: () => import('./quest-invite-sheet.js').then((m) => m.openSavedInvites()),
+    },
   ]))
 
   // Presence privacy hides only the player-facing green dot/count. The

@@ -8684,6 +8684,132 @@ select.rc-multi-native {
 .help-intro .help-intro-later { width: 100%; margin-top: 6px; }
 .help-intro h3[tabindex="-1"]:focus { outline: none; }
 
+/* Quest invitations (Dec 2026): the invite drawer, the Home Base "also
+   waiting" card, and the in-game invite sheet a shared link opens. Same
+   lobby tokens: compact rows, line icons, one primary action. */
+.rl-find-label { display: inline-flex; align-items: center; gap: 8px; }
+.rl-find-label .rl-i { width: 17px; height: 17px; }
+.reconnect-find-btn small { display: block; margin-top: 2px; font-size: 11px; font-weight: 500; opacity: .8; }
+button.rl-seat.is-empty { transition: border-color .18s, background .18s, transform .12s; }
+button.rl-seat.is-empty .rl-avatar { color: var(--purple-lt); background: rgba(139,92,246,.12); }
+button.rl-seat.is-empty:hover, button.rl-seat.is-empty:focus-visible { border-color: rgba(167,139,250,.6); background: rgba(139,92,246,.06); }
+button.rl-seat.is-empty:active { transform: scale(.97); }
+
+.rl-invite .btn-small, .rl-suggest .btn-small, .qi-sheet .btn-small { width: auto; min-height: 34px; margin: 0; padding: 6px 14px; font-size: 12.5px; flex: none; }
+.rl-invite .btn-link, .qi-sheet .btn-link { width: auto; margin: 0; padding: 6px 4px; border: 0; background: none; color: var(--purple-lt); font: 600 13px var(--body); cursor: pointer; }
+.btn.is-sent { display: inline-flex; align-items: center; gap: 5px; border: 1px solid rgba(52,209,124,.35); background: rgba(52,209,124,.08); color: #34d17c; animation: rl-sent .3s ease-out; }
+.btn.is-sent .rl-i { width: 14px; height: 14px; }
+@keyframes rl-sent { from { transform: scale(.92); opacity: .4; } to { transform: none; opacity: 1; } }
+
+.rl-inv-head { display: flex; align-items: center; gap: 10px; padding-right: 34px; margin-bottom: 10px; }
+.rl-inv-head h3 { margin: 0; }
+.rl-pill { padding: 3px 10px; border-radius: 999px; background: rgba(139,92,246,.14); color: var(--purple-lt); font-family: var(--mono); font-size: 10.5px; letter-spacing: .4px; white-space: nowrap; }
+.rl-inv-body { display: grid; gap: 10px; }
+.rl-inv-loading { margin: 6px 0; color: var(--muted); font-size: 13px; }
+.rl-inv-loading::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 8px; border: 2px solid var(--purple-lt); border-right-color: transparent; border-radius: 50%; vertical-align: -1px; animation: rl-spin .8s linear infinite; }
+@keyframes rl-spin { to { transform: rotate(360deg); } }
+.rl-inv-list { display: grid; gap: 2px; max-height: 46vh; overflow-y: auto; }
+.rl-inv-row { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 8px 2px; border-bottom: 1px solid rgba(255,255,255,.05); animation: rl-row-in .22s ease-out backwards; }
+.rl-inv-row:last-child { border-bottom: 0; }
+.rl-inv-row > div { display: grid; min-width: 0; }
+.rl-inv-row b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.rl-inv-row > div > span { color: var(--muted); font-size: 12px; }
+.rl-inv-row em { font-style: normal; font-family: var(--mono); font-size: 10.5px; color: var(--gold); letter-spacing: .4px; }
+.rl-inv-av { position: relative; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: rgba(139,92,246,.22); color: #e6dcff; font-family: var(--disp); font-size: 14px; }
+.rl-inv-av.on::after { content: ""; position: absolute; right: -1px; bottom: -1px; width: 10px; height: 10px; border-radius: 50%; background: #34d17c; border: 2px solid var(--surface); }
+.rl-inv-row.is-pending .rl-inv-av { background: transparent; border: 1.5px dashed var(--purple-lt); color: var(--purple-lt); }
+.rl-tag { font-style: normal; color: var(--purple-lt); }
+@keyframes rl-row-in { from { opacity: 0; transform: translateY(4px); } }
+.rl-inv-empty { display: grid; grid-template-columns: 40px 1fr; gap: 12px; align-items: center; padding: 12px; border: 1px dashed rgba(255,255,255,.12); border-radius: 14px; }
+.rl-inv-empty > span { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: rgba(139,92,246,.12); color: var(--purple-lt); }
+.rl-inv-empty > span .rl-i { width: 20px; height: 20px; }
+.rl-inv-empty b { display: block; font-size: 14px; }
+.rl-inv-empty small { color: var(--muted); font-size: 12.5px; line-height: 1.4; }
+.rl-inv-share { display: inline-flex; justify-content: center; align-items: center; gap: 8px; margin: 0; }
+.rl-inv-share .rl-i { width: 16px; height: 16px; }
+.rl-inv-error { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 12px; background: rgba(248,113,113,.08); color: #fca5a5; font-size: 13px; }
+.rl-inv-error > span { flex: 1; }
+.rl-inv-error .rl-i { width: 16px; height: 16px; flex: none; }
+.rl-inv-link { display: grid; grid-template-columns: 34px 1fr 16px; align-items: center; gap: 10px; width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 14px; background: rgba(255,255,255,.03); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.rl-inv-link:hover, .rl-inv-link:focus-visible { border-color: rgba(167,139,250,.5); outline: none; }
+.rl-inv-link b { display: block; font-size: 13.5px; }
+.rl-inv-link small { color: var(--muted); font-size: 12px; }
+.rl-inv-link > .rl-i { width: 16px; height: 16px; color: var(--muted); }
+.rl-inv-ic { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: rgba(139,92,246,.14); color: var(--purple-lt); }
+.rl-inv-ic .rl-i { width: 16px; height: 16px; }
+.rl-why { border-top: 1px solid rgba(255,255,255,.06); padding-top: 6px; }
+.rl-why summary { display: flex; align-items: center; gap: 6px; list-style: none; cursor: pointer; color: var(--muted); font-size: 12.5px; padding: 4px 0; }
+.rl-why summary::-webkit-details-marker { display: none; }
+.rl-why summary .rl-i { width: 14px; height: 14px; transition: transform .18s; }
+.rl-why[open] summary .rl-i { transform: rotate(180deg); }
+.rl-why-rows { display: grid; gap: 6px; padding: 4px 0 2px; }
+.rl-why-rows > div { display: grid; grid-template-columns: 30px 1fr; gap: 8px; align-items: baseline; font-size: 12.5px; color: var(--muted); }
+.rl-why-rows em { font-style: normal; text-align: right; font-family: var(--disp); font-size: 14px; color: var(--text); }
+.rl-why-rows p { margin: 0; font-size: 12.5px; color: var(--muted); }
+.rl-inv-toggle { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 2px; font-size: 13px; color: var(--muted); }
+.rl-inv-toggle input { width: 18px; height: 18px; accent-color: var(--purple); }
+
+.rl-suggest { display: grid; gap: 2px; margin: 0 0 10px; padding: 10px 12px 6px; border: 1px solid rgba(139,92,246,.28); border-radius: 14px; background: rgba(139,92,246,.05); }
+.rl-suggest.is-invited { border-color: rgba(52,209,124,.35); background: rgba(52,209,124,.05); }
+.rl-suggest-h { font-family: var(--mono); font-size: 10px; letter-spacing: .7px; text-transform: uppercase; color: var(--purple-lt); }
+.rl-suggest.is-invited .rl-suggest-h { color: #34d17c; }
+.rl-suggest .reconnect-row-msg:empty { display: none; }
+
+.qi-sheet { display: grid; gap: 12px; }
+.qi-sheet .qi-loading { margin: 18px 0; text-align: center; color: var(--muted); }
+.qi-sheet .qi-hero { position: relative; display: grid; align-content: end; min-height: 150px; border: 1px solid var(--border); border-radius: 16px; overflow: hidden; background: var(--surface); animation: qi-fade .3s ease-out; }
+.qi-sheet .qi-hero .qi-art { position: absolute; inset: 0; width: 100%; height: 100%; }
+.qi-sheet .qi-hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(11,10,18,0) 25%, rgba(11,10,18,.92)); }
+.qi-sheet .qi-hero-copy { position: relative; z-index: 1; display: grid; gap: 2px; padding: 12px 14px; }
+.qi-sheet .qi-eyebrow { font-family: var(--mono); font-size: 10px; letter-spacing: 1.2px; text-transform: uppercase; color: #cdbdff; }
+.qi-sheet .qi-hero h3 { margin: 0; font-family: var(--disp); font-size: 21px; line-height: 1.12; }
+.qi-sheet .qi-hero p { margin: 0; color: #ddd6ee; font-size: 12.5px; }
+@keyframes qi-fade { from { opacity: 0; } }
+.qi-live { display: flex; align-items: center; gap: 8px; margin: 0; font-family: var(--mono); font-size: 12px; color: #34d17c; }
+.qi-live i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; animation: qi-blink 2s ease-in-out infinite; }
+@keyframes qi-blink { 50% { opacity: .35; } }
+.qi-q { margin: 2px 0 0; font-family: var(--disp); font-size: 17px; }
+.qi-confirm { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.qi-confirm li { display: grid; grid-template-columns: 18px 1fr; gap: 10px; font-size: 13.5px; color: var(--text); }
+.qi-confirm .rl-i { width: 16px; height: 16px; margin-top: 2px; color: var(--purple-lt); }
+.qi-state { display: grid; grid-template-columns: 22px 1fr; gap: 10px; align-items: start; padding: 12px; border: 1px solid var(--border); border-radius: 14px; }
+.qi-state .rl-i { width: 18px; height: 18px; margin-top: 1px; }
+.qi-state b { display: block; font-size: 14.5px; }
+.qi-state span { color: var(--muted); font-size: 12.5px; }
+.qi-state.is-ok { border-color: rgba(52,209,124,.3); }
+.qi-state.is-ok .rl-i { color: #34d17c; }
+.qi-state.is-gold { border-color: rgba(217,173,95,.35); }
+.qi-state.is-gold .rl-i { color: var(--gold); }
+.qi-state.is-purple { border-color: rgba(139,92,246,.4); }
+.qi-state.is-purple .rl-i { color: var(--purple-lt); }
+.qi-state.is-muted .rl-i, .qi-state.is-error .rl-i { color: var(--muted); }
+.qi-state.is-error { border-color: rgba(248,113,113,.3); }
+.qi-sheet .qi-bar { height: 5px; border-radius: 3px; background: rgba(255,255,255,.07); overflow: hidden; }
+.qi-sheet .qi-bar i { display: block; height: 100%; background: var(--purple-lt); }
+.qi-actions { display: grid; gap: 8px; }
+.qi-actions .btn { display: inline-flex; justify-content: center; align-items: center; gap: 8px; margin: 0; }
+.qi-actions .btn .rl-i { width: 16px; height: 16px; }
+.qi-msg { margin: 0; color: #fca5a5; font-size: 13px; text-align: center; }
+.qi-msg:empty { display: none; }
+.qi-label { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 10px; letter-spacing: .7px; text-transform: uppercase; color: var(--dim); }
+.qi-alts, .qi-saved-list { display: grid; gap: 2px; }
+.qi-alt { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,.05); }
+.qi-alt:last-child { border-bottom: 0; }
+.qi-alt .qi-art { width: 44px; height: 44px; border-radius: 10px; }
+.qi-alt-copy { display: grid; min-width: 0; }
+.qi-alt-copy b { font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qi-alt-copy span { color: var(--muted); font-size: 12px; }
+.qi-row-btns { display: flex; gap: 6px; }
+.qi-save { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.qi-save > .btn { flex: 1; }
+.qi-saved { display: inline-flex; align-items: center; gap: 6px; color: #34d17c; font-size: 13px; }
+.qi-saved .rl-i { width: 15px; height: 15px; }
+.qi-title { margin: 0; }
+.qi-empty { margin: 8px 0; color: var(--muted); font-size: 13px; }
+@media (prefers-reduced-motion: reduce) {
+  .rl-inv-row, .btn.is-sent, .qi-sheet .qi-hero, .qi-live i, .rl-inv-loading::before { animation: none; }
+}
+
 /* ── Moon Station screen ────────────────────────────────────────────────
    Mission control, read on a phone. Everything here is the existing
    ReConnect palette and the existing three fonts; nothing is introduced.
@@ -9363,3 +9489,4 @@ select.rc-multi-native {
 @media (prefers-reduced-motion: reduce) {
   .hud-compact-screen #hud.is-compact > * { animation: none; }
 }
+
