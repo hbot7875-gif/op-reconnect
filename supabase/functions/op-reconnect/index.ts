@@ -83,7 +83,7 @@ import { settleCollectionXp } from './lib/collectible-settle.ts'
 import { getWarLeaderboard, markWarUnlockSeen, markWarUnlockAction } from './lib/war-of-cards.ts'
 import {
   getLibEvent, getLibPublic, libStartChoice, libChooseTeam, libSetChoeaedol, libSetRefCode, libSetPhoto, libFriendSearch, libFriendMark, adminLibOverview, adminLibConfig, adminLibInvite,
-  getLibChat, sendLibChat, reactLibChat, reportLibChat, getGdaMe, libPickWord, libAutoAssign, getLibParty, getLibRanks, getLibTeam, libSetSocials, adminLibVetoWord, adminLibResults, adminLibApprove, adminLibWithdraw, cronLibTally, adminLibRunTally, adminLibChat, adminLibModerate, adminLibMute, adminLibRoom, adminLibStreaming,
+  getLibChat, sendLibChat, reactLibChat, reportLibChat, getGdaMe, libPickWord, libAutoAssign, getLibParty, getLibRanks, getLibTeam, libSetSocials, getLibTeamHub, getLibTeamChat, sendLibTeamChat, reactLibTeamChat, reportLibTeamChat, adminLibVetoWord, adminLibResults, adminLibApprove, adminLibWithdraw, cronLibTally, adminLibRunTally, adminLibChat, adminLibModerate, adminLibMute, adminLibRoom, adminLibStreaming,
 } from './lib/love-is-blind.ts'
 import { submitHelpRequest, getMyHelpRequests, helpInbox, helpReply } from './lib/help.ts'
 import { getDistrictContributions } from './lib/district-contributions.ts'
@@ -340,6 +340,11 @@ const ROUTES: Record<string, Route> = {
   getLibRanks: { auth: 'agent', handler: (sb, p) => getLibRanks(sb, p) },
   getLibTeam: { auth: 'agent', handler: (sb, p) => getLibTeam(sb, p) },
   libSetSocials: { auth: 'agent', handler: (sb, p) => libSetSocials(sb, p) },
+  getLibTeamHub: { auth: 'agent', handler: (sb, p) => getLibTeamHub(sb, p) },
+  getLibTeamChat: { auth: 'agent', handler: (sb, p) => getLibTeamChat(sb, p) },
+  sendLibTeamChat: { auth: 'agent', handler: (sb, p) => sendLibTeamChat(sb, p) },
+  reactLibTeamChat: { auth: 'agent', handler: (sb, p) => reactLibTeamChat(sb, p) },
+  reportLibTeamChat: { auth: 'agent', handler: (sb, p) => reportLibTeamChat(sb, p) },
   adminLibChat: { auth: 'admin', handler: (sb, p) => adminLibChat(sb, p) },
   adminLibModerate: { auth: 'admin', handler: (sb, p) => adminLibModerate(sb, p) },
   adminLibMute: { auth: 'admin', handler: (sb, p) => adminLibMute(sb, p) },

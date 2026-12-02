@@ -173,6 +173,26 @@ export function mountLibAdmin(root, call) {
 
   // ── Phase 2: debate room + streaming check ──────────────────────────
   let liveRound = 1
+  let teamRoom = 'love' // Team chats card: which side's private room
+
+  /** Team chats: each side's private room, its pinned message, a pause
+   *  separate from the debate's, and the same remove / restore / mute. */
+  function teamChatHtml(tc) {
+    if (!tc?.success) return `<section class="adm-card"><div class="adm-card-head"><h3>Team chats</h3></div><div class="adm-empty">Couldn’t load: ${esc(tc?.error || 'error')}</div></section>`
+    const mark = teamRoom === 'love' ? '♡' : '🙈'
+    return `<section class="adm-card">
+        <div class="adm-card-head"><h3>Team chats</h3><span class="adm-badge ${tc.paused ? 'is-bad' : 'is-active'}">${tc.paused ? 'paused' : 'open'}</span></div>
+        <div class="adm-chips">${LIB_TEAMS.map((t) => `<button class="adm-chip${t.id === teamRoom ? ' is-active' : ''}" type="button" data-troom="${t.id}">${esc(t.mark)} ${esc(t.short)}</button>`).join('')}
+          <button class="adm-chip" type="button" data-tpause="${tc.paused ? 'resume' : 'pause'}">${tc.paused ? 'Resume team chats' : 'Pause team chats'}</button></div>
+        <label class="adm-field" style="margin-top:10px"><span>Pinned message for ${mark} (only this side sees it; max 300 characters)</span><textarea class="ob-input" rows="2" maxlength="300" data-tpin>${esc(tc.pin?.body || '')}</textarea></label>
+        <div class="adm-chips"><button class="adm-chip" type="button" data-tpinsave>Save pin</button>${tc.pin ? '<button class="adm-chip" type="button" data-tpinclear>Remove pin</button>' : ''}</div>
+        <div class="adm-table-wrap" style="margin-top:10px"><table class="adm-table"><thead><tr><th>Message</th><th style="width:120px"></th></tr></thead><tbody>${(tc.messages || []).map((m) => `
+          <tr><td><small>${esc(m.codename)} · ${esc(m.agentNo)} · ${mark} · ${esc(when(m.at))}${m.reports ? ` · <b style="color:#ff8095">${m.reports} report${m.reports > 1 ? 's' : ''} (${esc(m.reasons.join(', '))})</b>` : ''}</small><br>${m.status !== 'visible' ? `<s>${esc(m.body)}</s> <span class="adm-badge is-bad">${esc(m.status)}</span>` : esc(m.body)}</td>
+            <td>${m.status === 'visible' ? `<button class="adm-chip" type="button" data-tmod="remove" data-id="${m.id}">Remove</button>` : `<button class="adm-chip" type="button" data-tmod="restore" data-id="${m.id}">Restore</button>`}
+              <button class="adm-chip" type="button" data-mute="${esc(m.agentNo)}">Mute</button></td></tr>`).join('') || '<tr><td colspan="2">No messages in this team chat yet.</td></tr>'}</tbody></table></div>
+        <p class="adm-note">Mutes apply to the debate room and both team chats.</p>
+      </section>`
+  }
   /** Forbidden words for the selected round: suggestions per side, the
    *  word each side can't say, and a veto before the round opens. */
   const neg = (n) => (n ? `−${n}` : '0')
@@ -194,7 +214,7 @@ export function mountLibAdmin(root, call) {
     const box = root.querySelector('[data-live]')
     if (!box) return
     box.innerHTML = '<div class="adm-empty"><span class="adm-spin"></span>Loading debate and streaming…</div>'
-    const [chat, st] = await Promise.all([call('adminLibChat', { round: liveRound }), call('adminLibStreaming')])
+    const [chat, st, tc] = await Promise.all([call('adminLibChat', { round: liveRound }), call('adminLibStreaming'), call('adminLibChat', { room: `team-${teamRoom}` })])
     const p = chat?.participation
     const sum = st?.summary
     const closed = (chat?.room?.closedRounds || []).includes(liveRound)
@@ -213,6 +233,7 @@ export function mountLibAdmin(root, call) {
               <button class="adm-chip" type="button" data-mute="${esc(m.agentNo)}">Mute</button></td></tr>`).join('') || '<tr><td colspan="2">No messages in this round.</td></tr>'}</tbody></table></div>
         ${(chat?.muted || []).length ? `<p class="adm-note">Muted: ${chat.muted.map((x) => `${esc(x.agentNo)} until ${esc(when(x.until))} <button class="adm-chip" type="button" data-unmute="${esc(x.agentNo)}">Unmute</button>`).join(' ')}</p>` : ''}
       </section>
+      ${teamChatHtml(tc)}
       <section class="adm-card">
         <div class="adm-card-head"><h3>Streaming check</h3><button class="adm-chip" type="button" data-act="tally">Count now</button></div>
         <div class="adm-kv">
@@ -243,6 +264,25 @@ export function mountLibAdmin(root, call) {
       paintLive()
     }
     for (const b of box.querySelectorAll('[data-mod]')) b.onclick = async () => { b.disabled = true; await call('adminLibModerate', { messageId: Number(b.dataset.id), action: b.dataset.mod }); paintLive() }
+    // Team chats
+    for (const b of box.querySelectorAll('[data-troom]')) b.onclick = () => { teamRoom = b.dataset.troom; paintLive() }
+    for (const b of box.querySelectorAll('[data-tmod]')) b.onclick = async () => { b.disabled = true; await call('adminLibModerate', { room: 'team', messageId: Number(b.dataset.id), action: b.dataset.tmod }); paintLive() }
+    const tp = box.querySelector('[data-tpause]')
+    if (tp) tp.onclick = async () => {
+      const pause = tp.dataset.tpause === 'pause'
+      if (pause && !confirm('Pause both team chats? The debate room is not affected.')) return
+      await call('adminLibRoom', { teamPaused: pause })
+      paintLive()
+    }
+    const pinSave = box.querySelector('[data-tpinsave]')
+    if (pinSave) pinSave.onclick = async () => {
+      pinSave.disabled = true
+      const r = await call('adminLibRoom', { pinTeam: teamRoom, pin: box.querySelector('[data-tpin]').value })
+      if (!r?.success) alert(`Couldn’t save the pin: ${r?.error || 'error'}`)
+      paintLive()
+    }
+    const pinClear = box.querySelector('[data-tpinclear]')
+    if (pinClear) pinClear.onclick = async () => { await call('adminLibRoom', { pinTeam: teamRoom, pin: '' }); paintLive() }
     for (const b of box.querySelectorAll('[data-mute]')) b.onclick = async () => {
       const m = prompt(`Mute ${b.dataset.mute} for how long? 15, 60, 1440 (minutes) or "event"`, '60')
       if (m === null) return
