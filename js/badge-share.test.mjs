@@ -19,6 +19,8 @@ test('all native payloads retain one URL and reaction only',()=>{
 test('Quest callouts distinguish full, reserved, open and complete without fake playback',()=>{
   assert.equal(questCallout({availableSeats:1}),'1 spot open')
   assert.equal(questCallout({availableSeats:0}),'Team full')
+  assert.equal(questCallout({availableSeats:0,joined:2,capacity:4}),'Every spot has an invite')
+  assert.equal(questCallout({availableSeats:0,joined:4,capacity:4}),'Team full')
   assert.equal(questCallout({complete:true,availableSeats:0}),'Quest complete')
   for(const q of [{availableSeats:0},{availableSeats:1},{complete:true,availableSeats:0}]){
     const l=questLayout({...q,title:'My You / Still With You',countingType:'pooled',progress:372,target:500,joined:6,capacity:6,messages:[]})
