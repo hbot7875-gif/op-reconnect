@@ -117,6 +117,16 @@ export function questShareLines(q) {
   return lines
 }
 
+/** The message sent with the link: one short line. The link preview
+ *  already shows the district, the song, the progress and the spots, so the
+ *  message only says what the sharer is asking for. */
 export function questShareText(q) {
-  return questShareLines(q).join('\n')
+  const place = q.districtName || 'ReConnect'
+  if (q.complete) return `We finished the ${place} ReConnect Quest`
+  if (q.streamsDone && q.codes?.total) {
+    const left = q.codes.total - (q.codes.solved || 0)
+    return `Streams done at ${place}. ${plural(left, 'code')} left`
+  }
+  if (q.availableSeats > 0) return `Join my ReConnect team at ${place}`
+  return `My ReConnect team at ${place}`
 }

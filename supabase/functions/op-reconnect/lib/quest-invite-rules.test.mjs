@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  inviteStateFor, canSaveFor, savedInviteDue, nextSavedUntil, pendingQuestInvite, questShareText, openWards, SAVED_RECHECK_MS,
+  inviteStateFor, canSaveFor, savedInviteDue, nextSavedUntil, pendingQuestInvite, questShareText, questShareLines, openWards, SAVED_RECHECK_MS,
 } from './quest-invite-rules.js'
 
 const live = (over = {}) => ({ status: 'open', openSpots: 2, goalId: 'g', missionId: 'm1', ...over })
@@ -84,11 +84,16 @@ test('a link remembered on the account lasts 7 days and must look like a share i
 
 test('the share message is facts only: place, progress, spots — and says when only codes are left', () => {
   const q = { districtName: 'Map of Seven Crossing', title: 'D-DAY: 300 Together', countingType: 'pooled', progress: 203, target: 300, availableSeats: 2 }
-  assert.equal(questShareText(q), 'Map of Seven Crossing · ReConnect Quest\nD-DAY · 203/300 streams\n2 spots open')
-  assert.equal(questShareText({ ...q, availableSeats: 1 }).split('\n')[2], '1 spot open')
-  assert.equal(questShareText({ ...q, availableSeats: 0 }).split('\n')[2], 'Team full')
-  assert.equal(questShareText({ ...q, progress: 300, streamsDone: true, codes: { total: 3, solved: 2 } }).split('\n')[2], 'Streams done · 1 code left')
-  assert.equal(questShareText({ ...q, complete: true }).split('\n')[2], 'Quest complete')
+  // The preview carries the numbers (questShareLines); the message is one
+  // short line that doesn't repeat them.
+  assert.deepEqual(questShareLines(q), ['Map of Seven Crossing · ReConnect Quest', 'D-DAY · 203/300 streams', '2 spots open'])
+  assert.equal(questShareText(q), 'Join my ReConnect team at Map of Seven Crossing')
+  assert.equal(questShareText({ ...q, availableSeats: 0 }), 'My ReConnect team at Map of Seven Crossing')
+  assert.equal(questShareText({ ...q, progress: 300, streamsDone: true, codes: { total: 3, solved: 2 } }), 'Streams done at Map of Seven Crossing. 1 code left')
+  assert.equal(questShareText({ ...q, complete: true }), 'We finished the Map of Seven Crossing ReConnect Quest')
+  for (const v of [q, { ...q, availableSeats: 0 }, { ...q, complete: true }]) {
+    assert.doesNotMatch(questShareText(v), /\n|\d+\/\d+|spots? open/, 'no numbers the preview already shows')
+  }
   assert.doesNotMatch(questShareText(q), /😭|actually|somebody/i)
 })
 
