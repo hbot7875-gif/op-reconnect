@@ -34,6 +34,7 @@ function render(main, id, data) {
   const live = data.live
   const place = q.districtName || q.title || 'ReConnect Quest'
   const ended = live && live.status !== 'open'
+  // No open spot: either everyone joined, or invites are out for the rest.
   const full = live && live.status === 'open' && !live.openSpots
   const inApp = inAppBrowser()
   const game = (extra = '') => `/game?invite=${encodeURIComponent(id)}${extra}`

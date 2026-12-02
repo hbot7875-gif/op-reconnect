@@ -109,7 +109,7 @@ export function reconnectPlayerNext(input = {}) {
   if (need > 0 && recruit) {
     return { title: 'Your team is filling its last seat', body: `${recruit.from} agents send the invites. Every play you stream now already counts.` }
   }
-  if (need > 0) return { title: need === 1 ? 'Invite one teammate' : `Invite ${need} teammates`, body: 'Tap Find teammates to pick who to invite.' }
+  if (need > 0) return { title: need === 1 ? 'Invite one teammate' : `Invite ${need} teammates`, body: 'Tap Invite teammates or an open spot.' }
   if (cipher) return { title: `Solve cipher ${cipher.index + 1} of ${cipher.total}`, body: 'Discuss it in Team Chat, then submit one shared answer.' }
   if (input.variant === 'connect' && sharedTrack && sharedTrack.progress < sharedTrack.target) {
     const left = Math.max(0, sharedTrack.target - sharedTrack.progress)

@@ -36,7 +36,8 @@ function seatLine(d) {
     return `Streams done · ${left} code${left === 1 ? '' : 's'} left`
   }
   const n = d.availableSeats
-  return n ? `${n} spot${n === 1 ? '' : 's'} open` : 'Team full'
+  if (n) return `${n} spot${n === 1 ? '' : 's'} open`
+  return d.capacity && d.joined < d.capacity ? 'Every spot has an invite' : 'Team full'
 }
 
 function progressLine(d) {

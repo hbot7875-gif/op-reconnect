@@ -86,17 +86,19 @@
 .rl-inv-error > span { flex: 1; }
 .rl-inv-error .rl-i { width: 16px; height: 16px; flex: none; }
 
-/* The way to invite anyone: always the primary action, always visible. */
+/* The way to invite anyone: always the primary action, always visible.
+   Scoped under .sheet: the build can load reconnect.css (generic .btn)
+   after this file, and order alone must not decide these buttons. */
 .rl-inv-foot { display: grid; gap: 6px; padding-top: 12px; border-top: 1px solid var(--qi-line); }
-.rl-inv-share, .qi-btn { display: inline-flex; justify-content: center; align-items: center; gap: 8px; width: 100%; min-height: 48px; margin: 0;
+.sheet .rl-inv-share, .sheet .qi-btn { display: inline-flex; justify-content: center; align-items: center; gap: 8px; width: 100%; min-height: 48px; margin: 0;
   border-radius: 14px; font: 600 15px var(--body); letter-spacing: .1px; text-transform: none; }
-.rl-inv-share .rl-i, .qi-btn .rl-i { width: 17px; height: 17px; }
-.qi-btn { border: 1px solid transparent; cursor: pointer; }
-.qi-btn.is-primary { background: var(--purple); color: #fff; }
-.qi-btn.is-primary:hover:not(:disabled) { background: #9a6cff; }
-.qi-btn.is-quiet { border-color: var(--border); background: transparent; color: var(--text); }
-.qi-btn:disabled { opacity: .55; cursor: default; }
-.qi-btn:focus-visible { outline: 2px solid var(--purple-lt); outline-offset: 2px; }
+.sheet .rl-inv-share .rl-i, .sheet .qi-btn .rl-i { width: 17px; height: 17px; }
+.sheet .qi-btn { border: 1px solid transparent; cursor: pointer; }
+.sheet .qi-btn.is-primary { background: var(--purple); color: #fff; }
+.sheet .qi-btn.is-primary:hover:not(:disabled) { background: #9a6cff; }
+.sheet .qi-btn.is-quiet { border-color: var(--border); background: transparent; color: var(--text); }
+.sheet .qi-btn:disabled { opacity: .55; cursor: default; }
+.sheet .qi-btn:focus-visible { outline: 2px solid var(--purple-lt); outline-offset: 2px; }
 .rl-inv-msg { margin: 0; color: #fbb4b4; font-size: 13px; text-align: center; }
 .rl-inv-msg:empty { display: none; }
 
@@ -192,3 +194,5 @@ button.rl-seat.is-empty:active { transform: scale(.97); }
   .rl-inv-row, .rl-act.is-sent, .rl-inv-loading::before { animation: none; }
   .rl-switch, .rl-switch::after, .rl-why summary .rl-i { transition: none; }
 }
+/* Saved invites: two small actions beside a name; the name keeps the room. */
+.qi-row-btns .rl-act { min-width: 0; padding: 0 12px; }

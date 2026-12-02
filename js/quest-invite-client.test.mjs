@@ -74,7 +74,8 @@ test('live line: streams vs codes vs complete vs full vs ended', () => {
   const base = { progress: 203, target: 300, countingType: 'pooled', status: 'open', openSpots: 2 }
   assert.equal(liveLine(base), '203 / 300 streams · 2 spots open')
   assert.equal(liveLine({ ...base, openSpots: 1 }), '203 / 300 streams · 1 spot open')
-  assert.equal(liveLine({ ...base, openSpots: 0 }), '203 / 300 streams · Team full')
+  assert.equal(liveLine({ ...base, openSpots: 0, joined: 3, capacity: 3 }), '203 / 300 streams · Team full')
+  assert.equal(liveLine({ ...base, openSpots: 0, joined: 2, capacity: 4 }), '203 / 300 streams · Every spot has an invite')
   assert.equal(liveLine({ ...base, progress: 300, streamsDone: true, codes: { total: 3, solved: 2 } }), 'Streams done · 1 code left')
   assert.equal(liveLine({ ...base, progress: 300, status: 'complete' }), '300 / 300 streams · Quest complete')
   assert.equal(liveLine({ ...base, status: 'expired' }), '203 / 300 streams · Ended')

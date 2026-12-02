@@ -36,6 +36,7 @@ async function questInvite(id) {
 export function questInviteMeta(invite) {
   const q = invite.quest, live = invite.live
   const now = live ? { ...q, progress: live.progress, target: live.target, availableSeats: live.openSpots, complete: live.status === 'complete',
+    joined: live.joined, capacity: live.capacity,
     streamsDone: live.streamsDone, codes: live.codes } : q
   const lines = questShareLines(now)
   if (live && live.status !== 'open' && live.status !== 'complete') lines[2] = 'Invite ended'

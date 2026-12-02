@@ -11,7 +11,8 @@ export function liveLine(live) {
   if (live.status === 'complete') return `${progress} · Quest complete`
   if (live.status !== 'open') return `${progress} · Ended`
   if (live.streamsDone && live.codes?.total) return `Streams done · ${plural(live.codes.total - live.codes.solved, 'code')} left`
-  return `${progress} · ${live.openSpots ? `${plural(live.openSpots, 'spot')} open` : 'Team full'}`
+  const none = live.joined < live.capacity ? 'Every spot has an invite' : 'Team full'
+  return `${progress} · ${live.openSpots ? `${plural(live.openSpots, 'spot')} open` : none}`
 }
 
 const fmtDay = (iso) => {
@@ -57,7 +58,9 @@ export function stateCopy(res) {
     case 'no_team': return { tone: 'muted', icon: 'users', title: 'This link shows progress only', sub: 'It was shared before invites.' }
     // The strip above already shows the numbers; these say only what changed.
     case 'team_complete': return { tone: 'ok', icon: 'checkCircle', title: 'This team finished the quest', sub: live?.codes?.total ? `All ${plural(live.codes.total, 'code')} cracked` : '' }
-    case 'team_full': return { tone: 'gold', icon: 'users', title: 'This team is full' }
+    case 'team_full': return live && live.joined < live.capacity
+      ? { tone: 'gold', icon: 'clock', title: 'Every spot has an invite', sub: 'A spot opens again if an invite expires.' }
+      : { tone: 'gold', icon: 'users', title: 'This team is full' }
     case 'team_ended': return { tone: 'muted', icon: 'clock', title: 'This invite has ended', sub: 'The team ran out of time.' }
     case 'version_mismatch': return { tone: 'muted', icon: 'users', title: 'This team is on an earlier version', sub: 'You can join a team on yours.' }
     default: return { tone: 'muted', icon: 'x', title: 'This invite has ended' }

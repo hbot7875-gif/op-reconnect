@@ -48,8 +48,10 @@ export function orderCandidates(list = []) {
 /** Home Base: the two people most worth inviting right now, from those
  *  sitting alone in their own team (they have waitingSince), online first. */
 export function homeBaseSuggestions(list = []) {
-  const alone = list.filter((c) => c.waitingSince || c.invitedYou)
-  return orderCandidates(alone.length ? alone : list).slice(0, 2)
+  // Helpers from other districts can still be invited from the drawer, but
+  // the card is for Home Base agents sitting alone in their own team.
+  const alone = list.filter((c) => !c.helper && (c.waitingSince || c.invitedYou))
+  return orderCandidates(alone).slice(0, 2)
 }
 
 /** The "Why?" rows: counts only, never names. */
@@ -157,7 +159,9 @@ export function inviteDrawer({ d, res, mission, need, pending = [], preload = nu
       paintFoot(null)
       return
     }
-    const candidates = orderCandidates(res2.candidates || [])
+    // Someone already invited is shown once, under Pending.
+    const pendingNos = new Set(pending.map((p) => p.agentNo))
+    const candidates = orderCandidates((res2.candidates || []).filter((c) => !pendingNos.has(c.agentNo)))
     if (candidates.length) {
       const wrap = node('div', 'rl-group')
       wrap.appendChild(section('Available agents', candidates.length))
@@ -275,7 +279,7 @@ export function suggestionCard({ d, res2, onChanged }) {
   const status = node('p', 'rl-inv-msg')
   for (const c of invitedMe ? [invitedMe] : picks) {
     const row = node('div', `rl-inv-row${c.online ? ' is-online' : ''}`)
-    row.innerHTML = `<span class="rl-inv-av${c.online ? ' on' : ''}">${initial(c.codename)}</span><div><b>${esc(c.codename)}</b><span class="${c.online ? 'is-online' : ''}">${c.invitedYou ? 'Waiting for your answer' : c.online ? 'Online · alone in their team' : esc(activity(c))}</span></div>`
+    row.innerHTML = `<span class="rl-inv-av${c.online ? ' on' : ''}">${initial(c.codename)}</span><div><b>${esc(c.codename)}</b><span class="${c.online ? 'is-online' : ''}">${c.invitedYou ? 'Waiting for your answer' : c.online ? 'Online · waiting for a partner' : 'Waiting for a partner'}</span></div>`
     const b = pill(c.invitedYou ? 'accept' : 'invite', c.invitedYou ? 'Accept' : 'Invite')
     b.onclick = async () => {
       b.disabled = true

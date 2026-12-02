@@ -1996,6 +1996,12 @@ export async function getInviteCandidates(supabase: SupabaseDB, content: GameCon
   if (!reconnect) return base
   const listed = new Set<string>((base.candidates || []).map((c: any) => c.agentNo))
   listed.add(agentNo)
+  // Anyone already holding a live invite for this quest is answering it,
+  // as in the local list: never offered again as "can join".
+  const rosters = await openMissionRosters(supabase, districtId, reconnect.id)
+  for (const rows of rosters.values()) {
+    for (const r of rows) if (r.status === 'invited' && !inviteExpired(r)) listed.add(r.agent_no)
+  }
   let startable = await startableCandidates(supabase, content, districtId, reconnect.id, listed)
   const rule = seatRule(reconnect.config)
   if (rule && startable.length) {
@@ -2012,7 +2018,6 @@ export async function getInviteCandidates(supabase: SupabaseDB, content: GameCon
     }))]
   }
   // Who already has a live invite out to the caller here.
-  const rosters = await openMissionRosters(supabase, districtId, reconnect.id)
   const inviters = new Set<string>()
   for (const rows of rosters.values()) {
     if (rows.some((r: any) => r.agent_no === agentNo && r.status === 'invited' && !inviteExpired(r))) {
@@ -2020,6 +2025,14 @@ export async function getInviteCandidates(supabase: SupabaseDB, content: GameCon
     }
   }
   candidates = candidates.map((c: any) => (inviters.has(c.agentNo) ? { ...c, invitedYou: true } : c))
+  // Home Base takes helpers from any district. Tag them, so the "also
+  // waiting" card only suggests agents sitting alone at Home Base itself.
+  const district = content.districts.find((x: any) => x.id === districtId)
+  const untagged = candidates.filter((c: any) => typeof c.helper !== 'boolean' && !c.startsHere)
+  if (district?.is_tutorial && untagged.length) {
+    const flags = await helperFlags(supabase, districtId, untagged.map((c: any) => c.agentNo))
+    candidates = candidates.map((c: any) => (flags.has(c.agentNo) ? { ...c, helper: flags.get(c.agentNo) } : c))
+  }
   return { ...base, candidates, emptyReason: candidates.length ? null : base.emptyReason }
 }
 

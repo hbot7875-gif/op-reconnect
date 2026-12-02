@@ -113,6 +113,8 @@ export function questShareLines(q) {
   if (q.complete) lines.push('Quest complete')
   else if (q.streamsDone && q.codes?.total) lines.push(`Streams done · ${plural(q.codes.total - q.codes.solved, 'code')} left`)
   else if (q.availableSeats > 0) lines.push(plural(q.availableSeats, 'spot') + ' open')
+  // No spot free, but not everyone has joined: invites are out for the rest.
+  else if (q.capacity && q.joined < q.capacity) lines.push('Every spot has an invite')
   else lines.push('Team full')
   return lines
 }

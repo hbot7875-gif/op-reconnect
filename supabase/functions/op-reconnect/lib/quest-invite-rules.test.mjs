@@ -88,6 +88,8 @@ test('the share message is facts only: place, progress, spots — and says when 
   // short line that doesn't repeat them.
   assert.deepEqual(questShareLines(q), ['Map of Seven Crossing · ReConnect Quest', 'D-DAY · 203/300 streams', '2 spots open'])
   assert.equal(questShareText(q), 'Join my ReConnect team at Map of Seven Crossing')
+  assert.equal(questShareLines({ ...q, availableSeats: 0, joined: 2, capacity: 4 })[2], 'Every spot has an invite')
+  assert.equal(questShareLines({ ...q, availableSeats: 0, joined: 4, capacity: 4 })[2], 'Team full')
   assert.equal(questShareText({ ...q, availableSeats: 0 }), 'My ReConnect team at Map of Seven Crossing')
   assert.equal(questShareText({ ...q, progress: 300, streamsDone: true, codes: { total: 3, solved: 2 } }), 'Streams done at Map of Seven Crossing. 1 code left')
   assert.equal(questShareText({ ...q, complete: true }), 'We finished the Map of Seven Crossing ReConnect Quest')

@@ -178,7 +178,8 @@ function saveButton(id, res, msg) {
       wrap.appendChild(manage)
       return
     }
-    const save = button('qi-btn is-primary', res.state === 'locked' ? 'Save for when it opens' : 'Save for next district', 'bookmark')
+    const save = button('qi-btn is-primary', res.state === 'locked' ? 'Save for when it opens'
+      : res.busy ? 'Save for next district' : 'Tell me when a spot opens', 'bookmark')
     save.onclick = async () => {
       save.disabled = true
       const r = await call('saveQuestInvite', { agentNo: getAgentNo(), id })
