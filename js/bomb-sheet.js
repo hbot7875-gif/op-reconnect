@@ -11,6 +11,7 @@
 // screen-world.js keeps showing during one) via agent-charge.js's own
 // sheet, untouched by any of this.
 
+import { socialLineHtml } from './social-line.js'
 import { el, esc, showOverlay, hideOverlay } from './state.js'
 import { call } from './api.js'
 import { getAgentNo } from './session.js'
@@ -79,7 +80,7 @@ function defenderRankingSheet(ranking, eventId = null) {
     for (const row of rows) {
       list.appendChild(el('div', `rz-ranking-row${row.isMe ? ' is-me' : ''}`, `
         <b class="rz-rank">#${Number(row.rank)}</b>
-        <span>${esc(row.codename)}${row.isMe ? ' <i>YOU</i>' : ''}</span>
+        <span class="rz-who"><span>${esc(row.codename)}${row.isMe ? ' <i>YOU</i>' : ''}</span>${socialLineHtml(row.social, { codename: row.codename })}</span>
         <strong>${Number(row.streams).toLocaleString()} stream${Number(row.streams) === 1 ? '' : 's'}</strong>
       `))
     }
@@ -93,7 +94,8 @@ function defenderRankingSheet(ranking, eventId = null) {
 }
 
 /** Below the ranking: active players with no counted stream yet in this
- *  Red Zone, with the Instagram / X handle they signed up with, collapsed. */
+ *  Red Zone, each with the one Instagram / X username they chose to show
+ *  (social identity), collapsed. */
 function notStreamedBlock(eventId) {
   const box = el('details', 'rz-absent')
   box.innerHTML = '<summary>Not streamed yet <span class="rz-absent-count"></span></summary>'
@@ -107,11 +109,7 @@ function notStreamedBlock(eventId) {
     body.innerHTML = '<p class="dim rz-absent-note">No counted streams in this Red Zone yet.</p>'
     const list = el('ul', 'rz-absent-list')
     for (const p of players) {
-      const links = [
-        p.instagram ? `<a href="https://www.instagram.com/${encodeURIComponent(p.instagram)}/" target="_blank" rel="noopener noreferrer">@${esc(p.instagram)}</a>` : '',
-        p.x ? `<a href="https://x.com/${encodeURIComponent(p.x)}" target="_blank" rel="noopener noreferrer">𝕏 @${esc(p.x)}</a>` : '',
-      ].filter(Boolean).join('')
-      list.appendChild(el('li', '', `<span>${esc(p.codename)}</span><span class="rz-absent-links">${links || '<i>no handle</i>'}</span>`))
+      list.appendChild(el('li', '', `<span>${esc(p.codename)}</span><span class="rz-absent-links">${socialLineHtml(p.social, { codename: p.codename })}</span>`))
     }
     body.appendChild(list)
   }).catch(() => { body.innerHTML = '<p class="dim rz-absent-note">Couldn\'t load this list — try again in a moment.</p>' })

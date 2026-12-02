@@ -6,6 +6,8 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.110.0'
 import { getGameState, joinGame, startDistrict, setMode, updateCodename, adminLaunchDefuse, extendDistrictDeadline, resetLapsedDistrict, prepareDistrictStart, getAgent, getPlayer } from './lib/handlers.ts'
 import { getQuestInvite, resolveQuestInvite, joinQuestByInvite, saveQuestInvite, listSavedQuestInvites, removeSavedQuestInvite, dismissSavedInviteAlert, clearQuestInvite } from './lib/quest-invites.ts'
 import { registerAgent, loginAgent, logoutAgent, checkHandle, checkSessionState } from './lib/auth.ts'
+import { setSocialIdentity } from './lib/social-identity.ts'
+import { stripSocial } from './lib/social-identity-rules.js'
 import { getAccount, updateEmail, updateXHandle, changePassword, generateScrobblePin, getWebhookPin, setStreamSource, setAppearOffline, retireAccount } from './lib/settings.ts'
 import { requestPasswordReset, resetPassword } from './lib/recovery.ts'
 import { handleWebScrobblerWebhook, handleListenBrainzLike } from './lib/scrobble-inbound.ts'
@@ -154,6 +156,7 @@ const ROUTES: Record<string, Route> = {
   getMamaRanking: { auth: 'agent', handler: (sb, p) => getMamaRanking(sb, p) },
   updateEmail: { auth: 'agent', handler: (sb, p) => updateEmail(sb, p) },
   updateXHandle: { auth: 'agent', handler: (sb, p) => updateXHandle(sb, p) },
+  setSocialIdentity: { auth: 'agent', handler: (sb, p) => setSocialIdentity(sb, p) },
   changePassword: { auth: 'agent', handler: (sb, p) => changePassword(sb, p) },
   retireAccount: { auth: 'agent', handler: (sb, p) => retireAccount(sb, p) },
   getGameState: { auth: 'agent', handler: (sb, p) => getGameState(sb, p) },
@@ -582,7 +585,9 @@ Deno.serve(async (req) => {
     }
 
     const result = await route.handler(supabase, params)
-    return jsonResponse(result, 200)
+    // Usernames are for signed-in agents only. Every public action's reply is
+    // stripped of them here as well, whatever the handler did.
+    return jsonResponse(route.auth === 'public' ? stripSocial(result) : result, 200)
   } catch (error) {
     console.error('op-reconnect error:', (error as Error).message)
     return jsonResponse({ success: false, error: (error as Error).message }, 200)

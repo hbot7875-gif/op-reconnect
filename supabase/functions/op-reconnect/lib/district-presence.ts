@@ -1,5 +1,6 @@
 import { frozenDatesFor } from './leave.ts'
-import { cachedJson } from './cache.ts'
+import { cachedJsonRev } from './cache.ts'
+import { socialState, identityMap, socialField } from './social-identity.ts'
 import type { GameContent, SupabaseDB } from './config.ts'
 import { districtProgress } from './districts.ts'
 import { getMissionStatus } from './reconnect-missions.ts'
@@ -165,13 +166,20 @@ export async function getDistrictPresence(supabase: SupabaseDB, content: GameCon
   // concurrent queries and a 5s wait. Cached per district for 60s in
   // rc_cache (lib/cache.ts); only isMe is stamped per caller. The inbox
   // below is personal and stays live, read alongside the cache lookup.
+  // Usernames ride in the cached roster; cachedJsonRev never serves a
+  // roster built under an older username revision or another phase.
+  const live = (await socialState(supabase, content)).phase === 'live'
   const [roster, { data: messages }] = await Promise.all([
-    cachedJson(supabase, `district_presence:${districtId}`, 60_000, async () => {
+    cachedJsonRev(supabase, `district_presence2:${districtId}`, 60_000, live ? 'live' : 'off', async () => {
       const rows = await activeAgents(supabase, districtId)
-      const restoredByAgent = await rosterProgress(supabase, content, rows)
+      const [restoredByAgent, ids] = await Promise.all([
+        rosterProgress(supabase, content, rows),
+        live ? identityMap(supabase, rows.map((r: any) => r.agent_no), { live }) : Promise.resolve(null),
+      ])
       return rows.map((row: any) => ({
         agentNo: row.agent_no,
         codename: row.codename,
+        ...socialField(ids?.get(row.agent_no)),
         online: !!row.online,
         restored: restoredByAgent.get(row.agent_no) ?? 0,
       }))

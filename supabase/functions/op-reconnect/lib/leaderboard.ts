@@ -6,7 +6,8 @@ import { loadContent } from './config.ts'
 import { levelFor } from './leveling.ts'
 import { resolveEquippedBadges } from './badge-profile.ts'
 import { activeRankingRows } from './ranking-rules.js'
-import { cachedJson } from './cache.ts'
+import { cachedJsonRev } from './cache.ts'
+import { socialState, identityAll, socialField } from './social-identity.ts'
 
 // The board is the same for every agent and changes slowly (XP lands on
 // polls, badges on awards), so it's computed once per 30s into rc_cache
@@ -15,14 +16,22 @@ import { cachedJson } from './cache.ts'
 const LEADERBOARD_CACHE_MS = 30_000
 
 export async function getLeaderboard(supabase: SupabaseDB, _params: Record<string, unknown>) {
-  const agents = await cachedJson(supabase, 'leaderboard', LEADERBOARD_CACHE_MS, () => computeLeaderboard(supabase))
+  // Usernames ride in the cached board; cachedJsonRev never serves one built
+  // under an older username revision or another phase (social-identity.ts).
+  const content = await loadContent(supabase)
+  const live = (await socialState(supabase, content)).phase === 'live'
+  const agents = await cachedJsonRev(supabase, 'leaderboard_v2', LEADERBOARD_CACHE_MS, live ? 'live' : 'off',
+    () => computeLeaderboard(supabase, live))
   if (!Array.isArray(agents)) return { success: false, error: 'leaderboard_unavailable' }
   return { success: true, agents }
 }
 
-async function computeLeaderboard(supabase: SupabaseDB) {
+async function computeLeaderboard(supabase: SupabaseDB, live = false) {
   const content = await loadContent(supabase)
-  const { data, error } = await supabase.rpc('rc_leaderboard')
+  const [{ data, error }, ids] = await Promise.all([
+    supabase.rpc('rc_leaderboard'),
+    live ? identityAll(supabase, true) : Promise.resolve(null),
+  ])
   if (error) throw new Error(error.message)
   // Retirement is intentionally a soft delete, so rc_players and the XP
   // ledger remain as historical records. rc_leaderboard therefore still
@@ -62,6 +71,7 @@ async function computeLeaderboard(supabase: SupabaseDB) {
     districtsOwned: owned.get(row.agent_no) || 0,
     equippedBadgeId: icons.get(row.agent_no) || null,
     equippedBadgeArtwork: artwork.get(row.agent_no) || null,
+    ...socialField(ids?.get(row.agent_no)),
   }))
 
   return agents

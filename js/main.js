@@ -36,6 +36,7 @@ import { checkForMamaTeamPopup } from './mama-team-popup.js'
 import { checkForMamaLivePopup } from './mama-live-popup.js'
 import { checkForBombNudge } from './bomb-nudge-popup.js'
 import { checkForGcInvite } from './gc-invite-popup.js'
+import { checkForSocialNotice } from './social-identity-sheet.js'
 import { checkForVotingAlerts } from './voting-alerts.js'
 import { playModeReview } from './mode-upgrade-announce.js'
 import { districtDisplayName } from './ward-tiles.js'
@@ -254,6 +255,8 @@ subscribe((state) => {
   checkForBombNudge(state)
   checkForMamaTeamPopup(state)
   checkForMamaLivePopup(state)
+  // Before usernames switch on (and until confirmed): the account notice.
+  checkForSocialNotice(state)
   checkForGcInvite(state)
   checkForLibPopup(state)
   checkForVotingAlerts(state.voting?.alerts)

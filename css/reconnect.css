@@ -8530,6 +8530,96 @@ select.rc-multi-native {
   .cs-screen .cs-actionbar .btn-red .cs-i { display: none; }
 }
 
+/* ── Social identity: the Instagram / X line under a codename ──────────
+   (js/social-line.js). Small, muted, one line; links open the profile. */
+.rc-social { display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; }
+.rc-soc { position: relative; display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%;
+  color: var(--muted, #a39cbb); font: 500 11.5px/1.2 var(--body); letter-spacing: 0; text-transform: none; text-decoration: none;
+  -webkit-tap-highlight-color: transparent; }
+/* 24px tall tap target while the text stays small. A pseudo-element, not
+   negative margins: those made shrink-to-fit rows size the link too narrow
+   and cut the username short. */
+.rc-soc::after { content: ''; position: absolute; inset: -6px -4px; border-radius: 6px; }
+.rc-soc span { font: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.rc-soc svg { flex: none; width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; opacity: .75; }
+.rc-soc:hover, .rc-soc:focus-visible { color: var(--text, #ece8f7); outline: none; }
+.rc-soc:hover::after { background: rgba(255,255,255,.05); }
+.rc-soc:focus-visible::after { outline: 2px solid rgba(167,139,250,.5); }
+.rc-soc.is-icon { flex: none; gap: 0; }
+.rc-soc.is-icon span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.rc-social .rc-dot { flex: none; width: 2px; height: 2px; border-radius: 50%; background: var(--dim, #6f6a86); }
+/* Full fit: both usernames keep their full width; on a narrow row the
+   second one drops to its own line instead of both being cut in half.
+   One very long username still ends in an ellipsis. */
+.rc-social:not(.is-tight):not(.is-icons) { flex-wrap: wrap; column-gap: 12px; row-gap: 3px; }
+.rc-social:not(.is-tight):not(.is-icons) .rc-soc { flex: 0 1 auto; }
+.rc-social:not(.is-tight):not(.is-icons) .rc-dot { display: none; }
+.rc-social.is-icons { display: inline-flex; gap: 2px; margin-left: 8px; vertical-align: middle; }
+
+/* placements */
+.rl-seat .rc-social { justify-content: center; gap: 2px; margin-top: 4px; padding-top: 5px; border-top: 1px solid rgba(255,255,255,.06); width: 100%; }
+.rl-seat .rc-soc { font-size: 10.5px; }
+.rl-seat .rc-soc svg { width: 10px; height: 10px; }
+.rl-inv-row .rc-social { margin: 1px 0 2px; }
+.agent-here-who.has-social { flex-direction: column; align-items: flex-start; gap: 2px; }
+.agent-here-who .agent-here-name { display: flex; align-items: center; min-width: 0; max-width: 100%; }
+.reconnect-agent-head > span:first-child { min-width: 0; display: grid; gap: 3px; }
+.reconnect-agent-head .rc-social, .reconnect-agent-social .rc-social { margin: 0; }
+.reconnect-agent-social { padding: 0 2px 4px; }
+.rank-main .rc-social { margin-top: 1px; }
+.rank-main .rc-soc { font-size: 11px; }
+.wl-who { display: grid; gap: 2px; min-width: 0; }
+.rz-who { display: grid; gap: 1px; min-width: 0; }
+.rz-who > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rz-who .rc-soc { font-weight: 500; font-size: 11px; }
+.rz-absent-links .rc-soc { color: var(--purple-lt); }
+.hz-req-main .rc-social, .bh-copy .rc-social, .hz-live > .rc-social, .hz-block > .rc-social { margin: 0 0 2px; }
+.hz-detail-social { display: flex; justify-content: center; margin: -2px 0 8px; }
+.bd-block > .rc-social { margin: 2px 0 6px; }
+
+/* Social identity sheet (notice + Settings choice; js/social-identity-sheet.js) */
+.si-sheet h3 { margin: 4px 0 6px; font-size: 18px; }
+.si-sheet > p { margin: 0 0 14px; color: var(--muted, #a39cbb); font-size: 13.5px; line-height: 1.5; }
+.si-opts { display: grid; gap: 8px; margin: 0 0 16px; }
+.si-opt { display: grid; grid-template-columns: 22px minmax(0,1fr) auto; align-items: center; gap: 10px; padding: 11px 12px;
+  border: 1px solid var(--border, rgba(255,255,255,.1)); border-radius: 12px; background: rgba(255,255,255,.03); cursor: pointer; }
+.si-opt input { width: 18px; height: 18px; margin: 0; accent-color: #8b5cf6; }
+.si-opt b { font-size: 14px; font-weight: 600; }
+.si-opt small { display: block; margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted, #a39cbb); font-size: 12.5px; }
+.si-opt svg { width: 16px; height: 16px; fill: none; stroke: var(--muted, #a39cbb); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.si-opt:has(input:checked) { border-color: rgba(139,92,246,.55); background: rgba(139,92,246,.08); }
+.si-note { margin: 0 0 14px; color: var(--dim, #7d7896); font-size: 12px; line-height: 1.45; }
+.si-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.si-actions .btn { width: 100%; }
+
+/* sheet extras */
+.si-opt.is-static { cursor: default; }
+.si-ic svg { width: 18px; height: 18px; }
+.si-tag { font: 600 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; font-style: normal; color: #34d17c; }
+.si-both { display: inline-flex; gap: 4px; }
+.si-sub { display: grid; gap: 6px; margin: -6px 0 16px; padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,.03); border: 1px solid var(--border, rgba(255,255,255,.1)); }
+.si-sub-h { font: 600 10px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--dim, #8a84a3); }
+.si-xlist { display: grid; }
+.si-x { display: grid; grid-template-columns: 22px minmax(0,1fr); align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid rgba(255,255,255,.06); font-size: 14px; cursor: pointer; }
+.si-x:first-child { border-top: 0; }
+.si-x input, .si-opt input[type=radio] { width: 18px; height: 18px; margin: 0; accent-color: #8b5cf6; }
+.si-x small { display: block; color: var(--muted, #a39cbb); font-size: 12px; }
+.si-actions.is-one { grid-template-columns: 1fr; }
+
+.si-sheet .eyebrow { margin: 0; }
+.si-err { margin: -6px 0 12px; color: #f87171; font-size: 12.5px; }
+.si-sub[hidden] { display: none; }
+/* Plain radios: no game-input chrome (padding, border, glow) on them. */
+.si-sheet input[type=radio], .auth-showpick input[type=radio] { flex: none; padding: 0; border: 0; border-radius: 50%; background: none; box-shadow: none; }
+.si-sheet input[type=radio]:focus-visible, .auth-showpick input[type=radio]:focus-visible { outline: 2px solid rgba(167,139,250,.6); outline-offset: 2px; }
+
+/* Sign-up: Show choice only when both Instagram and X are filled in */
+.auth-showpick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 10px; font-size: 13.5px; }
+.auth-showpick > span { color: var(--muted, #a39cbb); font-size: 12.5px; margin-right: 2px; }
+.auth-showpick label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.auth-showpick input { width: 16px; height: 16px; margin: 0; accent-color: #8b5cf6; }
+.auth-showpick[hidden] { display: none; }
+
 /* ════════════════════════════════════════════════════════════════
    SETTINGS POLISH (prototype). The same system as City, Pack and Candy:
    Orbitron for the page title only, system sans for everything else,

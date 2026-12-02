@@ -54,3 +54,36 @@ export async function cachedJson<T>(
   background(() => store(supabase, key, value))
   return value
 }
+
+// ── Payloads that carry usernames ──────────────────────────────────────
+// Same stale-while-revalidate as cachedJson, plus a guard: the stored value
+// remembers the 'social_rev' row (bumped by a database trigger on every
+// username-affecting change, migration 20261202120000) and the social phase
+// it was built under. A mismatch is a miss and recomputes inline, so a
+// changed, removed, duplicated or retired username is never served from
+// here. The revision rides in the same rc_cache read: no extra query.
+// The revision is read BEFORE compute, so a change landing mid-compute
+// leaves the stored value marked older and the next read recomputes.
+export async function cachedJsonRev<T>(
+  supabase: SupabaseDB, key: string, ttlMs: number, tag: string, compute: () => Promise<T>,
+): Promise<T> {
+  const { data } = await supabase.from('rc_cache').select('key, value, updated_at').in('key', [key, 'social_rev'])
+  const rev = Number((data || []).find((r: any) => r.key === 'social_rev')?.value?.rev || 0)
+  const row = (data || []).find((r: any) => r.key === key)
+  const stamp = `${rev}:${tag}`
+  const wrap = (v: T) => ({ stamp, data: v })
+  if (row && row.value?.stamp === stamp) {
+    const age = Date.now() - new Date(row.updated_at).getTime()
+    if (age < ttlMs) return row.value.data as T
+    if (age < ttlMs * HARD_STALE) {
+      if (!inflight.has(key)) {
+        inflight.add(key)
+        background(() => compute().then((v) => store(supabase, key, wrap(v))).finally(() => inflight.delete(key)))
+      }
+      return row.value.data as T
+    }
+  }
+  const value = await compute()
+  background(() => store(supabase, key, wrap(value)))
+  return value
+}

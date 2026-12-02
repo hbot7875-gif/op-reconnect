@@ -13,15 +13,15 @@
 
 import type { GameContent, SupabaseDB } from './config.ts'
 import { contributionSince } from './reconnect-missions.ts'
+import { identityMap, type Identity } from './social-identity.ts'
 import { findFrozenGoal, goalTrackNames, myActivePd, ownerRawProgress } from './backup-pass.ts'
 
-/** Codenames for a set of agent numbers, in one query. */
-async function codenames(supabase: SupabaseDB, agentNos: string[]): Promise<Map<string, string>> {
-  const unique = [...new Set(agentNos.filter(Boolean))]
-  if (!unique.length) return new Map()
-  const { data } = await supabase.from('rc_players').select('agent_no, codename').in('agent_no', unique)
-  return new Map((data || []).map((p: any) => [p.agent_no, p.codename]))
+/** Codenames + chosen Instagram / X for a set of agents, in one query. */
+async function codenames(supabase: SupabaseDB, agentNos: string[], content: GameContent): Promise<Map<string, Identity>> {
+  return identityMap(supabase, agentNos, { content })
 }
+const soc = (names: Map<string, Identity>, no: string | null | undefined, key: string) =>
+  (no && names.get(no)?.social ? { [key]: names.get(no)!.social } : {})
 
 /** District display names for a set of ids, in one query. */
 async function districtNames(supabase: SupabaseDB, ids: string[]): Promise<Map<string, string>> {
@@ -56,7 +56,7 @@ export async function getHelpingZone(supabase: SupabaseDB, content: GameContent,
   const names = await codenames(supabase, [
     ...live.map((r: any) => r.owner_agent_no),
     ownerRow?.helper_agent_no, helperRow?.owner_agent_no,
-  ].filter(Boolean) as string[])
+  ].filter(Boolean) as string[], content)
   const places = await districtNames(supabase, [
     ...live.map((r: any) => r.district_id), ownerRow?.district_id, helperRow?.district_id,
   ].filter(Boolean) as string[])
@@ -77,7 +77,7 @@ export async function getHelpingZone(supabase: SupabaseDB, content: GameContent,
     const goal = matched ? findFrozenGoal(pd, r.goal_kind, r.goal_ref) : null
     return {
       id: r.id,
-      ownerCodename: names.get(r.owner_agent_no) || 'an agent',
+      ownerCodename: names.get(r.owner_agent_no)?.codename || 'an agent', ...soc(names, r.owner_agent_no, 'ownerSocial'),
       districtId: r.district_id,
       districtName: places.get(r.district_id) || null,
       goalKind: r.goal_kind,
@@ -114,7 +114,7 @@ async function ownerView(supabase: SupabaseDB, r: any, names: Map<string, string
     districtId: r.district_id, districtName: places.get(r.district_id) || null,
     goalKind: r.goal_kind, goalLabel: goal?.label || null,
     tracks: pd ? goalTrackNames(pd, r.goal_kind, r.goal_ref) : [],
-    helperCodename: r.helper_agent_no ? names.get(r.helper_agent_no) || 'an agent' : null,
+    helperCodename: r.helper_agent_no ? names.get(r.helper_agent_no)?.codename || 'an agent' : null, ...soc(names, r.helper_agent_no, 'helperSocial'),
     ownProgress, helperContribution,
     originalTarget: r.original_target, boostedTarget: r.boosted_target,
     joinedAt: r.joined_at, expiresAt: r.expires_at,
@@ -133,7 +133,7 @@ async function helperView(supabase: SupabaseDB, agentNo: string, r: any, names: 
   const myContribution = goal && r.joined_at ? await contributionSince(supabase, agentNo, r.joined_at, goal.keys) : 0
   return {
     requestId: r.id,
-    ownerCodename: names.get(r.owner_agent_no) || 'an agent',
+    ownerCodename: names.get(r.owner_agent_no)?.codename || 'an agent', ...soc(names, r.owner_agent_no, 'ownerSocial'),
     districtId: r.district_id, districtName: places.get(r.district_id) || null,
     goalKind: r.goal_kind, goalLabel: goal?.label || null,
     tracks: pd ? goalTrackNames(pd, r.goal_kind, r.goal_ref) : [],

@@ -6,6 +6,7 @@
 // not directly comparable. Each mode gets its own board; "All" is for
 // bragging rights only and says so.
 
+import { socialLineHtml } from './social-line.js'
 import { badgeThumb } from './badge-art.js'
 import { isFramedArt } from './badge-frames.js'
 import { photoOnlyCached, swapToPhotoOnly } from './badge-photo-only.js'
@@ -103,6 +104,7 @@ function paintList(body, agents, state) {
       <span class="rank-agent-icon${hasEquippedBadge ? ' has-equipped-badge' : ''}${frame && !photoOnlySrc ? ' is-polaroid' : ''}">${photoOnlySrc ? `<img class="rank-agent-photo" src="${photoOnlySrc}" alt="" decoding="async" width="60" height="60">` : badgeArt ? `<img class="rank-agent-photo" src="${esc(badgeThumb(badgeArt))}" data-badge-full="${esc(badgeArt)}" alt="" loading="lazy" decoding="async" width="60" height="60">` : (collectionBadge ? '🎖️' : badge ? badge.icon : '⟭⟬')}</span>
       <span class="rank-main">
         ${name}
+        ${socialLineHtml(a.social, { codename: a.codename })}
         <span class="rank-sub">Level ${a.level}${activeTab === 'all' ? ` · ${esc(MODE_LABEL[a.mode] || a.mode)}` : ''}</span>
         ${Number.isFinite(a.districtsOwned) ? `<span class="rank-owned">${a.districtsOwned} district${a.districtsOwned === 1 ? '' : 's'} restored</span>` : ''}
       </span>

@@ -18,6 +18,7 @@
 // screen matches" shape as countdown.js) advances every .feed-ticker node
 // in the DOM — no per-render setInterval/clearInterval bookkeeping needed.
 
+import { socialLineHtml } from './social-line.js'
 import { el, esc } from './state.js'
 
 const ROTATE_MS = 4500
@@ -86,7 +87,7 @@ function lineFor(entry) {
 export function cityFeedCard(state) {
   const wrap = el('div', 'feed-card')
   const entries = (state.cityFeed || [])
-    .map((entry) => ({ text: lineFor(entry), time: timeAgo(entry.createdAt) }))
+    .map((entry) => ({ text: lineFor(entry), time: timeAgo(entry.createdAt), social: socialLineHtml(entry.social, { fit: 'icons', codename: entry.codename }) }))
     .filter((row) => row.text)
 
   // "N agents are waiting for a partner" — a live aggregate rather than a
@@ -116,7 +117,7 @@ export function cityFeedCard(state) {
 
 function paintTickerLine(ticker) {
   const row = ticker._entries[ticker._index]
-  ticker.innerHTML = `<span class="feed-text">${row.text}</span><span class="feed-time">${row.time}</span>`
+  ticker.innerHTML = `<span class="feed-text">${row.text}${row.social || ''}</span><span class="feed-time">${row.time}</span>`
 }
 
 function tickFeedTickers() {

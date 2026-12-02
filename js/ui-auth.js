@@ -205,8 +205,21 @@ function buildRegister(onAuthed) {
   const social = el('div', 'auth-group')
   social.setAttribute('role', 'group')
   social.setAttribute('aria-label', 'Instagram or X username')
+  // When both are filled in, which one shows under the codename (social
+  // identity; the server ignores it otherwise and defaults to Instagram).
+  const showPick = el('div', 'auth-showpick', `<span>Show</span>
+    <label><input type="radio" name="auth-show" value="instagram" checked>Instagram</label>
+    <label><input type="radio" name="auth-show" value="x">X</label>
+    <label><input type="radio" name="auth-show" value="both">Both</label>`)
+  showPick.setAttribute('role', 'radiogroup')
+  showPick.setAttribute('aria-label', 'Username shown under your codename')
+  showPick.hidden = true
   social.append(handleField, xField,
-    el('div', 'auth-hint', 'Add Instagram or X (at least one). Your teammates can see your username to connect with you during team missions.'))
+    el('div', 'auth-hint', 'Add Instagram or X (at least one). Signed-in agents see it under your codename, so teammates can find you.'),
+    showPick)
+  const syncShowPick = () => { showPick.hidden = !(handle.value.trim() && xHandle.value.trim()) }
+  handle.addEventListener('input', syncShowPick)
+  xHandle.addEventListener('input', syncShowPick)
 
   panel.append(social, emailField, pwField, inviteField)
 
@@ -297,6 +310,7 @@ function buildRegister(onAuthed) {
       password: pw.value,
       lbUsername: null,
       xHandle: picked.xHandle,
+      socialShow: showPick.hidden ? null : showPick.querySelector('input:checked')?.value || null,
       // IS LOVE BLIND? invite: from the link (prefilled) or typed by hand.
       inviteCode: cleanInviteCode(code) || null,
     })

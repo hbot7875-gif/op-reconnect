@@ -28,12 +28,14 @@ test('player-facing copy says ARMY, not fan, for BTS supporters', () => {
 test('Instagram and X sit in one group with the at-least-one rule said once', () => {
   assert.match(auth, /const social = el\('div', 'auth-group'\)/)
   assert.match(auth, /social\.append\(handleField, xField,/)
-  assert.equal((auth.match(/Add Instagram or X \(at least one\)\. Your teammates can see your username to connect with you during team missions\./g) || []).length, 1)
+  assert.equal((auth.match(/Add Instagram or X \(at least one\)\. Signed-in agents see it under your codename, so teammates can find you\./g) || []).length, 1)
+  // Social identity: the Show choice appears only when both are filled in.
+  assert.match(auth, /showPick\.hidden = !\(handle\.value\.trim\(\) && xHandle\.value\.trim\(\)\)/)
   assert.match(auth, /pickAccountHandle\(\{ handle: handle\.value, xHandle: xHandle\.value \}\)/)
 })
 
-test('what the forms send is unchanged', () => {
-  assert.match(auth, /call\('registerAgent', \{\s*handle: picked\.handleSource === 'instagram' \? picked\.handle : '',\s*email: email\.value\.trim\(\),\s*password: pw\.value,\s*lbUsername: null,\s*xHandle: picked\.xHandle,\s*\/\/ IS LOVE BLIND\? invite[^\n]*\s*inviteCode: cleanInviteCode\(code\) \|\| null,\s*\}\)/)
+test('what the forms send is unchanged (plus the social identity Show choice)', () => {
+  assert.match(auth, /call\('registerAgent', \{\s*handle: picked\.handleSource === 'instagram' \? picked\.handle : '',\s*email: email\.value\.trim\(\),\s*password: pw\.value,\s*lbUsername: null,\s*xHandle: picked\.xHandle,\s*socialShow: showPick\.hidden \? null : showPick\.querySelector\('input:checked'\)\?\.value \|\| null,\s*\/\/ IS LOVE BLIND\? invite[^\n]*\s*inviteCode: cleanInviteCode\(code\) \|\| null,\s*\}\)/)
   assert.match(auth, /call\('loginAgent', \{ agentNo, password: pw\.value \}\)/)
   assert.match(auth, /call\('requestPasswordReset', \{ email: addr \}\)/)
   assert.match(auth, /call\('resetPassword', \{ code: code\.value\.trim\(\), newPassword: pw\.value \}\)/)

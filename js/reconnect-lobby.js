@@ -3,6 +3,7 @@
 // every seat state is testable; screen-district.js wires the buttons.
 
 import { rcIcon } from './reconnect-icons.js'
+import { socialLineHtml } from './social-line.js'
 
 const escHtml = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 
@@ -25,6 +26,8 @@ export function lobbySeats(participants = [], requiredAgents = 0, seats = null) 
     // server computed it (shape()'s `streams`); null when not counted.
     count: p.status === 'joined' && typeof p.streams === 'number' ? p.streams : null,
     ...(mixed ? { helper: !!p.helper } : {}),
+    // Instagram / X the agent chose to show (own seat too), when sent.
+    ...(p.social ? { social: p.social, codename: String(p.codename || '') } : {}),
   }))
   const empties = Math.max(0, requiredAgents - out.length)
   // Open recruit seats = recruit seats not yet taken by anyone on the team.
@@ -88,7 +91,7 @@ export function lobbySeatsHtml(seats, { canInvite = false, canCancel = false, lo
       : ''
     const countText = seatCountLabel(s.count, { unit: countUnit, of: countOf })
     const count = countText ? `<span class="rl-count">${escHtml(countText)}</span>` : ''
-    return `<div class="rl-seat is-${s.kind}${s.isMe ? ' is-me' : ''}"><span class="rl-avatar" aria-hidden="true">${initial}</span><b>${escHtml(s.name)}</b><small>${SEAT_STATE[s.kind]}</small>${count}${from(s)}${cancel}</div>`
+    return `<div class="rl-seat is-${s.kind}${s.isMe ? ' is-me' : ''}"><span class="rl-avatar" aria-hidden="true">${initial}</span><b>${escHtml(s.name)}</b><small>${SEAT_STATE[s.kind]}</small>${count}${socialLineHtml(s.social, { fit: 'tight', codename: s.codename })}${from(s)}${cancel}</div>`
   }).join('')
 }
 

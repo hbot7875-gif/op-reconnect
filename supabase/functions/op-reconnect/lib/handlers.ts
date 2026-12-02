@@ -2,6 +2,8 @@
 // derive.ts / districts.ts / transmission.ts. Codenames are public; agent
 // numbers never appear in responses beyond echoing the caller's own request.
 
+import { getOwnSocial } from './social-identity.ts'
+import { socialPhase } from './social-identity-rules.js'
 import type { GameContent, SupabaseDB, DistrictRow } from './config.ts'
 import { loadContent, rankFor, xpRules, restorationDays, streamsPerXpFor, PERSONAL_COUNT_CAP, trackArtistOverrides } from './config.ts'
 import { ensureDailyRollups, computeStreak, awardStreakBadges, totalXp, spendableXp, goalXpCountForDate } from './derive.ts'
@@ -49,7 +51,7 @@ import { awardCollectibleXp, questKeys } from './collectible-rewards.ts'
 export async function getAgent(supabase: SupabaseDB, agentNo: string) {
   const { data } = await supabase
     .from('rc_agents')
-    .select('agent_no, handle, lb_username, stream_source_preference, statsfm_username, musicat_public_id')
+    .select('agent_no, handle, lb_username, stream_source_preference, statsfm_username, musicat_public_id, social_notice_at')
     .eq('agent_no', String(agentNo).trim().toUpperCase())
     .maybeSingle()
   if (!data) return null
@@ -60,6 +62,7 @@ export async function getAgent(supabase: SupabaseDB, agentNo: string) {
     stream_source_preference: data.stream_source_preference,
     statsfm_username: data.statsfm_username,
     musicat_public_id: data.musicat_public_id,
+    social_notice_at: data.social_notice_at ?? null,
   }
 }
 
@@ -560,6 +563,12 @@ async function buildState(supabase: SupabaseDB, content: GameContent, agent: any
   // Help portal: unread team replies (bell), and AGENT000's open requests.
   // Started alongside the batch below and awaited after it.
   const helpPending = timed('help', helpStateFor(supabase, player.agent_no).catch(() => ({ replyUnread: 0, inboxOpen: 0 })))
+  // Social identity notice: only while the notice period / live phase is on
+  // and this agent hasn't confirmed it yet (agent.social_notice_at comes with
+  // getAgent's existing read). One small read for those agents only.
+  const socialNoticePending = agent?.social_notice_at || socialPhase(content.config?.social_identity).phase === 'off'
+    ? Promise.resolve(null)
+    : timed('socialNotice', getOwnSocial(supabase, player.agent_no, content).catch(() => null))
   const [
     modeReview, { data: badgeRows }, { data: itemRows }, broadcasts, cityFeed,
     waitingAgents, onlineNow, districtMessages, equippedMap, isBadgeVaultEditor, leaveInfo, vma,
@@ -576,7 +585,7 @@ async function buildState(supabase: SupabaseDB, content: GameContent, agent: any
     // poll already fetches rather than a separate mechanism (lib/broadcasts.ts).
     timed('broadcasts', getActiveBroadcasts(supabase)),
     // Live City Feed — same "folded into the normal poll" shape (feed.ts).
-    timed('cityFeed', getCityFeed(supabase)),
+    timed('cityFeed', getCityFeed(supabase, 20, content)),
     // "N agents are waiting for a partner" — a standing state recomputed per
     // poll, scoped to the agent's own active district.
     activePd ? timed('waiting', countWaitingAgents(supabase, player.agent_no, activePd)) : Promise.resolve(0),
@@ -749,6 +758,7 @@ async function buildState(supabase: SupabaseDB, content: GameContent, agent: any
     // eligibility is decided here so no registration timestamp is added to
     // the player-facing state. See lib/broadcasts.ts.
     legalNotice: legalInfoNoticeDue(player.joined_at) ? LEGAL_INFO_NOTICE_ID : null,
+    socialNotice: await socialNoticePending,
     vma,
     voting,
     ...(timing ? { timing } : {}),

@@ -3,6 +3,7 @@
 // purpose: rank, name, wins, games. The server still tracks more (streaks,
 // win %); this board just doesn't show it.
 
+import { socialLineHtml } from './social-line.js'
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
 
 const MEDALS = { 1: '🥇', 2: '🥈', 3: '🥉' }
@@ -15,7 +16,7 @@ export function boardHtml(res) {
   }
   const row = (r) => `<li class="wl-row${MEDALS[r.position] ? ` is-top-${r.position}` : ''}${r.isMe ? ' is-me' : ''}">
       <span class="wl-pos">${MEDALS[r.position] ? `<span role="img" aria-label="Rank ${r.position}">${MEDALS[r.position]}</span>` : r.position}</span>
-      <b class="wl-name">${esc(r.codename)}${r.isMe ? ' <small>(you)</small>' : ''}${champion(r)}</b>
+      <span class="wl-who"><b class="wl-name">${esc(r.codename)}${r.isMe ? ' <small>(you)</small>' : ''}${champion(r)}</b>${socialLineHtml(r.social, { codename: r.codename })}</span>
       <span class="wl-num"><b>${r.wins}</b><small>wins</small></span>
       <span class="wl-num"><b>${r.played}</b><small>games</small></span>
     </li>`

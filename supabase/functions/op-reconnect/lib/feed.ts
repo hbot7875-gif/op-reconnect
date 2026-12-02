@@ -11,6 +11,7 @@
 // ever carry codename-safe, already-public data (ward names are already
 // shown in the existing share card, so those are fine).
 
+import { identityMap, socialField } from './social-identity.ts'
 import type { SupabaseDB, GameContent } from './config.ts'
 
 export type FeedEventType =
@@ -101,6 +102,7 @@ export async function getOnlineNow(supabase: SupabaseDB, content: GameContent, s
 export interface FeedEntry {
   agentNo: string
   codename: string
+  social?: { ig?: string; x?: string }
   eventType: FeedEventType
   payload: Record<string, unknown>
   createdAt: string
@@ -109,7 +111,7 @@ export interface FeedEntry {
 /** Last N events network-wide, codenames resolved fresh at read time (not
  *  baked into the row at write time) so a later codename change never
  *  leaves a stale identity sitting in old feed entries. */
-export async function getCityFeed(supabase: SupabaseDB, limit = 20): Promise<FeedEntry[]> {
+export async function getCityFeed(supabase: SupabaseDB, limit = 20, content: GameContent | null = null): Promise<FeedEntry[]> {
   const { data: rows } = await supabase.from('rc_feed_events')
     .select('agent_no, event_type, payload, created_at')
     .order('created_at', { ascending: false })
@@ -117,8 +119,9 @@ export async function getCityFeed(supabase: SupabaseDB, limit = 20): Promise<Fee
   if (!rows || !rows.length) return []
 
   const agentNos = [...new Set(rows.map((r: any) => r.agent_no))]
-  const { data: players } = await supabase.from('rc_players').select('agent_no, codename').in('agent_no', agentNos)
-  const codenameByAgent = new Map<string, string>((players || []).map((p: any) => [p.agent_no, p.codename]))
+  // Codename + the actor's chosen Instagram / X (signed-in game state only),
+  // in the same single query (social-identity.ts).
+  const ids = await identityMap(supabase, agentNos, { content })
 
   // The agent number is the secret half of an agent's identity (onboarding
   // warns never to reveal it) — never fall back to it here if a codename
@@ -127,7 +130,8 @@ export async function getCityFeed(supabase: SupabaseDB, limit = 20): Promise<Fee
   return rows
     .map((r: any) => ({
       agentNo: r.agent_no,
-      codename: codenameByAgent.get(r.agent_no) || 'A signal',
+      codename: ids.get(r.agent_no)?.codename || 'A signal',
+      ...socialField(ids.get(r.agent_no)),
       eventType: r.event_type,
       payload: r.payload || {},
       createdAt: r.created_at,

@@ -11,6 +11,7 @@
 // request's banked_credit is the one thing that becomes permanent, and even
 // that lives on rc_backup_requests, never written back into the frozen
 // goal snapshot itself.
+import { identityMap } from './social-identity.ts'
 import type { GameContent, SupabaseDB } from './config.ts'
 import { contributionSince } from './reconnect-missions.ts'
 
@@ -254,15 +255,14 @@ export async function listOpenBackupRequests(supabase: SupabaseDB, content: Game
 
   const live = (rows || []).filter((r: any) => new Date(r.expires_at).getTime() > Date.now())
   const ownerNos = [...new Set(live.map((r: any) => r.owner_agent_no))]
-  const { data: owners } = ownerNos.length
-    ? await supabase.from('rc_players').select('agent_no, codename').in('agent_no', ownerNos)
-    : { data: [] }
-  const names = new Map((owners || []).map((o: any) => [o.agent_no, o.codename]))
+  // Codename + chosen Instagram / X, one query (social-identity.ts).
+  const names = await identityMap(supabase, ownerNos, { content })
 
   const requests = live.map((r: any) => {
     const pd = null // label resolved client-side isn't available here without another query; goalRef + kind is enough to key it
     return {
-      id: r.id, ownerCodename: names.get(r.owner_agent_no) || 'an agent',
+      id: r.id, ownerCodename: names.get(r.owner_agent_no)?.codename || 'an agent',
+      ...(names.get(r.owner_agent_no)?.social ? { ownerSocial: names.get(r.owner_agent_no)!.social } : {}),
       districtId: r.district_id, goalKind: r.goal_kind, goalRef: r.goal_ref,
       originalTarget: r.original_target, boostedTarget: r.boosted_target, expiresAt: r.expires_at,
     }

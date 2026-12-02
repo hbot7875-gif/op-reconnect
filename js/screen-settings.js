@@ -24,6 +24,7 @@ import { goRunAmi } from './router.js'
 import { openTesterManager } from './run-ami-testers.js'
 import { openHelp, openHelpInbox } from './help.js'
 import { normalizeXHandle, X_HANDLE_HINT } from '../supabase/functions/op-reconnect/lib/x-handle-rules.js'
+import { openSocialSheet, shownShort } from './social-identity-sheet.js'
 
 let account = null
 
@@ -139,7 +140,7 @@ function paintSections(body, state) {
         catch { toast(account.agentNo) }
       },
     },
-    { icon: 'atSign', name: 'Handle', value: account.handle, body: 'Public — your district on the map.', muted: true },
+    { icon: 'atSign', name: 'Handle', value: account.handle, body: 'The Instagram or X account you signed up with.', muted: true },
     {
       icon: 'tag', name: 'Codename', value: state?.player?.codename || '',
       body: 'What other agents see.',
@@ -147,9 +148,18 @@ function paintSections(body, state) {
     },
     {
       icon: 'xLogo', name: 'X (Twitter)', value: account.xHandle ? `@${account.xHandle}` : 'Not set',
-      body: 'Your team sees it in ARMY battles. Keep DMs open.',
+      body: account.social && account.social.phase !== 'off'
+        ? 'Can show under your codename. Your team also sees it in ARMY battles.'
+        : 'Your team sees it in ARMY battles. Keep DMs open.',
       onClick: () => showOverlay(xHandleSheet(account, refresh)),
     },
+    // Social identity (lib/social-identity.ts): which username shows under
+    // the codename. Hidden until the notice period starts.
+    ...(account.social && account.social.phase !== 'off' ? [{
+      icon: 'eye', name: 'Shown to agents', value: shownShort(account.social),
+      body: 'Under your codename. Signed-in agents only.',
+      onClick: () => openSocialSheet(account.social, { mode: 'settings', onSaved: () => refresh?.() }),
+    }] : []),
     {
       icon: 'mail', name: 'Recovery email', value: account.email || 'Not set',
       body: 'The way back in if you lose your number or password.',

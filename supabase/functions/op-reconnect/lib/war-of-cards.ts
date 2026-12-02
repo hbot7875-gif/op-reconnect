@@ -3,6 +3,7 @@
 // rc_war_leaderboard; migration 20261107120000) and ranking in
 // war-of-cards-rules.js. No XP, levels or currency are involved.
 
+import { identityMap } from './social-identity.ts'
 import {
   WAR_CHAMPION_BADGE, WAR_UNLOCK_OWNER, rankWar, boardWithMe, warUnlockDue, weekStartKst,
 } from './war-of-cards-rules.js'
@@ -58,13 +59,15 @@ export async function getWarLeaderboard(sb: Sb, params: any) {
   const agents = rows.map((r: any) => r.agentNo)
   const [{ data: players }, { data: badges }] = agents.length
     ? await Promise.all([
-      sb.from('rc_players').select('agent_no, codename').in('agent_no', agents),
+      // Codename + chosen Instagram / X (social-identity.ts), one query.
+      identityMap(sb, agents).then((m) => ({ data: [...m].map(([agent_no, v]) => ({ agent_no, codename: v.codename, social: v.social })) })),
       // Every copy ('achievement_card_champion:10', ':20', …); one mark per agent.
       sb.from('rc_badges').select('agent_no, artwork_id, badge_id').like('badge_id', `${WAR_CHAMPION_BADGE}:%`).in('agent_no', agents)
         .order('earned_at', { ascending: false }),
     ])
     : [{ data: [] }, { data: [] }]
   const names = new Map((players || []).map((p: any) => [p.agent_no, p.codename]))
+  const socials = new Map((players || []).filter((p: any) => p.social).map((p: any) => [p.agent_no, p.social]))
   // The Card Champion badge's own artwork, when one is set, for a small mark
   // beside the name. Agent numbers never leave this function.
   const artIds = [...new Set((badges || []).map((b: any) => b.artwork_id).filter(Boolean))]
@@ -81,6 +84,7 @@ export async function getWarLeaderboard(sb: Sb, params: any) {
   const { top, me } = boardWithMe(ranked, agentNo)
   const shape = (r: any) => ({
     position: r.position, codename: names.get(r.agentNo) || 'Agent', isMe: r.agentNo === agentNo,
+    ...(socials.has(r.agentNo) ? { social: socials.get(r.agentNo) } : {}),
     played: r.played, wins: r.wins, pct: r.pct, currentStreak: r.currentStreak, bestStreak: r.bestStreak,
     champion: champion.has(r.agentNo), championArt: champion.get(r.agentNo) || null,
   })

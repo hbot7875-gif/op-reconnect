@@ -129,7 +129,9 @@ export function showOverlay(contentNode) {
     // Skip the dismiss when picking what to focus first: it is prepended, so
     // without this every sheet would open focused on its own close button
     // instead of whatever it used to focus. It stays in the tab order.
-    || overlayFocusables(overlay).filter((n) => !n.classList.contains('sheet-x'))[0]
+    // Username links (social-line.js) are skipped the same way, so a sheet
+    // listing agents still opens on its first action, not on a profile link.
+    || overlayFocusables(overlay).filter((n) => !n.classList.contains('sheet-x') && !n.classList.contains('rc-soc'))[0]
     || contentNode
   ).focus())
 }

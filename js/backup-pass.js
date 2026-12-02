@@ -3,6 +3,7 @@
 // atomically; this is the missing UI to actually reach it — the feature had
 // no frontend at all before this, so the item sat in the Pack unusable.
 
+import { socialLineHtml } from './social-line.js'
 import { el, esc, toast, showOverlay, hideOverlay, getState, setState } from './state.js'
 import { call } from './api.js'
 import { getAgentNo } from './session.js'
@@ -138,6 +139,7 @@ function helpRow(req, onJoined) {
   row.innerHTML = `
     <span class="bh-copy">
       <span class="bh-name">${esc(req.ownerCodename)}</span>
+      ${socialLineHtml(req.ownerSocial, { codename: req.ownerCodename })}
       <span class="bh-goal">${label} · ${req.originalTarget} → ${req.boostedTarget} while you help</span>
     </span>
   `

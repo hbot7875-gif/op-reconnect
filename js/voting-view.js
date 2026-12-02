@@ -931,7 +931,7 @@ export function guideSheet(vm) {
       ${sec('Privacy and safety', `<ul>
         <li>Crop out notifications before uploading.</li>
         <li>We keep only the checks, never your Mnet account details. Screenshots are deleted 30 days after voting closes.</li>
-        <li>Your X handle is used only to match your posts. It is never shown to other agents.</li>
+        <li>Your X handle is used to match your posts. Other agents see it only if you choose it in Settings → Shown to agents.</li>
         <li>Never share a password. ReConnect will never ask for your Mnet or X login.</li></ul>`)}
     </div>
   </div>`

@@ -17,6 +17,7 @@
 // (dimmer visuals, expires on its own) but never removes XP, files or
 // restored districts.
 
+import { identityMap, identityAll, socialField } from './social-identity.ts'
 import { cachedJson } from './cache.ts'
 import type { SupabaseDB, GameContent } from './config.ts'
 import { modeMultiplier, loadContent, PERSONAL_COUNT_CAP, trackArtistOverrides } from './config.ts'
@@ -230,18 +231,20 @@ async function buildDefenderRanking(supabase: SupabaseDB, eventId: string, agent
   if (error || !data?.length) return { leaders: [], yourRank: null, total: 0 }
 
   const agentNos = data.map((row: any) => String(row.agent_no))
-  const [{ data: players }, { data: activeAgents }] = await Promise.all([
-    supabase.from('rc_players').select('agent_no, codename').in('agent_no', agentNos),
+  const [ids, { data: activeAgents }] = await Promise.all([
+    // Codename + chosen Instagram / X (social-identity.ts), one query.
+    identityMap(supabase, agentNos),
     supabase.from('rc_agents').select('agent_no').in('agent_no', agentNos).is('retired_at', null),
   ])
   const active = new Set((activeAgents || []).map((a: any) => String(a.agent_no)))
-  const names = new Map((players || []).map((p: any) => [String(p.agent_no), String(p.codename || p.agent_no)]))
+  const names = new Map([...ids].map(([no, v]) => [String(no), String(v.codename || no)]))
   // Retired agents' historical contributions stay in the event totals, but
   // they are no longer active competitors and should not occupy a place on
   // the public Defender Ranking.
   const ranked = activeRankingRows(data, active).map((row: any, index: number) => ({
     rank: index + 1,
     codename: names.get(String(row.agent_no)) || String(row.agent_no),
+    ...socialField(ids.get(String(row.agent_no))),
     streams: Number(row.streams) || 0,
     isMe: String(row.agent_no) === agentNo,
   }))
@@ -252,37 +255,30 @@ async function buildDefenderRanking(supabase: SupabaseDB, eventId: string, agent
   }
 }
 
-/** Clean a stored handle for display and for a profile link, or ''. */
-function cleanHandle(value: unknown, pattern: RegExp): string {
-  const h = String(value || '').trim().replace(/^@+/, '')
-  return h && pattern.test(h) ? h : ''
-}
-
 /** Active players with no counted stream in the live Red Zone yet, shown
- *  under the Defender Ranking by codename and the Instagram / X handle they
- *  signed up with. Never agent numbers: those are how players sign in. */
+ *  under the Defender Ranking by codename and the ONE Instagram / X username
+ *  each agent chose to show (social-identity.ts) — never every account they
+ *  registered. This list already showed usernames before social identity
+ *  existed (bb7fee8), so it uses the chosen one even before the switch-on
+ *  date: strictly less than it showed before. Never agent numbers: those
+ *  are how players sign in. */
 export async function getRedZoneNotStreamed(supabase: SupabaseDB, params: any) {
   const eventId = String(params.eventId || '')
   if (!eventId) return { success: false, error: 'event_required' }
   const { data: ev } = await supabase.from('rc_defuse_events').select('id, status').eq('id', eventId).maybeSingle()
   if (!ev || ev.status !== 'active') return { success: true, active: false, players: [] }
-  const [{ data: agents, error: agentError }, { data: players }, { data: contribs }] = await Promise.all([
-    supabase.from('rc_agents').select('agent_no, handle, x_handle, handle_source').is('retired_at', null).range(0, 9999),
-    supabase.from('rc_players').select('agent_no, codename').range(0, 9999),
+  const [{ data: agents, error: agentError }, ids, { data: contribs }] = await Promise.all([
+    supabase.from('rc_agents').select('agent_no').is('retired_at', null).range(0, 9999),
+    identityAll(supabase, true),
     supabase.from('rc_defuse_contrib').select('agent_no').eq('event_id', eventId).gte('streams', 1).range(0, 9999),
   ])
   if (agentError) return { success: false, error: 'read_failed' }
   const streamed = new Set((contribs || []).map((c: any) => String(c.agent_no)))
-  const codenames = new Map((players || []).map((p: any) => [String(p.agent_no), String(p.codename || '').trim()]))
   const list = (agents || [])
-    .filter((a: any) => codenames.has(String(a.agent_no)) && !streamed.has(String(a.agent_no)))
+    .filter((a: any) => ids.has(String(a.agent_no)) && !streamed.has(String(a.agent_no)))
     .map((a: any) => {
-      const fromX = a.handle_source === 'x'
-      return {
-        codename: codenames.get(String(a.agent_no)) || 'Agent',
-        instagram: fromX ? '' : cleanHandle(a.handle, /^[A-Za-z0-9._]{1,30}$/),
-        x: cleanHandle(a.x_handle || (fromX ? a.handle : ''), /^[A-Za-z0-9_]{1,15}$/),
-      }
+      const id = ids.get(String(a.agent_no))!
+      return { codename: String(id.codename || '').trim() || 'Agent', ...socialField(id) }
     })
     .sort((p: any, q: any) => p.codename.localeCompare(q.codename))
   return { success: true, active: true, players: list }

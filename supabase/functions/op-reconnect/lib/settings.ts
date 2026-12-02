@@ -11,6 +11,7 @@ import bcrypt from 'bcryptjs'
 import type { SupabaseDB } from './config.ts'
 import { getRcAgent, setPasswordAndRotate, normalizeEmail, EMAIL_RE, throttle } from './auth.ts'
 import { normalizeXHandle } from './x-handle-rules.js'
+import { getOwnSocial } from './social-identity.ts'
 
 const SOURCES = ['lb', 'direct', 'statsfm', 'musicat']
 
@@ -21,8 +22,12 @@ const SOURCES = ['lb', 'direct', 'statsfm', 'musicat']
 export async function getAccount(supabase: SupabaseDB, params: Record<string, unknown>) {
   const agent = await getRcAgent(supabase, String(params.agentNo || ''))
   if (!agent) return { success: false, error: 'agent_not_found' }
-  const { data: player } = await supabase.from('rc_players')
-    .select('appear_offline').eq('agent_no', agent.agent_no).maybeSingle()
+  const [{ data: player }, social] = await Promise.all([
+    supabase.from('rc_players').select('appear_offline').eq('agent_no', agent.agent_no).maybeSingle(),
+    // Which Instagram / X shows under the codename, and the choices (same
+    // request Settings already makes — no extra call).
+    getOwnSocial(supabase, agent.agent_no),
+  ])
   return {
     success: true,
     account: {
@@ -38,6 +43,7 @@ export async function getAccount(supabase: SupabaseDB, params: Record<string, un
       xHandle: agent.x_handle ?? null,
       hasPin: !!agent.scrobble_pin,
       appearOffline: !!player?.appear_offline,
+      social,
     },
   }
 }
@@ -55,8 +61,10 @@ export async function setAppearOffline(supabase: SupabaseDB, params: Record<stri
 }
 
 /** Add, change or clear the optional X (Twitter) username. No password:
- *  it's a profile detail (teammates see it in a fan battle), not a way into
- *  the account. One agent per X username. */
+ *  it's a profile detail (it can show under the codename, see
+ *  social-identity.ts), not a way into the account. One agent per X
+ *  username. Cached lists pick the change up through the social_rev
+ *  trigger; a cleared X that was shown falls back to the other account. */
 export async function updateXHandle(supabase: SupabaseDB, params: Record<string, unknown>) {
   const agentNo = String(params.agentNo || '').trim().toUpperCase()
   const x = normalizeXHandle(params.xHandle)

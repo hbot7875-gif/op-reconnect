@@ -13,6 +13,7 @@
 // per-rank floor wasn't in the payload. Showing level progress instead needs
 // no guessing: xpIntoLevel/xpForNextLevel come straight from the server.
 
+import { socialLineHtml } from './social-line.js'
 import { badgeThumb } from './badge-art.js'
 import { hasNewBackupRequests, hasUnseenBackupHelper, markBackupHelperSeen } from './backup-pass.js'
 import { hasUnseenGroupChests, markGroupChestsSeen, unclaimedGroupChests } from './group-chest.js'
@@ -593,6 +594,7 @@ function invitesSheet(state) {
     const row = el('div', 'bd-block')
     row.innerHTML = `
       <div class="bd-block-head">${esc(inv.districtName)}</div>
+      ${socialLineHtml(inv.fromSocial, { codename: inv.fromCodename })}
       <p class="muted invite-body">${esc(inv.fromCodename)} invited you to ${inv.needsStart ? 'start this district and join their team' : 'help restore this district'}.</p>
     `
     const actions = el('div', 'invite-actions')

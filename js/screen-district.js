@@ -4,6 +4,7 @@
 // frozen at the fraction that status implies, so the place still feels real
 // even before you've started restoring it.
 
+import { socialLineHtml } from './social-line.js'
 import { el, esc, setState, getState, toast, unlockAfter, showOverlay, hideOverlay } from './state.js'
 import { call } from './api.js'
 import { questExitRow } from './quest-skip.js'
@@ -457,7 +458,7 @@ function paintDistrictPresence(body, data, districtId) {
     const row = el('div', `agent-here-row${agent.online ? ' is-online' : ''}`)
     row.innerHTML = `
       <span class="agent-here-dot" title="${agent.online ? 'Online now' : 'Offline'}"></span>
-      <span class="agent-here-who"><b>${esc(agent.codename)}</b>${agent.isMe ? '<span class="agent-here-you">You</span>' : ''}</span>
+      <span class="agent-here-who${agent.social ? ' has-social' : ''}"><span class="agent-here-name"><b>${esc(agent.codename)}</b>${agent.isMe ? '<span class="agent-here-you">You</span>' : ''}</span>${socialLineHtml(agent.social, { codename: agent.codename })}</span>
       <span class="agent-here-progress"><b>${Math.max(0, Math.min(100, Number(agent.restored) || 0))}%</b><small>restored</small></span>
     `
     if (!agent.isMe) {
@@ -496,7 +497,9 @@ function paintDistrictPresence(body, data, districtId) {
   }
 }
 
-function agentsHereSheet(state, districtId, sourceButton, wardId) {
+// Exported for the visual harness (renders the real sheet), like
+// helping-zone.js's helpingZoneSheet.
+export function agentsHereSheet(state, districtId, sourceButton, wardId) {
   const sheet = el('div', 'sheet agents-here-sheet')
   sheet.appendChild(el('div', 'eyebrow', 'AGENTS IN THIS DISTRICT'))
   sheet.appendChild(el('p', 'agents-here-note', 'Everyone restoring this district. A lit dot means online now — you can signal anyone here either way.'))
@@ -1538,9 +1541,12 @@ function paintMissionPanel(box, d, res) {
       toggle.setAttribute('aria-label', `${p.codename}: ${done} of ${m.checklist.total} tracks. Show checklist`)
       head.appendChild(toggle)
     } else {
-      head.innerHTML = `<span>${esc(p.codename)}${p.isMe ? ' (you)' : ''}</span><span>${statusText}</span>`
+      head.innerHTML = `<span><span>${esc(p.codename)}${p.isMe ? ' (you)' : ''}</span>${socialLineHtml(p.social, { codename: p.codename })}</span><span>${statusText}</span>`
     }
     row.appendChild(head)
+    // Checklist rows: the username line sits under the toggle, never inside
+    // the <button> (it holds links).
+    if (checklistTracks && p.social) row.appendChild(el('div', 'reconnect-agent-social', socialLineHtml(p.social, { codename: p.codename })))
     if (checklistTracks) {
       const detail = el('div', 'reconnect-checklist-detail')
       detail.hidden = true

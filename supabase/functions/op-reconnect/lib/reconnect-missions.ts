@@ -33,6 +33,7 @@
 // that reconnect should stay a pure requirement — no bonus on top of the
 // district's own reward, same as any other goal here.
 
+import { identityMap, socialField } from './social-identity.ts'
 import type { SupabaseDB, GameContent } from './config.ts'
 import { restorationDays } from './config.ts'
 import type { FrozenReconnectGoal } from './districts.ts'
@@ -758,8 +759,9 @@ async function shape(
   supabase: SupabaseDB, m: any, participants: any[], meAgentNo: string, idleThreshold = IDLE_DAYS,
   ciphers?: { prompt: string; answerKeys: string[] }[] | null,
 ) {
-  const [names, messageCount] = await Promise.all([
-    codenameMap(supabase, participants.map((p) => p.agent_no)),
+  const [ids, messageCount] = await Promise.all([
+    // Codename + chosen Instagram / X (signed-in only), one query.
+    identityMap(supabase, participants.map((p) => p.agent_no)),
     missionMessageCount(supabase, m.id, meAgentNo),
   ])
   return {
@@ -808,7 +810,8 @@ async function shape(
     } : null,
     participants: participants.map((p) => ({
       agentNo: p.agent_no, // not for display — see doc comment above
-      codename: names.get(p.agent_no) || p.agent_no, // fallback: retired/missing rc_players row
+      codename: ids.get(p.agent_no)?.codename || p.agent_no, // fallback: retired/missing rc_players row
+      ...socialField(ids.get(p.agent_no)),
       isMe: p.agent_no === meAgentNo,
       status: p.status, joinedAt: p.joined_at, streamed: !!p.streamed_at,
       // An invite that ran past INVITE_TTL_MS unanswered. Still 'invited' in
@@ -1959,7 +1962,7 @@ export async function localInviteCandidates(supabase: SupabaseDB, content: GameC
     }
   }
 
-  const names = await codenameMap(supabase, free.map((f) => f.agentNo))
+  const ids = await identityMap(supabase, free.map((f) => f.agentNo))
   // Who's actually online right now (same last_seen_at cutoff "N agents
   // active now" uses, see feed.ts's ONLINE_WINDOW_MS) — an invite to someone
   // already in the app has a real shot at getting answered in the next few
@@ -1977,7 +1980,8 @@ export async function localInviteCandidates(supabase: SupabaseDB, content: GameC
   // not a menu to pick from.
   const candidates = rankInviteCandidates(free
     .map((f) => ({
-      agentNo: f.agentNo, codename: names.get(f.agentNo) || f.agentNo, waitingSince: f.waitingSince, online: online.has(f.agentNo),
+      agentNo: f.agentNo, codename: ids.get(f.agentNo)?.codename || f.agentNo, ...socialField(ids.get(f.agentNo)),
+      waitingSince: f.waitingSince, online: online.has(f.agentNo),
       // Null only when the activity read failed above and nobody was filtered.
       streamedDaysAgo: activity?.get(f.agentNo)?.streamedDaysAgo ?? null,
       // Only meaningful for a mixed-district team: this one would fill the helper seat.
@@ -2017,9 +2021,10 @@ export async function getInviteCandidates(supabase: SupabaseDB, content: GameCon
   }
   let candidates = base.candidates || []
   if (startable.length) {
-    const names = await codenameMap(supabase, startable.map((c) => c.agentNo))
+    const ids = await identityMap(supabase, startable.map((c) => c.agentNo))
     candidates = [...candidates, ...startable.map((c) => ({
-      agentNo: c.agentNo, codename: names.get(c.agentNo) || c.agentNo, waitingSince: null, online: false,
+      agentNo: c.agentNo, codename: ids.get(c.agentNo)?.codename || c.agentNo, ...socialField(ids.get(c.agentNo)),
+      waitingSince: null, online: false,
       streamedDaysAgo: c.streamedDaysAgo, startsHere: true,
     }))]
   }
@@ -2761,12 +2766,11 @@ export async function getMyInvites(supabase: SupabaseDB, content: GameContent, a
   // Only read when there are invites to show: whether accepting needs a
   // district start, and which districts' quests this agent already finished.
   const districtIds = [...new Set([...districtByMission.values()])] as string[]
-  const [{ data: inviters }, { data: active }, finished] = await Promise.all([
-    supabase.from('rc_players').select('agent_no, codename').in('agent_no', inviterNos),
+  const [inviterIds, { data: active }, finished] = await Promise.all([
+    identityMap(supabase, inviterNos, { content }),
     supabase.from('rc_player_districts').select('district_id').eq('agent_no', agentNo).eq('status', 'active').maybeSingle(),
     Promise.all(districtIds.map(async (d) => [d, (await finishedDistrictQuest(supabase, d, [agentNo])).size > 0] as const)),
   ])
-  const codenameByAgent = new Map((inviters || []).map((p: any) => [p.agent_no, p.codename]))
   const done = new Set(finished.filter(([, f]) => f).map(([d]) => d))
 
   const invites = rows
@@ -2777,7 +2781,8 @@ export async function getMyInvites(supabase: SupabaseDB, content: GameContent, a
         districtId,
         districtName: district?.ward_id === 'relay-zero' ? 'Home Base' : (district?.name || districtId),
         wardId: district?.ward_id || null,
-        fromCodename: codenameByAgent.get(r.invited_by) || 'an agent',
+        fromCodename: inviterIds.get(r.invited_by)?.codename || 'an agent',
+        ...(inviterIds.get(r.invited_by)?.social ? { fromSocial: inviterIds.get(r.invited_by)!.social } : {}),
         // Invited while between districts: accepting starts this district.
         needsStart: !active,
       }

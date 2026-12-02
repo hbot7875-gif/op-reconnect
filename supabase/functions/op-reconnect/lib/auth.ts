@@ -13,6 +13,7 @@ import type { SupabaseDB } from './config.ts'
 import { sessionCheck } from './session-check.js'
 import { attributeLibInvite } from './love-is-blind.ts'
 import { pickAccountHandle } from './x-handle-rules.js'
+import { signupSocialColumns, socialState } from './social-identity.ts'
 
 export interface RcAgentRow {
   agent_no: string
@@ -168,6 +169,11 @@ export async function registerAgent(supabase: SupabaseDB, params: Record<string,
 
   const passwordHash = await bcrypt.hash(password, 10)
   const sessionToken = newSessionToken()
+  // Which username shows under the codename when both were given, and —
+  // once the notice period has started — the notice counts as seen: the
+  // sign-up form said so (social-identity.ts).
+  const socialOn = (await socialState(supabase).catch(() => ({ phase: 'off' }))).phase !== 'off'
+  const social = signupSocialColumns(params.socialShow, handleSource === 'instagram', !!x.value, socialOn)
 
   const { error: insErr } = await supabase.from('rc_agents').insert({
     agent_no: agentNo,
@@ -177,6 +183,7 @@ export async function registerAgent(supabase: SupabaseDB, params: Record<string,
     password_hash: passwordHash,
     lb_username: lbUsername,
     x_handle: x.value,
+    ...social,
     session_token: sessionToken,
     session_expires_at: sessionExpiry(),
     last_login_at: new Date().toISOString(),

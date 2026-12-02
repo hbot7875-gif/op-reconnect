@@ -1,6 +1,7 @@
 // The ReConnect invite drawer: who can join now, who is already invited, why
 // the list is short, and a link to invite anyone else. It always opens, even
 // while the list is loading, when nobody is free, or when loading failed.
+import { socialLineHtml } from './social-line.js'
 import { el, esc, toast, showOverlay, hideOverlay } from './state.js'
 import { call } from './api.js'
 import { getAgentNo } from './session.js'
@@ -129,7 +130,7 @@ export function inviteDrawer({ d, res, mission, need, pending = [], preload = nu
     wrap.appendChild(section('Pending invitations', pending.length))
     for (const p of pending) {
       const left = Math.max(1, 24 - Math.floor((Date.now() - Date.parse(p.joinedAt || '')) / HOURS))
-      const row = node('div', 'rl-inv-row is-pending', `<span class="rl-inv-av">${initial(p.codename)}</span><div><b>${esc(p.codename)}</b><span>${Number.isFinite(left) ? `Expires in ${left}h` : 'Waiting for a reply'}</span></div>`)
+      const row = node('div', 'rl-inv-row is-pending', `<span class="rl-inv-av">${initial(p.codename)}</span><div><b>${esc(p.codename)}</b>${socialLineHtml(p.social, { codename: p.codename })}<span>${Number.isFinite(left) ? `Expires in ${left}h` : 'Waiting for a reply'}</span></div>`)
       const tag = node('span', 'rl-act is-pending', `${rcIcon('clock')}<span>Pending</span>`)
       row.appendChild(tag)
       wrap.appendChild(row)
@@ -177,7 +178,7 @@ export function inviteDrawer({ d, res, mission, need, pending = [], preload = nu
   const candidateRow = (c) => {
     const row = node('div', `rl-inv-row${c.online ? ' is-online' : ''}`)
     const sub = c.invitedYou ? 'Invited you' : esc(activity(c))
-    row.innerHTML = `<span class="rl-inv-av${c.online ? ' on' : ''}">${initial(c.codename)}</span><div><b>${esc(c.codename)}</b><span class="${c.online ? 'is-online' : ''}">${sub}</span></div>`
+    row.innerHTML = `<span class="rl-inv-av${c.online ? ' on' : ''}">${initial(c.codename)}</span><div><b>${esc(c.codename)}</b>${socialLineHtml(c.social, { codename: c.codename })}<span class="${c.online ? 'is-online' : ''}">${sub}</span></div>`
     if (c.invitedYou) {
       const accept = pill('accept', 'Accept')
       accept.onclick = async () => {
@@ -279,7 +280,7 @@ export function suggestionCard({ d, res2, onChanged }) {
   const status = node('p', 'rl-inv-msg')
   for (const c of invitedMe ? [invitedMe] : picks) {
     const row = node('div', `rl-inv-row${c.online ? ' is-online' : ''}`)
-    row.innerHTML = `<span class="rl-inv-av${c.online ? ' on' : ''}">${initial(c.codename)}</span><div><b>${esc(c.codename)}</b><span class="${c.online ? 'is-online' : ''}">${c.invitedYou ? 'Waiting for your answer' : c.online ? 'Online · waiting for a partner' : 'Waiting for a partner'}</span></div>`
+    row.innerHTML = `<span class="rl-inv-av${c.online ? ' on' : ''}">${initial(c.codename)}</span><div><b>${esc(c.codename)}</b>${socialLineHtml(c.social, { codename: c.codename })}<span class="${c.online ? 'is-online' : ''}">${c.invitedYou ? 'Waiting for your answer' : c.online ? 'Online · waiting for a partner' : 'Waiting for a partner'}</span></div>`
     const b = pill(c.invitedYou ? 'accept' : 'invite', c.invitedYou ? 'Accept' : 'Invite')
     b.onclick = async () => {
       b.disabled = true

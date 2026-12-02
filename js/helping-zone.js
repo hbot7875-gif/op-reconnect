@@ -20,6 +20,7 @@
 // Order is by what you are in the middle of: the job you're on first, your
 // own pass second, everyone else's calls last.
 
+import { socialLineHtml } from './social-line.js'
 import { el, esc, toast, showOverlay, hideOverlay, getState } from './state.js'
 import { call } from './api.js'
 import { getAgentNo } from './session.js'
@@ -89,6 +90,7 @@ function helpingBlock(h, api) {
   const box = el('div', 'hz-block hz-live')
   const togo = Math.max(0, h.boostedTarget - h.combined)
   box.appendChild(sectionRow(`You're helping ${h.ownerCodename}`))
+  if (h.ownerSocial) box.insertAdjacentHTML('beforeend', socialLineHtml(h.ownerSocial, { codename: h.ownerCodename }))
   box.appendChild(el('div', 'hz-song', songLine(h.goalKind, h.goalLabel)))
   box.insertAdjacentHTML('beforeend', slimBar(h.ownerProgress, h.myContribution, h.boostedTarget))
   box.appendChild(el('div', 'hz-nums', `
@@ -112,6 +114,7 @@ function progressSheet(h, api) {
   sheet.append(
     el('div', 'eyebrow', 'BACKING UP'),
     el('h3', 'hz-detail-who', esc(h.ownerCodename)),
+    ...(h.ownerSocial ? [el('div', 'hz-detail-social', socialLineHtml(h.ownerSocial, { codename: h.ownerCodename }))] : []),
     el('div', 'hz-song', songLine(h.goalKind, h.goalLabel) + (h.districtName ? ` · ${esc(h.districtName)}` : '')),
   )
   sheet.insertAdjacentHTML('beforeend', slimBar(h.ownerProgress, h.myContribution, h.boostedTarget))
@@ -162,6 +165,7 @@ function ownPassBlock(o, api) {
   const box = el('div', 'hz-block')
   const helped = o.status === 'joined'
   box.appendChild(sectionRow('Your backup pass', helped ? `${o.helperCodename} is in` : 'waiting'))
+  if (helped && o.helperSocial) box.insertAdjacentHTML('beforeend', socialLineHtml(o.helperSocial, { codename: o.helperCodename }))
   box.appendChild(el('div', 'hz-song', songLine(o.goalKind, o.goalLabel)))
   if (helped) {
     box.insertAdjacentHTML('beforeend', slimBar(o.ownProgress, o.helperContribution, o.boostedTarget))
@@ -264,6 +268,7 @@ function requestRow(r, api) {
   row.innerHTML = `
     <div class="hz-req-main">
       <span class="hz-req-who">${esc(r.ownerCodename)}</span>
+      ${socialLineHtml(r.ownerSocial, { codename: r.ownerCodename })}
       <span class="hz-req-song">${songLine(r.goalKind, r.goalLabel)}</span>
       <span class="hz-req-meta">${r.originalTarget} → ${r.boostedTarget} · ${esc(leftLabel(r.expiresAt))}</span>
     </div>

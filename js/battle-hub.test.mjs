@@ -310,7 +310,10 @@ test('switching tabs never repaints (drafts survive); polling stops off-screen',
 test('privacy page explains Team, Instagram opt-in and Chat', () => {
   const html = read('../privacy.html')
   assert.match(html, /MAMA Battle Team and Chat/)
-  assert.match(html, /This is on by default for this event, and you can switch it off at any time in Team\./)
+  // Social identity release: the Team roster shows Instagram and X and has no
+  // switch, so the page no longer promises one.
+  assert.match(html, /They also see your Instagram and X usernames, with links to your profiles, in Team only\./)
+  assert.doesNotMatch(html, /switch it off at any time in Team/)
   assert.doesNotMatch(html, /off unless you switch it on/)
 })
 
