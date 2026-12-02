@@ -12,7 +12,8 @@
 //
 // ── Scoring (documented here, tested in love-is-blind-rules.test.mjs) ────
 // Team score = streaming points + debate points + invite points + CHOEAEDOL
-// points (+1 per agent who has added a CHOEAEDOL username), where the
+// points (+1 per agent who has added a CHOEAEDOL username) + Closer to You
+// points (the Dec 3 pre-release mission, +1 per eligible stream), where the
 // debate points already have the forbidden-word penalties taken off. Added
 // up directly: no scaling, no 70 / 30 weighting, no maximum anywhere.
 //
@@ -404,7 +405,10 @@ export function debateRound({ participants, members }, cfg = libConfig(null)) {
  *  CHOEAEDOL username (private or shared), once per agent, ever. */
 export const GDA_POINT = 1
 
-export function overallScores({ streamPoints, rounds, penalties, invites, gda }, cfg = libConfig(null)) {
+/** `closer`: each team's points from the pre-release mission (+1 per
+ *  eligible stream, Dec 3 05:30–14:30 IST; love-is-blind-closer.js). Its own
+ *  line, added to the total like the others; absent = 0. */
+export function overallScores({ streamPoints, rounds, penalties, invites, gda, closer }, cfg = libConfig(null)) {
   const streaming = streamingScores(streamPoints)
   // Only the three scheduled rounds can ever score.
   const played = (rounds || []).slice(0, 3).map((r) => (r ? debateRound(r, cfg) : null))
@@ -414,9 +418,10 @@ export function overallScores({ streamPoints, rounds, penalties, invites, gda },
   const debate = { love: Math.max(0, earned.love - pen.love), people: Math.max(0, earned.people - pen.people) }
   const inv = { love: whole(invites?.love), people: whole(invites?.people) }
   const gd = { love: whole(gda?.love) * GDA_POINT, people: whole(gda?.people) * GDA_POINT }
-  const total = { love: streaming.love + debate.love + inv.love + gd.love, people: streaming.people + debate.people + inv.people + gd.people }
+  const cl = { love: whole(closer?.love), people: whole(closer?.people) }
+  const total = { love: streaming.love + debate.love + inv.love + gd.love + cl.love, people: streaming.people + debate.people + inv.people + gd.people + cl.people }
   const winner = total.love === total.people ? 'tie' : total.love > total.people ? 'love' : 'people'
-  return { streaming, rounds: played, earned, penalties: pen, debate, invites: inv, gda: gd, total, winner }
+  return { streaming, rounds: played, earned, penalties: pen, debate, invites: inv, gda: gd, closer: cl, total, winner }
 }
 
 // ── Forbidden words ────────────────────────────────────────────────────

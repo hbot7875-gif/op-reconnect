@@ -15,12 +15,14 @@
 //     (socials_public) until the global social identity system takes over.
 //
 // Scoring: nothing is counted or awarded here. A teammate's points are
-// their tally streaming points + invite points + the CHOEAEDOL point, with
+// their tally streaming points + Closer to You points + invite points + the
+// CHOEAEDOL point, with
 // the same rules as the team score (overallScores), so the member list adds
 // up to the Scoreboard.
 import { checkChatText } from './battle-text-filter.js'
 import { libConfig, eventPhase, REACTIONS, GDA_POINT } from './love-is-blind-rules.js'
 import { socialsOf } from './love-is-blind-battle.js'
+import { closerStartMs } from './love-is-blind-closer.js'
 
 const fail = (error, extra = {}) => ({ success: false, error, ...extra })
 const agentOf = (p) => String(p?.agentNo || '').trim().toUpperCase()
@@ -59,7 +61,7 @@ export function memberState(row, nowMs, pre) {
 }
 
 /** Rows from rc_lib_team_hub → the hub payload (no agent numbers). */
-export function shapeHub(rows, { agentNo, names, socials, cfg, nowMs, pre, identity = false }) {
+export function shapeHub(rows, { agentNo, names, socials, cfg, nowMs, pre, identity = false, closer = false }) {
   const each = cfg.invite.pointsEach
   const members = rows.map((r) => {
     const streams = (Number(r.lib_counted) || 0) + (Number(r.rap_counted) || 0)
@@ -67,6 +69,9 @@ export function shapeHub(rows, { agentNo, names, socials, cfg, nowMs, pre, ident
     const qualified = Number(r.qualified) || 0
     const invitePoints = qualified * each
     const gdaPoints = r.gda ? GDA_POINT : 0
+    // Closer to You (pre-release mission): only once it has started.
+    const closerStreams = closer ? Number(r.closer) || 0 : 0
+    const closerPoints = closer ? Number(r.closer_points) || 0 : 0
     const s = identity || r.socials_public ? socialsOf(socials.get(r.agent_no)) : {}
     return {
       mine: r.agent_no === agentNo,
@@ -79,7 +84,8 @@ export function shapeHub(rows, { agentNo, names, socials, cfg, nowMs, pre, ident
       sourceSaved: !!r.source_saved,
       gda: !!r.gda,
       streams, libStreams: Number(r.lib_counted) || 0, rapStreams: Number(r.rap_counted) || 0,
-      streamPoints, invitePoints, gdaPoints, points: streamPoints + invitePoints + gdaPoints,
+      streamPoints, invitePoints, gdaPoints, points: streamPoints + invitePoints + gdaPoints + closerPoints,
+      ...(closer ? { closerStreams, closerPoints } : {}),
       invited: Number(r.invited) || 0, qualified,
     }
   }).sort((a, b) => (b.mine - a.mine) || (b.points - a.points) || (b.streams - a.streams) || a.codename.localeCompare(b.codename))
@@ -95,7 +101,8 @@ export function shapeHub(rows, { agentNo, names, socials, cfg, nowMs, pre, ident
     gda: n((m) => m.gda),
     invited: sum('invited'),
     qualified: sum('qualified'),
-    points: { streaming: sum('streamPoints'), invites: sum('invitePoints'), gda: sum('gdaPoints') },
+    points: { streaming: sum('streamPoints'), invites: sum('invitePoints'), gda: sum('gdaPoints'), ...(closer ? { closer: sum('closerPoints') } : {}) },
+    ...(closer ? { closerStreams: sum('closerStreams') } : {}),
   }
   return { members, totals }
 }
@@ -123,12 +130,14 @@ export function createLibTeam(store, clock = () => Date.now(), config = async ()
     // username shows and the event's own opt-in switch goes away.
     const identity = !!await store.socialIdentityLive?.()
     const { rows, names, socials } = await store.teamHubData(mine.team, identity)
-    const { members, totals } = shapeHub(rows, { agentNo, names, socials, cfg, nowMs: now, pre, identity })
+    const closer = now >= closerStartMs()
+    const { members, totals } = shapeHub(rows, { agentNo, names, socials, cfg, nowMs: now, pre, identity, closer })
     const own = identity ? {} : socialsOf((await store.socials([agentNo])).get(agentNo))
     return {
       success: true,
       team: mine.team,
       pre,
+      closer,
       members,
       totals,
       // The opt-in switch stays until the global social identity system is live.

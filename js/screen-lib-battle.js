@@ -15,6 +15,7 @@ import { loadLib, libView, libCall, onLibChange, serverNow, at, team as teamOf }
 import { fmtLeftShort } from './countdown.js'
 import { LIB_TEAMS } from '../supabase/functions/op-reconnect/lib/love-is-blind-rules.js'
 import { mountTeamChat } from './love-is-blind-team-chat.js'
+import { closerCardHtml, wireCloserCard, tickCloserCard, releaseGoalsHtml } from './love-is-blind-letter.js'
 
 const fmt = (n) => Number(n || 0).toLocaleString('en-US')
 const TABS = [['board', 'Scoreboard'], ['ranks', 'Rankings'], ['team', 'Team']]
@@ -60,9 +61,11 @@ export function teamScores(v) {
   const penalties = src?.penalties || { love: 0, people: 0 }
   const invites = src?.invites || { love: 0, people: 0 }
   const gda = src?.gda || { love: 0, people: 0 }
-  const total = src?.total || { love: streaming.love + debate.love + invites.love + gda.love, people: streaming.people + debate.people + invites.people + gda.people }
+  // Closer to You (pre-release mission): only in views sent after it started.
+  const closer = src?.closer || { love: 0, people: 0 }
+  const total = src?.total || { love: streaming.love + debate.love + invites.love + gda.love + closer.love, people: streaming.people + debate.people + invites.people + gda.people + closer.people }
   const leader = total.love === total.people ? (total.love ? 'tie' : null) : total.love > total.people ? 'love' : 'people'
-  return { total, streaming, debate, penalties, invites, gda, leader }
+  return { total, streaming, debate, penalties, invites, gda, closer, leader }
 }
 
 function sidesHtml(v, sc, locked) {
@@ -77,7 +80,8 @@ function howHtml(v) {
   const sc = teamScores(v)
   const tm = v.streaming?.teams || {}
   const [L, P] = LIB_TEAMS
-  const live = v.phase !== 'pre'
+  const c = v.closer || null
+  const live = v.phase !== 'pre' || !!c
   const row = (label, k, sign = '') => `<tr><td>${label}</td><td data-bt-cell="${k}-love">${sign}${fmt(sc[k].love)}</td><td data-bt-cell="${k}-people">${sign}${fmt(sc[k].people)}</td></tr>`
   const streams = (t) => fmt((tm[t.id]?.lib || 0) + (tm[t.id]?.rapline || 0))
   return `<details class="bt-how"><summary>Score breakdown</summary>
@@ -86,6 +90,7 @@ function howHtml(v) {
       ${row('Debate points', 'debate')}
       ${row('Invite points', 'invites', '+')}
       ${row('CHOEAEDOL points', 'gda', '+')}
+      ${c ? row(`${esc(c.title)} points`, 'closer', '+') : ''}
       <tr class="bt-sum"><td>Team score</td><td data-bt-cell="total-love">${fmt(sc.total.love)}</td><td data-bt-cell="total-people">${fmt(sc.total.people)}</td></tr></tbody></table>
     <p class="bt-note">Debate points already have SPLASH taken off${sc.penalties.love || sc.penalties.people ? ` (♡ −${sc.penalties.love}, 🙈 −${sc.penalties.people})` : ''}. Streams counted, not points: ${esc(L.mark)} ${streams(L)} · ${esc(P.mark)} ${streams(P)}.</p>` : ''}
     <div class="bt-points">
@@ -96,6 +101,7 @@ function howHtml(v) {
         <li>Debate: +10 for a win, +5 for a tie, −1 for SPLASH.</li>
         <li>Invites: +1 per qualified invite.</li>
         <li>CHOEAEDOL: +1 for adding your username (once only).</li>
+        ${c ? `<li>${esc(c.title)}: +${fmt(c.pointsEach)} per eligible Jung Kook stream, Dec 3 · 5:30 AM to 2:30 PM IST.</li>` : ''}
       </ul>
       <p>Every valid stream counts. No streaming limits!</p>
       <p>HT updates scores about every 5 minutes. These are HT-tracked streams, not official Spotify numbers.</p>
@@ -107,8 +113,9 @@ function howHtml(v) {
 function boardHtml(v) {
   const sc = teamScores(v)
   if (v.phase === 'pre') {
-    return `<div class="bt-lock"><p>🔒 Opens when the song is out</p><h2>Dec 3 · ${esc(at(v.config.releaseAt).ist.replace(/\s*IST$/, ''))}</h2>
-      <big data-bt-cd="${esc(v.config.releaseAt)}">${fmtLeftShort(Date.parse(v.config.releaseAt) - serverNow()).toLowerCase()}</big>${sidesHtml(v, sc, true)}</div>${howHtml(v)}`
+    // During Closer to You the team scores already move (mission points).
+    return `${closerCardHtml(v)}<div class="bt-lock"><p>🔒 Opens when the song is out</p><h2>Dec 3 · ${esc(at(v.config.releaseAt).ist.replace(/\s*IST$/, ''))}</h2>
+      <big data-bt-cd="${esc(v.config.releaseAt)}">${fmtLeftShort(Date.parse(v.config.releaseAt) - serverNow()).toLowerCase()}</big>${sidesHtml(v, sc, !v.closer)}</div>${releaseGoalsHtml()}${howHtml(v)}`
   }
   const share = sc.total.love + sc.total.people > 0 ? Math.round(sc.total.love / (sc.total.love + sc.total.people) * 100) : 50
   const lead = sc.leader === 'love' || sc.leader === 'people' ? teamOf(sc.leader) : null
@@ -118,7 +125,7 @@ function boardHtml(v) {
       <p class="bt-call">${lead ? `${esc(lead.mark)} ${esc(lead.short)} ${lead.id === 'people' ? 'are' : 'is'} <em>pulling ahead</em>` : sc.leader === 'tie' ? 'Neck and <em>neck</em>' : 'No streams counted <em>yet</em>'}</p>
     </section>
     ${t ? `<p class="bt-you-k">You · ${esc(t.mark)} ${esc(t.short)}</p><div class="bt-you" data-bt="you">${youCells(v, null)}</div>` : ''}
-    ${howHtml(v)}`
+    ${closerCardHtml(v)}${releaseGoalsHtml()}${howHtml(v)}`
 }
 
 function youCells(v, all) {
@@ -207,12 +214,14 @@ function overviewHtml(v, r) {
   const gap = mine - sc.total[other.id]
   const share = sc.total.love + sc.total.people > 0 ? Math.round(sc.total.love / (sc.total.love + sc.total.people) * 100) : 50
   const pct = (n) => T.members ? Math.round(n / T.members * 100) : 0
+  const cl = r.closer && v.closer ? v.closer : null
   const card = (go, label, n, hint, meter = true) => `<li><button type="button" class="th-stat" data-go="${go}"><small>${label}</small><b>${fmt(n)}<span>/${fmt(T.members)}</span></b>${meter ? `<i class="th-meter"><span style="width:${pct(n)}%"></span></i>` : ''}<em>${hint}<span class="th-see" aria-hidden="true">›</span></em></button></li>`
   return `
   <section class="th-card th-card--${me.id}">
     <p class="th-eyebrow">Your side</p>
     <h2 class="th-name"><span>${esc(me.mark)}</span> ${esc(me.short)}</h2>
-    ${pre ? `<p class="th-pre">Scores open Dec 3 · ${esc(at(v.config.releaseAt).ist)}. Get everyone ready now ♡</p>`
+    ${pre && cl ? `<div class="th-score"><b>${fmt(mine)}</b><small>team points</small><span class="th-lead${gap < 0 ? ' is-behind' : ''}">${gap === 0 ? 'level' : gap > 0 ? `ahead by ${fmt(gap)}` : `behind by ${fmt(-gap)}`}</span></div>`
+      : pre ? `<p class="th-pre">Scores open Dec 3 · ${esc(at(v.config.releaseAt).ist)}. Get everyone ready now ♡</p>`
       : `<div class="th-score"><b>${fmt(mine)}</b><small>team points</small><span class="th-lead${gap < 0 ? ' is-behind' : ''}">${gap === 0 ? 'level' : gap > 0 ? `ahead by ${fmt(gap)}` : `behind by ${fmt(-gap)}`}</span></div>
       <div class="lib-bar th-bar" role="img" aria-label="${esc(LIB_TEAMS[0].short)} ${fmt(sc.total.love)}, ${esc(LIB_TEAMS[1].short)} ${fmt(sc.total.people)} team points"><span style="width:${share}%"></span></div>`}
   </section>
@@ -226,11 +235,12 @@ function overviewHtml(v, r) {
     ${card('nogda', 'CHOEAEDOL added', T.gda, `${fmt(T.members - T.gda)} not added`)}
     <li><div class="th-stat"><small>Invites</small><b>${fmt(T.invited)}</b><em>${fmt(T.qualified)} qualified${pre ? '' : ` · +${fmt(sc.invites[r.team])} pts`}</em></div></li>
   </ul>
+  ${pre && cl ? `<p class="th-from"><span>${esc(cl.title)} <b>+${fmt(sc.closer[r.team])}</b></span><span>${fmt(T.closerStreams)} streams</span></p>` : ''}
   ${pre ? '<p class="th-from">Streams count from release. Until then this shows who’s ready: a source saved and plays recording in the last 48 h.</p>'
-    : `<p class="th-from"><span>Streaming <b>${fmt(sc.streaming[r.team])}</b></span><span>Debate <b>${fmt(sc.debate[r.team])}</b></span><span>Invites <b>+${fmt(sc.invites[r.team])}</b></span><span>CHOEAEDOL <b>+${fmt(sc.gda[r.team])}</b></span></p>`}`
+    : `<p class="th-from"><span>Streaming <b>${fmt(sc.streaming[r.team])}</b></span>${cl ? `<span>${esc(cl.title)} <b>+${fmt(sc.closer[r.team])}</b></span>` : ''}<span>Debate <b>${fmt(sc.debate[r.team])}</b></span><span>Invites <b>+${fmt(sc.invites[r.team])}</b></span><span>CHOEAEDOL <b>+${fmt(sc.gda[r.team])}</b></span></p>`}`
 }
 
-function memberHtml(m, pre, open) {
+function memberHtml(m, pre, open, closer = '') {
   const cls = STATE_CLS[m.state] || 'is-quiet'
   const initial = esc([...String(m.codename || 'A')][0]?.toUpperCase() || 'A')
   const ava = m.avatar ? `<img src="${esc(m.avatar)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : initial
@@ -240,10 +250,11 @@ function memberHtml(m, pre, open) {
   return `<li class="th-mem ${cls}${m.mine ? ' is-me' : ''}${open ? ' is-open' : ''}" data-mem="${key}">
     <span class="th-ava" aria-hidden="true">${ava}</span>
     <div class="th-who"><b>${esc(m.codename)}${m.mine ? '<em>you</em>' : ''}</b>${soc ? `<span class="bt-soc th-soc">${soc}</span>` : ''}</div>
-    <div class="th-num">${pre ? '' : `<b>${fmt(m.streams)}</b><small>${fmt(m.points)} ${m.points === 1 ? 'pt' : 'pts'}</small>`}</div>
+    <div class="th-num">${pre && !closer ? '' : `<b>${fmt(m.streams + (m.closerStreams || 0))}</b><small>${fmt(m.points)} ${m.points === 1 ? 'pt' : 'pts'}</small>`}</div>
     <button type="button" class="th-tog" aria-expanded="${open}" aria-label="${open ? 'Hide' : 'Show'} details for ${key}"><span aria-hidden="true">›</span></button>
     <p class="th-st"><i class="th-dot" aria-hidden="true"></i><span>${esc(statusText(m, pre))}</span>${m.gda ? '<span class="th-tag" title="CHOEAEDOL username added">CHOEAEDOL ✓</span>' : ''}${m.invited ? `<span class="th-tag" title="Invites sent">✉ ${fmt(m.invited)}</span>` : ''}</p>
     ${open ? `<dl class="th-detail">
+      ${closer ? `<div class="th-detail-wide"><dt>${esc(closer)}</dt><dd>${fmt(m.closerStreams)} ${m.closerStreams === 1 ? 'stream' : 'streams'} · +${fmt(m.closerPoints)} ${m.closerPoints === 1 ? 'pt' : 'pts'}</dd></div>` : ''}
       <div><dt>Love Is Blind streams</dt><dd>${pre ? '–' : fmt(m.libStreams)}</dd></div><div><dt>Rap Line streams</dt><dd>${pre ? '–' : fmt(m.rapStreams)}</dd></div>
       <div><dt>Streaming points</dt><dd>${fmt(m.streamPoints)}</dd></div><div><dt>Invite points</dt><dd>+${fmt(m.invitePoints)}</dd></div>
       <div><dt>CHOEAEDOL</dt><dd>${m.gda ? `Added · +${fmt(m.gdaPoints)}` : 'Not added yet'}</dd></div><div><dt>Invites</dt><dd>${fmt(m.invited)} sent · ${fmt(m.qualified)} qualified</dd></div>
@@ -258,12 +269,15 @@ function memberList(r) {
   return r.members.filter((m) => test(m) && (!q || [m.codename, m.instagram, m.x].some((s) => s && String(s).toLowerCase().includes(q))))
 }
 
+/** The mission's name for member rows once it has started (else ''). */
+const closerTitle = (r) => (r.closer && libView()?.closer?.title) || ''
+
 function paintMemberList(pane, r) {
   const list = memberList(r)
   pane.querySelector('[data-th="mems"]').innerHTML = list.length
-    ? list.map((m) => memberHtml(m, r.pre, hubOpen.has(m.codename))).join('')
+    ? list.map((m) => memberHtml(m, r.pre, hubOpen.has(m.codename), closerTitle(r))).join('')
     : `<li class="bt-empty">${hubQ ? 'Nobody by that name on your side.' : hubFilter === 'all' ? 'No members yet.' : 'Nobody here. Nice ♡'}</li>`
-  pane.querySelector('[data-th="count"]').textContent = `Showing ${fmt(list.length)} of ${fmt(r.totals.members)}.${r.pre ? '' : ' Points are what each teammate added to the team score.'}`
+  pane.querySelector('[data-th="count"]').textContent = `Showing ${fmt(list.length)} of ${fmt(r.totals.members)}.${r.pre && !closerTitle(r) ? '' : ' Points are what each teammate added to the team score.'}`
 }
 
 function membersHtml(r) {
@@ -416,8 +430,11 @@ function paint(v, { body = true } = {}) {
   if (tab !== 'team') { closeChat(); paintBadges(v) }
   if (tab === 'board') {
     const open = box.querySelector('details.bt-how')?.open
+    const goals = box.querySelector('details.rg')?.open
     box.innerHTML = boardHtml(v)
     if (open) box.querySelector('details.bt-how').open = true
+    if (goals) box.querySelector('details.rg').open = true
+    wireCloserCard(box, v)
     if (v.phase !== 'pre' && v.me?.team) ranks('all').then((a) => { const y = root?.querySelector('[data-bt="you"]'); if (y) y.innerHTML = youCells(v, a) })
   } else if (tab === 'ranks') paintRanks(box, v)
   // A data refresh leaves the chat, search box and open rows alone.
@@ -452,6 +469,7 @@ export function renderLibBattle(scene) {
   ticker = setInterval(() => {
     const c = root?.querySelector('[data-bt-cd]')
     if (c) c.textContent = fmtLeftShort(Date.parse(c.dataset.btCd) - serverNow()).toLowerCase()
+    tickCloserCard(root)
     // The count lands every ~5 minutes: look for a fresh event view each minute.
     if (++n % 60 === 0) loadLib()
   }, 1000)

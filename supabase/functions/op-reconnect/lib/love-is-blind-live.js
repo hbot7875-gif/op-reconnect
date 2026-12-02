@@ -21,6 +21,7 @@ import {
   checkForbiddenWord, wordWindow, teamWord, saysWord, WORD_CHANGES, PENALTY_MAX_PER_AGENT,
 } from './love-is-blind-rules.js'
 import { tallyEvent, inviteUpdates, inviteTeamTotals } from './love-is-blind-tally.js'
+import { tallyCloser, mergeTally, closerMission, closerStartMs, closerEndMs } from './love-is-blind-closer.js'
 import { createLibParty } from './love-is-blind-party.js'
 
 const fail = (error, extra = {}) => ({ success: false, error, ...extra })
@@ -98,7 +99,7 @@ export function createLibLive(store, clock = () => Date.now()) {
   }
 
   /** Streaming + debate + provisional overall, for getEvent. */
-  async function liveSummary(cfg, now, agentNo) {
+  async function liveSummary(cfg, now, agentNo, team = null) {
     const phase = eventPhase(cfg, now)
     const [sync, mine, room, gda] = await Promise.all([store.sync(), store.tallyOf(agentNo), store.room(), store.gdaTeamCounts?.() || null])
     const s = sync?.summary?.teams ? sync.summary : null
@@ -106,7 +107,10 @@ export function createLibLive(store, clock = () => Date.now()) {
     const closed = debate.rounds.map((r) => (r.status === 'closed' ? { participants: r.participants, members: r.members } : null))
     const penalties = noPen()
     for (const r of debate.rounds) if (r.penalties) { penalties.love += r.penalties.love; penalties.people += r.penalties.people }
-    const overall = s ? overallScores({ streamPoints: { love: s.teams.love.points, people: s.teams.people.points }, rounds: closed, penalties, invites: s.invites, gda }, cfg) : null
+    // Closer to You points count only once the mission has started (and the
+    // summary never has any before then).
+    const closerPts = s?.closer?.teams && now >= closerStartMs() ? { love: s.closer.teams.love?.points, people: s.closer.teams.people?.points } : null
+    const overall = s ? overallScores({ streamPoints: { love: s.teams.love.points, people: s.teams.people.points }, rounds: closed, penalties, invites: s.invites, gda, closer: closerPts }, cfg) : null
     return {
       streaming: phase === 'pre' ? null : {
         teams: s?.teams || null,
@@ -118,7 +122,10 @@ export function createLibLive(store, clock = () => Date.now()) {
         me: mine ? { lib: mine.lib, rapline: mine.rapline, byTrack: mine.by_track, sets: raplineSets(mine.by_track), points: mine.points, libCounted: mine.lib_counted, rapCounted: mine.rap_counted } : { lib: 0, rapline: 0, byTrack: {}, sets: 0, points: 0, libCounted: 0, rapCounted: 0 },
       },
       debate: { ...debate, room: cfg.debateEnabled ? { topic: room?.topic || null, paused: !!room?.paused, closedRounds: room?.closed_rounds || [] } : null },
-      overall: overall ? { total: overall.total, streaming: overall.streaming, debate: overall.debate, earned: overall.earned, penalties: overall.penalties, invites: overall.invites, gda: overall.gda, leader: overall.winner, final: phase === 'final' } : null,
+      overall: overall ? { total: overall.total, streaming: overall.streaming, debate: overall.debate, earned: overall.earned, penalties: overall.penalties, invites: overall.invites, gda: overall.gda, ...(closerPts ? { closer: overall.closer } : {}), leader: overall.winner, final: phase === 'final' } : null,
+      // The pre-release mission: null before Dec 3 05:30 IST and for agents
+      // without a side (the letter and its text are never sent before).
+      closer: closerMission(now, { team, mine, summary: s }),
     }
   }
 
@@ -253,14 +260,20 @@ export function createLibLive(store, clock = () => Date.now()) {
     const cfg = await config()
     const start = Date.parse(cfg.releaseAt)
     const end = Date.parse(cfg.trackingEndsAt)
-    if (!force && (now < start || now > end + LATE_HOURS * 3600_000 || cfg.resultApprovedAt)) return { success: true, skipped: true }
+    // Counting starts with Closer to You (05:30 IST), before the release.
+    const first = Math.min(start, closerStartMs())
+    if (!force && (now < first || now > end + LATE_HOURS * 3600_000 || cfg.resultApprovedAt)) return { success: true, skipped: true }
     const startedAt = new Date(now).toISOString()
     try {
       const [rows, teams, invites] = await Promise.all([
-        store.windowScrobbles(Math.floor(start / 1000), Math.floor(end / 1000)), store.teamMap(), store.allInvites(),
+        // One read from the mission's start to the end of tracking, with the
+        // mission's songs added to the event songs; each tally keeps its own
+        // window (they don't overlap).
+        store.windowScrobbles(Math.floor(first / 1000), Math.floor(end / 1000), { closer: true }), store.teamMap(), store.allInvites(),
       ])
       const r = tallyEvent({ rows, teams, cfg, startSec: Math.floor(start / 1000), endSec: Math.floor(end / 1000) })
-      await store.saveTally([...r.agents.values()])
+      const c = tallyCloser({ rows, teams, startSec: Math.floor(closerStartMs() / 1000), endSec: Math.floor(closerEndMs() / 1000) })
+      await store.saveTally(mergeTally(r.agents, c.agents))
       // Sign-up details for the referral checks (server-only, never shown).
       const keys = invites.length ? await store.agentKeys([...new Set(invites.flatMap((i) => [i.invitee, i.inviter]))]) : new Map()
       const updates = inviteUpdates(invites, r.agents, cfg, startedAt, keys)
@@ -282,8 +295,9 @@ export function createLibLive(store, clock = () => Date.now()) {
       // Team invite points (+1 a qualified invite, to the inviter's side) go
       // into the same summary, so every screen reads one set of totals.
       const invitePts = inviteTeamTotals(invites, updates, teams, cfg)
-      await store.saveSync({ last_run_at: startedAt, last_ok_at: startedAt, latest_play_at: r.summary.latestPlayAt, summary: { ...r.summary, invites: invitePts, stats: r.stats }, error: null })
-      return { success: true, stats: r.stats, summary: r.summary, inviteChanges: updates.length }
+      const latest = [r.summary.latestPlayAt, c.summary.latestPlayAt].filter(Boolean).sort().pop() || null
+      await store.saveSync({ last_run_at: startedAt, last_ok_at: startedAt, latest_play_at: latest, summary: { ...r.summary, closer: c.summary, invites: invitePts, stats: r.stats, closerStats: c.stats }, error: null })
+      return { success: true, stats: r.stats, summary: r.summary, closer: c.summary, inviteChanges: updates.length }
     } catch (e) {
       await store.saveSync({ last_run_at: startedAt, error: String(e?.message || e).slice(0, 300) })
       return fail('tally_failed', { message: String(e?.message || e) })

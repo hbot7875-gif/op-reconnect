@@ -16,6 +16,7 @@ export function teamMem(store) {
           agent_no: m.agent_no, socials_public: !!m.socials_public, gda: !!m.choeaedol_first_at, source_saved: !!src.saved, last_play: src.last ?? null,
           lib: t?.lib || 0, rapline: t?.rapline || 0, lib_counted: t?.lib_counted || 0, rap_counted: t?.rap_counted || 0, stream_points: t?.points || 0,
           invited: inv.filter((i) => i.status !== 'rejected').length, qualified: inv.filter((i) => i.status === 'qualified').length,
+          closer: t?.closer || 0, closer_points: t?.closer_points || 0,
         }
       })
       s.hubReads = (s.hubReads || 0) + 1

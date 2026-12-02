@@ -36,12 +36,13 @@ export function createLibResults(store, clock, live) {
       penalties,
       invites: s.invites,
       gda,
+      closer: s.closer?.teams ? { love: s.closer.teams.love?.points, people: s.closer.teams.people?.points } : null,
     }, cfg)
     return {
       sync,
       winner: o.winner,
       // debate = earned − penalties (0..30); earned = the round points.
-      scores: { total: o.total, streaming: { love: o.streaming.love, people: o.streaming.people }, debate: o.debate, earned: o.earned, penalties: o.penalties, invites: o.invites, gda: o.gda, leader: o.streaming.leader },
+      scores: { total: o.total, streaming: { love: o.streaming.love, people: o.streaming.people }, debate: o.debate, earned: o.earned, penalties: o.penalties, invites: o.invites, gda: o.gda, closer: o.closer, leader: o.streaming.leader },
       rounds: rounds.map(({ r, c }) => {
         const d = debateRound({ participants: c.participants, members: c.members }, cfg)
         return { n: r.n, status: r.status, question: r.question, participants: d.participants, members: d.members, rates: d.rates, winner: r.status === 'closed' ? d.winner : null, points: r.status === 'closed' ? d.points : null, penalties: r.status === 'upcoming' ? { love: 0, people: 0 } : (c.penalties || { love: 0, people: 0 }), arguers: [...c.arguers] }

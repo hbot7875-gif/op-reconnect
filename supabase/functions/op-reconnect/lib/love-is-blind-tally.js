@@ -44,9 +44,12 @@ export function classifyPlay(trackName, artistName) {
   return null
 }
 
-function keptPlays(rows) {
+/** Steps 2 and 3 for one agent's plays. shiftSec moves the window inside
+ *  one KST "day" for the copy check (the Closer to You window, 09:00–18:00
+ *  KST, already is one: it passes 0). */
+export function keptPlays(rows, shiftSec = SHIFT_SEC) {
   // 2. cross-feed copies, judged inside one shifted "day".
-  const shifted = rows.map((r) => ({ ...r, listened_at: r.listened_at - SHIFT_SEC }))
+  const shifted = rows.map((r) => ({ ...r, listened_at: r.listened_at - shiftSec }))
   const copies = copyIndexes(shifted)
   const kept = rows.filter((_, i) => !copies.has(i)).sort((x, y) => x.listened_at - y.listened_at)
   // 3. one song at a time.

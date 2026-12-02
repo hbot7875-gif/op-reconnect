@@ -41,7 +41,7 @@ export function memStore(initial = {}) {
     async teamRoster(team) { return [...s.members.values()].filter((m) => m.team === team).map((m) => ({ agent_no: m.agent_no, socials_public: !!m.socials_public })) },
     async socials(list) { return new Map(list.filter((a) => s.socials?.has(a)).map((a) => [a, s.socials.get(a)])) },
     async tallyOf(a) { return (s.tally || []).find((t) => t.agent_no === a) || null },
-    async saveTally(list) { s.tally = list.map((t) => ({ agent_no: t.agentNo, team: t.team, lib: t.lib, rapline: t.rapline, by_track: t.byTrack, lib_counted: t.libCounted, rap_counted: t.rapCounted, points: t.points })) },
+    async saveTally(list) { s.tally = list.map((t) => ({ agent_no: t.agentNo, team: t.team, lib: t.lib, rapline: t.rapline, by_track: t.byTrack, lib_counted: t.libCounted, rap_counted: t.rapCounted, points: t.points, closer: t.closer || 0, closer_points: t.closerPoints || 0 })) },
     async topTally(n) { return [...(s.tally || [])].sort((a, b) => b.points - a.points).slice(0, n) },
     async room() { return s.room || (s.room = { topic: 'abc', paused: false, closed_rounds: [] }) },
     async updateRoom(p) { Object.assign(await store.room(), p) },

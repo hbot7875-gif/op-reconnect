@@ -122,7 +122,7 @@ export function createLibService(store, clock = () => Date.now()) {
         photoOnCard: me?.photo_on_card !== false,
       },
       invites: me?.team ? await inviteSummary(agentNo, cfg) : null,
-      ...(await live.liveSummary(cfg, now, agentNo)),
+      ...(await live.liveSummary(cfg, now, agentNo, me?.team || null)),
       // Frozen, owner-approved result (Phase 3); null until then.
       result: eventPhase(cfg, now) === 'final' ? await results.publicResult(agentNo) : null,
       // The venue: stage + the newest feed line (the City card shows it).

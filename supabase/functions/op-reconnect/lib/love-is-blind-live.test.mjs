@@ -158,6 +158,9 @@ test('tally run: totals, invite points, live summary, provisional overall; never
   assert.equal((await svc.getEvent({ agentNo: 'LOVE0' })).streaming.teams.love.points, 18)
   setNow('2026-12-03T12:00:00+05:30')
   assert.equal((await svc.getEvent({ agentNo: 'LOVE0' })).streaming, null)
+  // Closer to You (05:30 IST) starts the count before release; nothing before it.
+  assert.equal((await svc.runTally()).skipped, undefined)
+  setNow('2026-12-03T05:29:00+05:30')
   assert.equal((await svc.runTally()).skipped, true)
 })
 

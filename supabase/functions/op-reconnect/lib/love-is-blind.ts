@@ -7,6 +7,7 @@ import { throttle } from './auth.ts'
 import { resolveEquippedBadges } from './badge-profile.ts'
 import { createLibService } from './love-is-blind-service.js'
 import { LIB_CONFIG_KEY } from './love-is-blind-rules.js'
+import { CLOSER_SQL_OR } from './love-is-blind-closer.js'
 import { cachedJson } from './cache.ts'
 import { socialLive, identityMap } from './social-identity.ts'
 
@@ -175,7 +176,8 @@ function makeStore(sb: SupabaseDB) {
       const now = new Date().toISOString()
       const rows = list.map((t) => ({
         agent_no: t.agentNo, team: t.team, lib: t.lib, rapline: t.rapline, by_track: t.byTrack,
-        lib_counted: t.libCounted, rap_counted: t.rapCounted, points: t.points, updated_at: now,
+        lib_counted: t.libCounted, rap_counted: t.rapCounted, points: t.points,
+        closer: t.closer || 0, closer_points: t.closerPoints || 0, updated_at: now,
       }))
       for (let i = 0; i < rows.length; i += 500) {
         const { error } = await sb.from('rc_lib_tally').upsert(rows.slice(i, i + 500), { onConflict: 'agent_no' })
@@ -333,11 +335,13 @@ function makeStore(sb: SupabaseDB) {
     },
     /** Event-song candidates in the window for every agent (by agent, so
      *  the (agent_no, listened_at) index is used on this 2.7M-row table). */
-    async windowScrobbles(startSec: number, endSec: number) {
+    async windowScrobbles(startSec: number, endSec: number, opts: { closer?: boolean } = {}) {
       const { data: agents } = await sb.from('rc_agents').select('agent_no').limit(5000)
       const ids = (agents || []).map((a: any) => a.agent_no)
       const out: any[] = []
-      const songs = 'track_name.ilike.*love*is*blind*,track_name.ilike.*haegeum*,track_name.ilike.*해금*,track_name.ilike.*wild*flower*,track_name.ilike.*들꽃놀이*,track_name.ilike.*killin*girl*,track_name.ilike.*killing*girl*'
+      const event = 'track_name.ilike.*love*is*blind*,track_name.ilike.*haegeum*,track_name.ilike.*해금*,track_name.ilike.*wild*flower*,track_name.ilike.*들꽃놀이*,track_name.ilike.*killin*girl*,track_name.ilike.*killing*girl*'
+      // + Closer to You candidates (Jung Kook songs; love-is-blind-closer.js decides).
+      const songs = opts.closer ? `${event},${CLOSER_SQL_OR}` : event
       for (let i = 0; i < ids.length; i += 40) {
         for (let from = 0; ; from += 1000) {
           const { data, error } = await sb.from('rc_scrobbles')
