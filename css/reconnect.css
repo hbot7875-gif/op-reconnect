@@ -8610,7 +8610,17 @@ select.rc-multi-native {
 .si-err { margin: -6px 0 12px; color: #f87171; font-size: 12.5px; }
 .si-sub[hidden] { display: none; }
 /* Plain radios: no game-input chrome (padding, border, glow) on them. */
-.si-sheet input[type=radio], .auth-showpick input[type=radio] { flex: none; padding: 0; border: 0; border-radius: 50%; background: none; box-shadow: none; }
+.si-sheet input[type=radio], .auth-showpick input[type=radio] { flex: none; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: none; box-shadow: none; align-self: center; }
+/* Username sheet: live preview of the codename + chosen username. */
+.si-prev { margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(167,139,250,.22); background: rgba(139,92,246,.07); }
+.si-prev-k { display: block; margin-bottom: 6px; color: #b9a8f5; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+.si-prev-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.si-prev-row .si-an-ava { flex: none; }
+.si-prev-txt { display: grid; min-width: 0; }
+.si-prev-txt b { color: var(--text); font-size: 14px; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.si-prev-line { min-width: 0; overflow: hidden; }
+.si-prev-line .rc-social { pointer-events: none; }
+.si-prev-none { color: var(--muted); font-size: 12.5px; }
 .si-sheet input[type=radio]:focus-visible, .auth-showpick input[type=radio]:focus-visible { outline: 2px solid rgba(167,139,250,.6); outline-offset: 2px; }
 
 /* Sign-up: Show choice only when both Instagram and X are filled in */

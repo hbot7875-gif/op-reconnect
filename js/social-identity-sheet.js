@@ -4,11 +4,11 @@
 // .social, both from lib/social-identity.ts); this only draws it and saves
 // with setSocialIdentity.
 
-import { el, esc, toast, showOverlay, hideOverlay } from './state.js'
+import { el, esc, toast, showOverlay, hideOverlay, getState } from './state.js'
 import { call } from './api.js'
 import { getAgentNo } from './session.js'
 import { asBottomSheet } from './reconnect-lobby.js'
-import { socialIcon } from './social-line.js'
+import { socialIcon, socialLineHtml } from './social-line.js'
 
 const ORIGIN = { profile: 'Your X username', signup: 'The X account you signed up with', voting: 'Added for voting' }
 const LABEL = { instagram: 'Instagram', x: 'X', both: 'Instagram and X' }
@@ -140,8 +140,8 @@ export function openSocialSheet(social, { mode = 'settings', onSaved = null, onC
     ? `<p class="eyebrow">Account update</p>
        <h3>${live ? 'Your username now shows under your codename' : 'Your username will show under your codename'}</h3>
        <p>${live ? 'Signed-in' : `From ${esc(date)}, signed-in`} HopeTrackers agents ${live ? 'see' : 'will see'} the Instagram or X username you registered with under your codename: on Rankings, quest teams, invitations, district lists, the City feed and War of Cards. Chats stay codename only.</p>`
-    : `<h3>Shown under your codename</h3>
-       <p>Signed-in HopeTrackers agents see this, so teammates can find you. One username always shows.</p>`
+    : `<h3>Choose your public username</h3>
+       <p>Only signed-in HT agents see it, so teammates can find you. Never on public pages or shared links. One username always shows.</p>`
 
   let body
   if (!choose) {
@@ -170,15 +170,25 @@ export function openSocialSheet(social, { mode = 'settings', onSaved = null, onC
   const actions = notice
     ? `<div class="si-actions"><button class="btn btn-ghost" type="button" data-si="later">Later</button><button class="btn btn-primary" type="button" data-si="save">${choose ? 'Save' : 'OK'}</button></div>`
     : `<div class="si-actions is-one"><button class="btn btn-primary" type="button" data-si="save"${choose ? '' : ' hidden'}>Save</button></div>`
-  sheet.innerHTML = `${head}${body}<p class="si-note">${note}</p><p class="si-err" role="alert" hidden></p>${actions}`
+  // Live preview: the codename with the chosen username(s) underneath, drawn
+  // by the same line every list uses.
+  const codename = getState()?.player?.codename || 'Your codename'
+  const preview = `<div class="si-prev"><span class="si-prev-k">Preview</span>
+    <div class="si-prev-row"><span class="si-an-ava" aria-hidden="true">${esc(codename.trim().charAt(0).toUpperCase() || '?')}</span>
+      <span class="si-prev-txt"><b>${esc(codename)}</b><span class="si-prev-line" aria-live="polite"></span></span></div></div>`
+  sheet.innerHTML = `${head}${preview}${body}<p class="si-note">${note}</p><p class="si-err" role="alert" hidden></p>${actions}`
 
   // The X list only matters when X is part of the choice.
   const sub = sheet.querySelector('[data-xlist]')
+  const line = sheet.querySelector('.si-prev-line')
   const sync = () => {
-    const v = sheet.querySelector('input[name="si-show"]:checked')?.value
+    const v = choose ? sheet.querySelector('input[name="si-show"]:checked')?.value : (ig ? 'instagram' : 'x')
     if (sub) sub.hidden = !(v === 'x' || v === 'both')
+    const xPick = sheet.querySelector('input[name="si-x"]:checked')?.value || (xs.length === 1 ? xs[0].x : social.choice?.x || xs[0]?.x)
+    const shown = { ...(v !== 'x' && ig ? { ig } : {}), ...(v !== 'instagram' && xPick ? { x: xPick } : {}) }
+    line.innerHTML = socialLineHtml(shown) || '<span class="si-prev-none">No username yet</span>'
   }
-  sheet.querySelectorAll('input[name="si-show"]').forEach((i) => { i.onchange = sync })
+  sheet.querySelectorAll('input[name="si-show"], input[name="si-x"]').forEach((i) => { i.onchange = sync })
   sync()
 
   const err = sheet.querySelector('.si-err')
