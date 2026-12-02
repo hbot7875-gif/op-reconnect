@@ -9363,4 +9363,3 @@ select.rc-multi-native {
 @media (prefers-reduced-motion: reduce) {
   .hud-compact-screen #hud.is-compact > * { animation: none; }
 }
-
