@@ -3,6 +3,8 @@
 // stays small and modular (every file under ~300 lines).
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.110.0'
+import { gameStateGuard } from './lib/game-state-guard-store.ts'
+import { changesState } from './lib/game-state-guard.js'
 import { getGameState, joinGame, startDistrict, setMode, updateCodename, adminLaunchDefuse, extendDistrictDeadline, resetLapsedDistrict, prepareDistrictStart, getAgent, getPlayer } from './lib/handlers.ts'
 import { getQuestInvite, resolveQuestInvite, joinQuestByInvite, saveQuestInvite, listSavedQuestInvites, removeSavedQuestInvite, dismissSavedInviteAlert, clearQuestInvite } from './lib/quest-invites.ts'
 import { registerAgent, loginAgent, logoutAgent, checkHandle, checkSessionState } from './lib/auth.ts'
@@ -159,7 +161,9 @@ const ROUTES: Record<string, Route> = {
   setSocialIdentity: { auth: 'agent', handler: (sb, p) => setSocialIdentity(sb, p) },
   changePassword: { auth: 'agent', handler: (sb, p) => changePassword(sb, p) },
   retireAccount: { auth: 'agent', handler: (sb, p) => retireAccount(sb, p) },
-  getGameState: { auth: 'agent', handler: (sb, p) => getGameState(sb, p) },
+  // One load per agent at a time across instances, and a 30 s reuse of the
+  // last good load (lib/game-state-guard.js). Sync bypasses the reuse only.
+  getGameState: { auth: 'agent', handler: (sb, p) => gameStateGuard(sb).load(String(p.agentNo), { manual: !!p.manualSync }, () => getGameState(sb, p)) },
   getDearDiary: { auth: 'agent', handler: async (sb, p) => getDearDiary(sb, await loadContent(sb), p) },
   getDearDiaryArchive: { auth: 'agent', handler: async (sb, p) => getDearDiaryArchive(sb, await loadContent(sb), p) },
   getDearDiaryPreference: { auth: 'agent', handler: (sb, p) => getDearDiaryPreference(sb, p) },
@@ -598,6 +602,11 @@ Deno.serve(async (req) => {
     }
 
     const result = await route.handler(supabase, params)
+    // A player action may have changed what the game state shows: drop the
+    // agent's 30 s copy (never for reads or event chat).
+    if ((route.auth === 'agent' || route.auth === 'badge') && changesState(action)) {
+      await gameStateGuard(supabase).invalidate(String(params.agentNo))
+    }
     // Usernames are for signed-in agents only. Every public action's reply is
     // stripped of them here as well, whatever the handler did.
     return jsonResponse(route.auth === 'public' ? stripSocial(result) : result, 200)
