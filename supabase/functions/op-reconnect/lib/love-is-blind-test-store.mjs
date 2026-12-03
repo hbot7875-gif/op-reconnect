@@ -32,6 +32,7 @@ export function memStore(initial = {}) {
     async throttle(bucket, max) { const n = (s.throttles.get(bucket) || 0) + 1; s.throttles.set(bucket, n); return n <= max },
     async audit(actor, action, detail) { s.audit.push({ actor, action, detail }) },
     // Playlist Corner maker playlists
+    async playlistTitle(url) { return (s.plTitles || {})[url] ?? null },
     async isPlaylistMaker(a) { return (s.makers || new Set()).has(a) },
     async makerPlaylists() { return [...(s.mpl || [])].sort((x, y) => y.id - x.id).map((r) => ({ ...r, by: s.names.get(r.agent_no) || `Codename${r.agent_no.slice(-3)}` })) },
     async invalidateMakerPlaylists() { s.mplInvalidated = (s.mplInvalidated || 0) + 1 },

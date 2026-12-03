@@ -13,7 +13,31 @@ const fail = (error, extra = {}) => ({ success: false, error, ...extra })
 const agentOf = (p) => String(p?.agentNo || '').trim().toUpperCase()
 const idOf = (v) => { const n = Number(v); return Number.isSafeInteger(n) && n > 0 ? n : null }
 
+/** A name read from Spotify / Apple Music → one the Corner can show, or
+ *  null (then the maker types one). No @, #, links; the chat filter decides. */
+export function cleanAutoTitle(raw) {
+  const t = String(raw || '').replace(/https?:\/\/\S+/gi, ' ').replace(/[@#]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60).trim()
+  if (!t) return null
+  const c = checkChatText(t)
+  return c.ok ? c.value.slice(0, 60) : null
+}
+
 export function createLibPlaylists(store, clock, config) {
+  /** The playlist's own name, read from the platform (null if it can't be). */
+  async function titleFor(link) {
+    try { return cleanAutoTitle(await store.playlistTitle(link.url, link.platform)) } catch { return null }
+  }
+
+  /** Makers only: the name to pre-fill when a link is pasted. */
+  async function lookup(params) {
+    const agentNo = agentOf(params)
+    if (!(await store.isPlaylistMaker(agentNo))) return fail('not_playlist_maker')
+    const link = makerPlaylistLink(params?.url)
+    if (!link) return fail('bad_link')
+    if (!(await store.throttle(`lib_pl_name:${agentNo}`, 20, 60))) return fail('slow_down')
+    return { success: true, platform: link.platform, title: await titleFor(link) }
+  }
+
   /** For the event view: newest first, `mine` for the caller's own. */
   async function forAgent(agentNo) {
     const rows = await store.makerPlaylists().catch(() => [])
@@ -27,9 +51,16 @@ export function createLibPlaylists(store, clock, config) {
     if (!(await store.isPlaylistMaker(agentNo))) return fail('not_playlist_maker')
     const link = makerPlaylistLink(params?.url)
     if (!link) return fail('bad_link')
-    const t = checkChatText(String(params?.title || '').slice(0, 200))
-    if (!t.ok) return fail('bad_title', { reason: t.reason })
-    const title = t.value.slice(0, 60)
+    // No name typed: the playlist's own name from Spotify / Apple Music.
+    let title
+    if (String(params?.title || '').trim()) {
+      const t = checkChatText(String(params.title).slice(0, 200))
+      if (!t.ok) return fail('bad_title', { reason: t.reason })
+      title = t.value.slice(0, 60)
+    } else {
+      title = await titleFor(link)
+      if (!title) return fail('no_title')
+    }
     if (!(await store.throttle(`lib_pl:${agentNo}`, 6, 60))) return fail('slow_down')
     const rows = await store.makerPlaylists({ fresh: true })
     if (rows.some((r) => r.url === link.url) || (cfg.playlists || []).some((p) => p.url === link.url)) return fail('duplicate')
@@ -67,5 +98,5 @@ export function createLibPlaylists(store, clock, config) {
     return { success: true }
   }
 
-  return { forAgent, add, remove, adminList, adminRemove }
+  return { forAgent, add, remove, lookup, adminList, adminRemove }
 }

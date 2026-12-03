@@ -477,6 +477,26 @@ function makeStore(sb: SupabaseDB) {
       return data || null
     },
     isPlaylistMaker: (agentNo: string) => isPlaylistMaker(sb, agentNo),
+    /** A playlist's own name: Spotify's public oEmbed, or the Apple Music
+     *  page's og:title. 4 s at most; null when it can't be read. */
+    async playlistTitle(url: string, platform: string) {
+      const ctrl = new AbortController()
+      const timer = setTimeout(() => ctrl.abort(), 4000)
+      try {
+        if (platform === 'spotify') {
+          const r = await fetch(`https://open.spotify.com/oembed?url=${encodeURIComponent(url)}`, { signal: ctrl.signal })
+          if (!r.ok) return null
+          return String((await r.json())?.title || '') || null
+        }
+        const r = await fetch(url, { signal: ctrl.signal, headers: { 'User-Agent': 'Mozilla/5.0 (compatible; HopeTrackers)' } })
+        if (!r.ok) return null
+        const html = (await r.text()).slice(0, 200_000)
+        const m = /<meta property="og:title" content="([^"]{1,200})"/i.exec(html)
+        if (!m) return null
+        const dec = m[1].replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;|&#x27;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+        return dec.replace(/\s+on Apple Music\s*$/i, '').trim() || null
+      } catch { return null } finally { clearTimeout(timer) }
+    },
     async invalidateTeamHub(team: string) {
       await sb.from('rc_cache').delete().in('key', [`lib_team_hub:${team}`, `lib_team_hub:${team}:id`])
     },
@@ -628,6 +648,7 @@ export const adminLibChat = (sb: SupabaseDB, p: Record<string, unknown>) => svc(
 export const adminLibModerate = (sb: SupabaseDB, p: Record<string, unknown>) => svc(sb).adminModerate(p)
 export const adminLibMute = (sb: SupabaseDB, p: Record<string, unknown>) => svc(sb).adminMute(p)
 export const addLibPlaylist = (sb: SupabaseDB, p: any) => svc(sb).addMakerPlaylist(p)
+export const lookupLibPlaylist = (sb: SupabaseDB, p: any) => svc(sb).lookupMakerPlaylist(p)
 export const removeLibPlaylist = (sb: SupabaseDB, p: any) => svc(sb).removeMakerPlaylist(p)
 export const adminLibPlaylists = (sb: SupabaseDB) => svc(sb).adminMakerPlaylists()
 export const adminLibRemovePlaylist = (sb: SupabaseDB, p: Record<string, unknown>) => svc(sb).adminRemoveMakerPlaylist(p)

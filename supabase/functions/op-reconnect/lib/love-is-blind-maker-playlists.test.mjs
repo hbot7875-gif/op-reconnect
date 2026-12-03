@@ -56,3 +56,18 @@ test('a maker removes only their own; the admin removes any', async () => {
   assert.equal((await svc.adminRemoveMakerPlaylist({ id: b.id })).success, true)
   assert.deepEqual(store.s.mpl, [])
 })
+
+test('the name comes from the link when none is typed (cleaned, filtered)', async () => {
+  const { cleanAutoTitle } = await import('./love-is-blind-playlists.js')
+  assert.equal(cleanAutoTitle('Today’s Top Hits'), 'Today’s Top Hits')
+  assert.equal(cleanAutoTitle('#JK @bts focus https://x.co/a'), 'JK bts focus')
+  assert.equal(cleanAutoTitle(''), null)
+  const { store, svc } = await setup()
+  store.s.plTitles = { [SP]: 'JK Golden Hour', [AM]: null }
+  assert.deepEqual(await svc.lookupMakerPlaylist({ agentNo: 'M1', url: SP }), { success: true, platform: 'spotify', title: 'JK Golden Hour' })
+  assert.equal((await svc.lookupMakerPlaylist({ agentNo: 'P1', url: SP })).error, 'not_playlist_maker')
+  assert.equal((await svc.lookupMakerPlaylist({ agentNo: 'M1', url: 'https://bts.com' })).error, 'bad_link')
+  const a = await svc.addMakerPlaylist({ agentNo: 'M1', title: '', url: SP })
+  assert.equal(a.playlists[0].title, 'JK Golden Hour')
+  assert.equal((await svc.addMakerPlaylist({ agentNo: 'M1', title: '  ', url: AM })).error, 'no_title')
+})

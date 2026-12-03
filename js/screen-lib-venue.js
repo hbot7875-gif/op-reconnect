@@ -296,6 +296,7 @@ let amMaker = null
 const PL_ERRORS = {
   bad_link: 'Paste a Spotify or Apple Music playlist link.',
   bad_title: 'Give it a short name (no links, @ or #).',
+  no_title: 'Couldn’t read the playlist’s name. Type one, then add it.',
   duplicate: 'That playlist is already in the Playlist Corner.',
   not_playlist_maker: 'Only ARMY playlist makers can add playlists here.',
   slow_down: 'One moment, then try again.',
@@ -312,8 +313,8 @@ function makerAddHtml(v) {
   return `<div class="lv-pl-add">
     <p class="lv-pl-h">Add your playlist</p>
     <form class="lv-pl-form" autocomplete="off">
-      <input name="title" maxlength="60" placeholder="Playlist name" aria-label="Playlist name" required>
-      <input name="url" type="url" inputmode="url" placeholder="Spotify or Apple Music playlist link" aria-label="Playlist link" required>
+      <input name="url" type="url" inputmode="url" placeholder="Paste a Spotify or Apple Music playlist link" aria-label="Playlist link" required>
+      <input name="title" maxlength="60" placeholder="Name (filled in from the link)" aria-label="Playlist name">
       <button type="submit" class="lib-btn lib-btn--primary">Add playlist</button>
       <p class="lv-pl-err" role="status"></p>
     </form>
@@ -324,6 +325,29 @@ function wireMakerPlaylists(id) {
   if (amMaker === null) isPlaylistMaker().then((ok) => { amMaker = ok; if (ok && picked === id) openSpace(id, { keep: true }) })
   const put = (r) => { const v = libView(); if (v && r?.playlists) v.config.makerPlaylists = r.playlists; openSpace(id, { keep: true }) }
   const form = pv.querySelector('.lv-pl-form')
+  // Paste a link → the playlist's own name fills in (still editable). A name
+  // the maker typed themselves is never replaced.
+  if (form) {
+    const { url, title } = form.elements
+    let asked = ''
+    const fill = async () => {
+      const u = url.value.trim()
+      if (!u || u === asked || (title.value.trim() && title.dataset.auto !== '1')) return
+      asked = u
+      title.placeholder = 'Getting the name…'
+      const r = await libCall('lookupLibPlaylist', { url: u }).catch(() => null)
+      if (url.value.trim() !== u) return
+      title.placeholder = 'Name (filled in from the link)'
+      const err = form.querySelector('.lv-pl-err')
+      if (r?.success && r.title) { title.value = r.title; title.dataset.auto = '1'; err.textContent = '' }
+      else if (r?.error === 'bad_link') err.textContent = PL_ERRORS.bad_link
+      else if (r?.success) title.placeholder = 'Type a name for it'
+    }
+    url.addEventListener('paste', () => setTimeout(fill, 0))
+    url.addEventListener('change', fill)
+    url.addEventListener('blur', fill)
+    title.addEventListener('input', () => { title.dataset.auto = '' })
+  }
   if (form) form.onsubmit = async (e) => {
     e.preventDefault()
     const btn = form.querySelector('button')

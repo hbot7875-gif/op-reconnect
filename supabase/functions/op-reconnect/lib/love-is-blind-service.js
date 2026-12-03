@@ -479,7 +479,7 @@ export function createLibService(store, clock = () => Date.now()) {
     getEvent, getParty, startChoice, autoAssign, chooseTeam, attributeInvite, setChoeaedol, setRefCode, gdaMe, setPhoto, friendSearch, friendMark, adminOverview, adminSetConfig, adminInvite, ensureInviteCode, ...live, ...results, ...battle,
     teamHub: team.teamHub, inviteDetails: team.inviteDetails, teamUnreadCount: team.teamUnreadCount, teamChatFeed: team.teamChatFeed, teamChatSend: team.teamChatSend, teamChatReact: team.teamChatReact, teamChatReport: team.teamChatReport,
     adminChat, adminModerate, adminRoom, setSocials,
-    addMakerPlaylist: makers.add, removeMakerPlaylist: makers.remove, adminMakerPlaylists: makers.adminList, adminRemoveMakerPlaylist: makers.adminRemove,
+    addMakerPlaylist: makers.add, removeMakerPlaylist: makers.remove, lookupMakerPlaylist: makers.lookup, adminMakerPlaylists: makers.adminList, adminRemoveMakerPlaylist: makers.adminRemove,
   }
 }
 
