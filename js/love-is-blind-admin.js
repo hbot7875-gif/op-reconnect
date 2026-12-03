@@ -96,8 +96,8 @@ export function mountLibAdmin(root, call) {
       </section>
 
       <section class="adm-card">
-        <div class="adm-card-head"><h3>Playlist Corner · from playlist makers</h3></div>
-        <p class="adm-note" style="margin-top:0">Playlist makers (the Playlist Maker list and badge makers) add Spotify / Apple Music playlists from the venue (no limit). They go live straight away with the maker’s codename; remove any here.</p>
+        <div class="adm-card-head"><h3>Playlist Corner playlists</h3></div>
+        <p class="adm-note" style="margin-top:0">Yours (from the boxes above) and the ones playlist makers add from the venue (live straight away, no limit). <b>Pin in GCs</b> pins one to the top of both Team GCs (3 pins per side; unpin in Team chats). Remove takes a maker’s playlist down.</p>
         <div data-mpl><div class="adm-empty">Loading…</div></div>
       </section>
 
@@ -181,15 +181,34 @@ export function mountLibAdmin(root, call) {
   // ── Phase 2: debate room + streaming check ──────────────────────────
   let liveRound = 1
   /** Maker playlists (admin list with agent numbers): remove any. */
+  let pinnable = []
   async function paintMakerPlaylists() {
     const box = root.querySelector('[data-mpl]')
     if (!box) return
     const r = await call('adminLibPlaylists')
     if (!r?.success) { box.innerHTML = `<div class="adm-empty">Couldn’t load: ${esc(r?.error || 'error')}</div>`; return }
-    const list = r.playlists || []
-    box.innerHTML = list.length ? `<div class="adm-table-wrap"><table class="adm-table"><thead><tr><th>Playlist</th><th style="width:96px"></th></tr></thead><tbody>${list.map((p) => `
-      <tr><td><small>${esc(p.by)} · ${esc(p.agentNo)} · ${p.platform === 'apple' ? 'Apple Music' : 'Spotify'} · ${esc(when(p.at))}</small><br><a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">${esc(p.title)}</a></td>
-        <td><button class="adm-chip" type="button" data-mplrm="${Number(p.id)}">Remove</button></td></tr>`).join('')}</tbody></table></div>` : '<div class="adm-empty">No maker playlists yet.</div>'
+    const pf = (p) => (p.platform === 'apple' ? 'Apple Music' : 'Spotify')
+    const ht = (data?.config?.playlists || []).map((p) => ({ ...p, who: `HT team · ${pf(p)}` }))
+    const mk = (r.playlists || []).map((p) => ({ ...p, who: `${p.by} · ${p.agentNo} · ${pf(p)} · ${when(p.at)}` }))
+    const list = [...mk, ...ht]
+    pinnable = list
+    box.innerHTML = list.length ? `<div class="adm-table-wrap"><table class="adm-table"><thead><tr><th>Playlist</th><th style="width:170px"></th></tr></thead><tbody>${list.map((p, i) => `
+      <tr><td><small>${esc(p.who)}</small><br><a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">${esc(p.title)}</a></td>
+        <td><button class="adm-chip" type="button" data-mplpin="${i}">Pin in GCs</button>${p.id ? ` <button class="adm-chip" type="button" data-mplrm="${Number(p.id)}">Remove</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '<div class="adm-empty">No playlists yet.</div>'
+    for (const b of box.querySelectorAll('[data-mplpin]')) b.onclick = async () => {
+      const p = pinnable[Number(b.dataset.mplpin)]
+      if (!p || !confirm(`Pin “${p.title}” to the top of both Team GCs?`)) return
+      b.disabled = true
+      const body = `${p.title} ${p.url}`.slice(0, 300)
+      const out = []
+      for (const t of LIB_TEAMS) {
+        const x = await call('adminLibRoom', { pinTeam: t.id, pin: body })
+        out.push(`${t.mark} ${x?.success ? 'pinned' : x?.error === 'pin_limit' ? 'full (3 pins) — unpin one in Team chats' : `failed (${x?.error || 'error'})`}`)
+      }
+      alert(out.join(' · '))
+      b.disabled = false
+      paintLive()
+    }
     for (const b of box.querySelectorAll('[data-mplrm]')) b.onclick = async () => {
       if (!confirm('Remove this playlist from the Playlist Corner?')) return
       b.disabled = true
