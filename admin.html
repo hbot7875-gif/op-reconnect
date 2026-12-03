@@ -676,8 +676,10 @@ const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 
 /* ── Navigation ── one view at a time; the sidebar on desktop, the bottom
    bar plus the More sheet on mobile. */
-const VIEWS = ['overview', 'agents', 'reconnect', 'leaves', 'redzone', 'broadcast', 'goals', 'reviews']
-const MORE_VIEWS = ['leaves', 'redzone', 'broadcast', 'goals']
+// Every view with a nav button must be listed here, or selectView ignores it
+// (the Is Love Blind? panel was missing, so its button did nothing).
+const VIEWS = ['overview', 'agents', 'reconnect', 'leaves', 'redzone', 'broadcast', 'goals', 'reviews', 'lib']
+const MORE_VIEWS = ['leaves', 'redzone', 'broadcast', 'goals', 'lib']
 let currentView = 'overview'
 const viewEnter = {}
 
