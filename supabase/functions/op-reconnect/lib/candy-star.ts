@@ -45,6 +45,8 @@ import {
   isOptionalTransitionTrack, preferFreshTracks, trackIdentityTokens, goalAlbumGaps,
 } from './candy-star-planner.js'
 import { publicSharedTracks } from './reconnect-shared-tracks.js'
+import { libEventGoals } from './candy-event-goals.js'
+import { LIB_CONFIG_KEY } from './love-is-blind-rules.js'
 
 // Curated by the playlist team specifically for gaps that should contain
 // only two BTS/member fillers. Reading the source playlist keeps the pool in
@@ -669,7 +671,11 @@ export async function getAlpacaOptions(supabase: SupabaseDB, params: any): Promi
   // and there was nothing to tell an agent why (the Persona report).
   const albumGaps = goalAlbumGaps(albumsMap)
 
-  return { success: true, songs, albums, modes, districtGuides, albumGaps }
+  // The live event's scoring songs (IS LOVE BLIND?), only while it runs.
+  let eventGoals = null
+  try { eventGoals = libEventGoals(content.config?.[LIB_CONFIG_KEY], songs) } catch (_) { /* never blocks Candy Star */ }
+
+  return { success: true, songs, albums, modes, districtGuides, albumGaps, eventGoals }
 }
 
 /** Just enough of one district's goal guide for a Playlist Vault relevance

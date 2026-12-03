@@ -8224,6 +8224,8 @@ select.rc-multi-native {
 
 /* ── District playlist guide: a quiet disclosure card ── */
 .cs-screen .cs-goal-guide { margin: 0 0 14px; border: 1px solid rgba(255,255,255,.10); border-radius: 12px; background: rgba(29,26,49,.72); }
+.cs-event-goals { padding: 10px 12px 8px; }
+.cs-event-goals .cs-guide-tip { margin-top: 8px; }
 .cs-screen .cs-goal-guide-toggle { grid-template-columns: 28px minmax(0,1fr) auto; gap: 10px; padding: 9px 10px; }
 .cs-screen .cs-goal-guide-toggle:hover { background: transparent; }
 .cs-screen .cs-goal-guide-symbol { width: 28px; height: 28px; border-radius: 9px; border: 1px solid rgba(255,255,255,.10);

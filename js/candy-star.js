@@ -78,6 +78,30 @@ function candyGuideShortMode(label, fallback) {
   return String(label || fallback || '').split(/\s+[—–]\s+/)[0].trim();
 }
 
+/** The live event's scoring songs (server: candy-event-goals.js), one tap
+ *  each into Custom. Only while the event's streaming window is open; a
+ *  song not in the catalog yet shows as "Soon" until the admin adds it. */
+function candyEventGoalsMarkup() {
+  const ev = window._candyStar?.eventGoals;
+  if (!ev?.goals?.length) return '';
+  const rows = ev.goals.map((g) => {
+    const ok = !!g.catalogKey;
+    return `<div class="cs-guide-goal-row">
+      <span class="cs-guide-goal-icon" aria-hidden="true">${csIcon('music')}</span>
+      <span class="cs-guide-goal-copy"><b>${sanitize(g.label)}</b><small>${sanitize(g.artist)} · ${sanitize(g.note)}</small></span>
+      <button type="button" class="cs-guide-use${ok ? '' : ' is-unavailable'}" data-key="${sanitize(g.catalogKey || '')}" onclick="candyGuideUseTrack(this)"${ok
+        ? ` aria-label="Add ${sanitize(g.label)} to Custom" title="Add to Custom"`
+        : ' disabled title="Coming to Candy Star as soon as it’s added to the catalog"'}>${ok ? csIcon('plus') : 'Soon'}</button>
+    </div>`;
+  }).join('');
+  return `
+    <section class="cs-goal-guide cs-event-goals" aria-label="${sanitize(ev.title)} event goals">
+      <div class="cs-guide-group-title"><span>${sanitize(ev.title)} · event goals</span><small>tap + to add</small></div>
+      ${rows}
+      <div class="cs-guide-tip">${csIcon('info')}<span>Love Is Blind: every stream scores. Rap Line: one stream of each of the three songs completes a set.</span></div>
+    </section>`;
+}
+
 function candyGoalGuideMarkup() {
   const cs = window._candyStar || {};
   const guides = cs.districtGuides || [];
@@ -831,6 +855,7 @@ export async function renderCandyStar() {
     songByLabel: {}, songByLabelLower: {}, songByNameLower: {}, keyToLabel: {},
     songList: opt.songs || [], albums: opt.albums || [], frequentSongs: [],
     districtGuides: opt.districtGuides || [], guideModes: opt.modes || [],
+    eventGoals: opt.eventGoals || null,
   };
   // Names shared by 2+ catalog entries (e.g. a base track + its remixes) stay
   // ambiguous on purpose — songByNameLower only gets a key when exactly one
@@ -907,6 +932,7 @@ export async function renderCandyStar() {
       <button type="button" class="cs-my-playlists" id="cs-my-playlists">${csIcon('library')}<span>My playlists</span></button>
     </div>
 
+    ${candyEventGoalsMarkup()}
     ${candyGoalGuideMarkup()}
 
     <!-- QUICK -->
