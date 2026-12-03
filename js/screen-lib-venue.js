@@ -152,8 +152,32 @@ export function activityLine(v, now = serverNow()) {
   return `<span class="lv-act-i"><b>${fmt(p.passes)}</b> ${who}</span>`
 }
 
+const PEOPLE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8.5" r="3"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><path d="M15.5 5.8a3 3 0 0 1 0 5.4M17.5 14.2a5.5 5.5 0 0 1 3 4.8"/></svg>'
+const CROWN_SVG = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 10H5z"/></svg>'
+
+/** The live scoreboard above the hall: who is in the venue right now
+ *  (presence check-ins, never estimated) and both sides' overall points —
+ *  the event view's own overall total (streaming, Closer to You, debate,
+ *  CHOEAEDOL and invites, each counted once), so no extra call. */
+export function scoreBoardHtml(v, here, now = serverNow()) {
+  const mood = venueMood(v, now)
+  const tot = v.overall?.total
+  if (mood === 'after' || !tot) return ''
+  const lead = v.overall.leader === 'love' || v.overall.leader === 'people' ? v.overall.leader : null
+  const gap = Math.abs((Number(tot.love) || 0) - (Number(tot.people) || 0))
+  const side = (t) => `<div class="lv-sb-t is-${t.id}${lead === t.id ? ' is-lead' : ''}"><span class="lv-sb-n">${esc(t.short)}</span><b>${fmt(tot[t.id])}<small>pts</small></b>${lead === t.id ? `<em>${CROWN_SVG}Leading by ${fmt(gap)}</em>` : ''}</div>`
+  const [L, P] = LIB_TEAMS
+  const hereHtml = here > 0
+    ? `<p class="lv-here"><i class="lv-here-dot" aria-hidden="true"></i>${PEOPLE_SVG}<span><b>${fmt(here)}</b> ARMY${here === 1 ? '' : 's'} here</span></p>`
+    : '<p class="lv-here is-wait" aria-hidden="true"></p>'
+  return `${hereHtml}<div class="lv-sb" aria-label="${esc(`${L.short} ${fmt(tot.love)} points, ${P.short} ${fmt(tot.people)} points${lead ? `, ${teamOf(lead)?.short || ''} leading by ${fmt(gap)}` : ''}`)}">${side(L)}<span class="lv-sb-vs" aria-hidden="true">vs</span>${side(P)}</div>`
+}
+
 let root = null
 let zoomed = false
+let here = 0
+let herePingAt = 0
+let onVis = null
 let unsub = null
 let ticker = null
 let picked = null
@@ -182,6 +206,7 @@ function paintHead(v) {
   if (kick.textContent !== h.kick) kick.textContent = h.kick
   setHtml(root.querySelector('[data-lv="when"]'), `<b>${esc(h.big)}</b><small>${esc(h.small)}</small>`)
   setHtml(root.querySelector('[data-lv="crowd"]'), activityLine(v, now))
+  setHtml(root.querySelector('[data-lv="board"]'), scoreBoardHtml(v, here, now))
   // The newest venue moment, from the event view (no extra call).
   const l = venueMoment(v, now)
   setHtml(root.querySelector('[data-lv="moment"]'), l
@@ -241,6 +266,7 @@ function paintHall(v) {
   const wrap = root.querySelector('[data-lv="hall-wrap"]')
   const mood = venueMood(v)
   wrap.className = `lv-hall-wrap is-${mood}${debateLive(v) ? ' is-debate' : ''}${zoomed ? ' is-zoom' : ''}`
+  root.classList.toggle('is-zoomed', zoomed)
   const focus = `${zoomed ? 'z' : 'f'}:${debateLive(v) ? 'debate' : 'centre'}`
   if (wrap.dataset.focus !== focus && wrap.scrollWidth > wrap.clientWidth) {
     const room = focus.endsWith('debate') && marks.find((m) => m.id === 'debate')
@@ -342,6 +368,20 @@ function maybeCelebrate(mood) {
   setTimeout(done, 3600)
 }
 
+// "ARMYs here": check in while the venue is open and on screen. Rides the
+// venue's own one-minute tick (no timer of its own); a hidden tab stops
+// checking in and drops out of the count after ~150 s.
+function pingHere() {
+  if (!root?.isConnected || document.hidden) return
+  herePingAt = Date.now()
+  libCall('pingLibPresence', {}).then((r) => {
+    if (!r?.success || !root?.isConnected) return
+    here = Number(r.here) || 0
+    const v = libView()
+    if (v) setHtml(root.querySelector('[data-lv="board"]'), scoreBoardHtml(v, here))
+  }, () => {})
+}
+
 export function renderLibVenue(scene) {
   if (root?.isConnected && scene.contains(root)) return
   teardownLibVenue()
@@ -359,6 +399,7 @@ export function renderLibVenue(scene) {
     </header>
     <p class="lv-crowd lv-act" data-lv="crowd"></p>
     <section class="lv-result" data-lv="result" hidden></section>
+    <div class="lv-board-anchor"><div class="lv-board" data-lv="board"></div></div>
     <div class="lv-hall-wrap" data-lv="hall-wrap"><div class="lv-hall" data-lv="hall"></div></div>
     <div class="lv-foot">
       <button type="button" class="lv-moment" data-lv="more" aria-label="At the venue: more moments"><span class="lv-feed-dot" aria-hidden="true"></span><span class="lv-mo" data-lv="moment"></span><span class="lv-mo-more">More ›</span></button>
@@ -395,6 +436,9 @@ export function renderLibVenue(scene) {
   if (v) paint(v)
   loadLib().then(paint, () => { /* the view already shown stays */ })
   unsub = onLibChange(paint)
+  pingHere()
+  onVis = () => { if (!document.hidden && Date.now() - herePingAt > 20_000) pingHere() }
+  document.addEventListener('visibilitychange', onVis)
   // 2:30 PM IST: agents already inside get the party without a refresh —
   // one fresh view just after the release (and once more if the first
   // still came back early). The mood itself also follows the clock.
@@ -415,7 +459,10 @@ export function renderLibVenue(scene) {
     }
     // Mission start / end or a debate round opening, by the clock: redraw the hall.
     if (root.dataset.mood !== venueMood(cur, now) || root.querySelector('.lv-hall-wrap').classList.contains('is-debate') !== debateLive(cur, now)) paintHall(cur)
-    if (++n % 60 === 0) loadLib().then((nv) => { if (nv === cur) paintHall(nv) }, () => {})
+    if (++n % 60 === 0) {
+      loadLib().then((nv) => { if (nv === cur) paintHall(nv) }, () => {})
+      pingHere()
+    }
   }, 1000)
 }
 
@@ -424,6 +471,8 @@ export function teardownLibVenue() {
   unsub?.(); unsub = null
   picked = null
   zoomed = false
+  if (onVis) document.removeEventListener('visibilitychange', onVis)
+  onVis = null; here = 0; herePingAt = 0
   feedSeen = new Set()
   pv?.remove(); pv = null
   if (root) document.body.classList.remove('lib-on', 'lv-immersive')

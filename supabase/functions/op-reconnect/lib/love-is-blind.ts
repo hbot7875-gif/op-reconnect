@@ -586,3 +586,18 @@ export async function attributeLibInvite(sb: SupabaseDB, agentNo: string, code: 
   if (!code) return null
   try { return await svc(sb).attributeInvite(agentNo, code) } catch (e) { console.error('lib invite:', (e as Error).message); return { attributed: false, reason: 'error' } }
 }
+
+// Venue presence ("N ARMYs here"): the RE:CELEBRATE check-in, reused under
+// its own event id. One upsert + count per open venue a minute; agents seen
+// in the last 150 s. No `watching` value, so watched_at stays null (no Watch
+// Party diary entry or badge credit comes from this).
+export const LIB_VENUE_PRESENCE_EVENT = 'love-is-blind-venue'
+export async function pingLibPresence(sb: SupabaseDB, p: any) {
+  const agentNo = String(p?.agentNo || '').trim().toUpperCase()
+  if (!agentNo) return { success: false, error: 'Agent number required' }
+  const { data, error } = await sb.rpc('rc_recelebrate_presence_ping', {
+    p_event: LIB_VENUE_PRESENCE_EVENT, p_agent: agentNo, p_watching: '',
+  })
+  if (error) return { success: false, error: error.message }
+  return { success: true, here: Math.max(1, Number(data?.here) || 0) }
+}
