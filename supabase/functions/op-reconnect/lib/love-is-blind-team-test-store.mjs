@@ -4,7 +4,7 @@
 /** The team SQL functions, in memory, with the same side checks. */
 export function teamMem(store) {
   const s = store.s
-  s.tmsgs = []; s.treports = []; s.treacts = []
+  s.tmsgs = []; s.treports = []; s.treacts = []; s.tments = []
   const side = (a) => s.members.get(a)?.team || null
   Object.assign(store, {
     async teamHubData(team, identity = false) {
@@ -13,7 +13,7 @@ export function teamMem(store) {
         const inv = [...s.invites.values()].filter((i) => i.inviter === m.agent_no)
         const src = s.sources?.get(m.agent_no) || {}
         return {
-          agent_no: m.agent_no, socials_public: !!m.socials_public, gda: !!m.choeaedol_first_at, source_saved: !!src.saved, last_play: src.last ?? null,
+          agent_no: m.agent_no, member_key: m.member_key, socials_public: !!m.socials_public, gda: !!m.choeaedol_first_at, source_saved: !!src.saved, last_play: src.last ?? null,
           lib: t?.lib || 0, rapline: t?.rapline || 0, lib_counted: t?.lib_counted || 0, rap_counted: t?.rap_counted || 0, stream_points: t?.points || 0,
           invited: inv.filter((i) => i.status !== 'rejected').length, qualified: inv.filter((i) => i.status === 'qualified').length,
           closer: t?.closer || 0, closer_points: t?.closer_points || 0,
@@ -71,6 +71,10 @@ export function teamMem(store) {
       const max = Math.max(0, ...s.tmsgs.filter((m) => m.team === t).map((m) => m.id))
       me.team_read_id = Math.max(me.team_read_id || 0, Math.min(id, max))
     },
+    async membersByKeys(team, keys) { return [...s.members.values()].filter((m) => m.team === team && keys.includes(m.member_key)).map((m) => ({ agent_no: m.agent_no, member_key: m.member_key })) },
+    async insertMentions(rows) { s.tments.push(...rows) },
+    async teamMentions(ids) { return s.tments.filter((x) => ids.includes(x.message_id)) },
+    async unreadMentions(a, readId, limit) { return s.tments.filter((x) => x.agent_no === a && x.message_id > (readId || 0)).map((x) => x.message_id).sort((p, q) => q - p).slice(0, limit) },
     async teamPing(team) { s.teamPings = [...(s.teamPings || []), team] },
     async adminTeamMessages(team) { return s.tmsgs.filter((m) => m.team === team).slice().reverse() },
     async openTeamReports() { return s.treports.filter((r) => !r.resolved_at) },

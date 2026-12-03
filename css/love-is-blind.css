@@ -1626,3 +1626,40 @@ body.lv-immersive .lv-pv { z-index: 45; bottom: calc(12px + env(safe-area-inset-
   .lv-sb-n { font-size: 13.5px; }
   .lv-sb-t b { font-size: 18px; }
 }
+
+/* Team GCs: five quick reactions in one quiet row (no borders), a count
+   only once someone reacted, yours in lavender. */
+.th-qrow { gap: 2px; margin-top: 2px; }
+.th-qr { display: inline-flex; align-items: center; gap: 3px; min-height: 24px; padding: 0 5px; border: 0; border-radius: 999px; background: none; font: 600 11px/1 var(--lib-sans); color: var(--lib-ink-3); cursor: pointer; opacity: .5; filter: saturate(.6); transition: opacity .15s, transform .12s; }
+.th-qr:hover, .th-qr:focus-visible { opacity: .9; }
+.th-qr.has-n { opacity: .95; filter: none; }
+.th-qr.is-mine { opacity: 1; filter: none; background: var(--lib-accent-soft); color: #e6d2f4; }
+.th-qr small { font: 700 10.5px/1 var(--lib-mono); font-variant-numeric: tabular-nums; }
+.th-qr:disabled { cursor: default; }
+.th-qr.is-old { cursor: default; }
+.th-qr.is-pop { animation: lib-react-pop .45s cubic-bezier(.2, 1.6, .4, 1); }
+.th-qmore { min-width: 26px; height: 24px; padding: 0 6px; border: 0; border-radius: 999px; background: none; color: var(--lib-ink-3); font: 700 14px/1 var(--lib-sans); cursor: pointer; opacity: .6; }
+.th-qmore:hover, .th-qmore:focus-visible { opacity: 1; }
+/* @mentions in messages: lavender; yours a touch brighter. */
+.th-mention { color: #cdb3ec; font-weight: 600; }
+.th-mention.is-me { color: #e6d2f4; background: rgba(183, 161, 199, .16); border-radius: 4px; padding: 0 2px; }
+.lib-msg.is-flash .lib-msg-main { animation: th-flash 2.4s ease-out; }
+@keyframes th-flash { 0%, 40% { box-shadow: 0 0 0 3px #b7a1c7, 0 0 18px rgba(183, 161, 199, .55); } 100% { box-shadow: 0 0 0 0 transparent; } }
+/* The @ list: compact, above the box, your own side only. */
+.th-mpick { position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); z-index: 5; max-height: 228px; overflow: auto; margin: 0; padding: 4px; list-style: none; border-radius: 12px; background: var(--lib-surface); border: 1px solid var(--lib-line-2); box-shadow: 0 12px 30px rgba(0, 0, 0, .45); }
+.th-mpick button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 4px 8px; border: 0; border-radius: 8px; background: none; color: var(--lib-ink); text-align: left; cursor: pointer; }
+.th-mpick button:hover, .th-mpick button:focus-visible, .th-mpick li:first-child button { background: var(--lib-accent-soft); }
+.th-mpick b { font: 600 13px/1.2 var(--lib-sans); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.th-mpick small { margin-left: auto; font: 400 11.5px/1.2 var(--lib-sans); color: var(--lib-ink-3); white-space: nowrap; }
+.th-mpick-ava { flex: 0 0 26px; width: 26px; height: 26px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: var(--lib-card); font: 700 11px/1 var(--lib-sans); color: var(--lib-ink-2); }
+.th-mpick-ava img { width: 100%; height: 100%; object-fit: cover; }
+.th-mpick-empty { padding: 10px; font: 400 12.5px/1.3 var(--lib-sans); color: var(--lib-ink-3); }
+/* Signals: "You were mentioned" rows (main bell). */
+.lib-bell-mention { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; width: 100%; margin-top: 8px; padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(183, 161, 199, .3); background: rgba(183, 161, 199, .08); color: inherit; text-align: left; cursor: pointer; font-size: 13px; }
+.lib-bell-mention b { color: #e6d2f4; white-space: nowrap; }
+.lib-bell-mention span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .8; }
+.lib-bell-mention i { font-style: normal; opacity: .6; }
+@media (prefers-reduced-motion: reduce) { .th-qr.is-pop, .lib-msg.is-flash .lib-msg-main { animation: none !important; } }
+/* Mentions on each side's bubbles: deep lavender on cream, light on dark. */
+.lib-msg--love .th-mention { color: #6a4a9c; }
+.lib-msg--love .th-mention.is-me { color: #4f3480; background: rgba(106, 74, 156, .14); }

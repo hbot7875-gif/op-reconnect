@@ -93,6 +93,8 @@ export const teamById = (id) => LIB_TEAMS.find((t) => t.id === id) || null
 
 // Quick reactions in the debate room (one of each per agent per message).
 export const REACTIONS = Object.freeze(['😂', '😭', '💀', '🔥', '👀', '🫡'])
+// The Team GCs' quick reactions (one row under each message).
+export const TEAM_REACTIONS = Object.freeze(['👍', '😂', '💜', '😭', '🥀'])
 
 export const CHOICE_SECONDS = 7
 // The tap must land within 7 s on the phone; the server allows a few

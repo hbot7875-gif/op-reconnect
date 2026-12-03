@@ -432,9 +432,14 @@ function makeStore(sb: SupabaseDB) {
         const rows = data || []
         const ids = rows.map((r: any) => r.agent_no)
         const open = identity ? ids : rows.filter((r: any) => r.socials_public).map((r: any) => r.agent_no)
-        const [names, socials] = await Promise.all([this.profiles(ids), identity ? this.identitySocials(open) : this.socials(open)])
+        const [names, socials, keys] = await Promise.all([
+          this.profiles(ids), identity ? this.identitySocials(open) : this.socials(open),
+          // Stable member keys, for @mentions (never an agent number).
+          sb.from('rc_lib_members').select('agent_no, member_key').eq('team', team).then((r: any) => r.data || []),
+        ])
+        const keyOf = new Map(keys.map((k: any) => [k.agent_no, k.member_key]))
         return {
-          rows,
+          rows: rows.map((r: any) => ({ ...r, member_key: keyOf.get(r.agent_no) || null })),
           names: [...names.entries()],
           socials: [...socials.entries()].map(([k, r]: [string, any]) => [k, { handle: r.handle, handle_source: r.handle_source, x_handle: r.x_handle }]),
         }
@@ -493,6 +498,27 @@ function makeStore(sb: SupabaseDB) {
     async teamReact(p: { agentNo: string; messageId: number; emoji: string; closesAt: string }) {
       const { data, error } = await sb.rpc('rc_lib_team_react', { p_agent_no: p.agentNo, p_message_id: p.messageId, p_emoji: p.emoji, p_closes: p.closesAt })
       return error ? { ok: false, error: 'server_error' } : data
+    },
+    // ── Team GC @mentions (rc_lib_team_mentions, keyed by member_key) ──
+    /** Own-side members for the given member keys (who can be mentioned). */
+    async membersByKeys(team: string, keys: string[]) {
+      if (!keys.length) return []
+      const { data } = await sb.from('rc_lib_members').select('agent_no, member_key').eq('team', team).in('member_key', keys)
+      return data || []
+    },
+    async insertMentions(rows: { message_id: number; member_key: string; agent_no: string; team: string; pos: number; len: number }[]) {
+      if (!rows.length) return
+      await sb.from('rc_lib_team_mentions').insert(rows)
+    },
+    async teamMentions(ids: number[]) {
+      if (!ids.length) return []
+      const { data } = await sb.from('rc_lib_team_mentions').select('message_id, member_key, agent_no, pos, len').in('message_id', ids).limit(2000)
+      return data || []
+    },
+    /** This agent's newest mentions after their read marker (the bell). */
+    async unreadMentions(agentNo: string, readId: number, limit: number) {
+      const { data } = await sb.from('rc_lib_team_mentions').select('message_id').eq('agent_no', agentNo).gt('message_id', readId || 0).order('message_id', { ascending: false }).limit(limit)
+      return (data || []).map((r: any) => Number(r.message_id))
     },
     async teamReport(agentNo: string, id: number, reason: string) {
       const { data, error } = await sb.rpc('rc_lib_team_report', { p_agent_no: agentNo, p_message_id: id, p_reason: reason })

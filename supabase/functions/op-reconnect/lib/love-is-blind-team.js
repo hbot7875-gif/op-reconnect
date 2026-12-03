@@ -19,8 +19,8 @@
 // CHOEAEDOL point, with
 // the same rules as the team score (overallScores), so the member list adds
 // up to the Scoreboard.
-import { checkChatText } from './battle-text-filter.js'
-import { libConfig, eventPhase, REACTIONS, GDA_POINT } from './love-is-blind-rules.js'
+import { checkChatText, CHAT_MAX } from './battle-text-filter.js'
+import { libConfig, eventPhase, TEAM_REACTIONS, GDA_POINT } from './love-is-blind-rules.js'
 import { socialsOf } from './love-is-blind-battle.js'
 import { closerStartMs } from './love-is-blind-closer.js'
 
@@ -32,6 +32,46 @@ export const TEAM_OVERLAP = 40
 export const UNREAD_CAP = 10
 export const RECORDING_HOURS = 48
 export const PIN_MAX = 300
+export const MENTION_MAX = 5
+export const MENTION_BELL_MAX = 3
+const KEY_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const PH = (i) => `mntnq${i}z`
+
+/** A message with @mentions through the chat filter. The filter blocks typed
+ *  @handles, so each picked "@Codename" (already checked: an own-side
+ *  teammate, label = "@" + their codename) is swapped for a neutral
+ *  placeholder while the rest is screened, then put back; a typed @handle
+ *  that wasn't picked still fails. Returns the checker's result plus
+ *  mentions [{ key, agentNo, pos, len }] (UTF-16 offsets into value). */
+export function withMentions(raw, picks, check = checkChatText) {
+  let body = String(raw ?? '')
+  const placed = []
+  picks.forEach((p, i) => {
+    const at = body.indexOf(p.label)
+    if (at < 0) return
+    body = body.slice(0, at) + PH(i) + body.slice(at + p.label.length)
+    placed.push(i)
+  })
+  const res = check(body)
+  if (!res.ok) return res
+  let value = ''
+  let rest = res.value
+  const mentions = []
+  for (;;) {
+    let next = null
+    for (const i of placed) { const at = rest.indexOf(PH(i)); if (at >= 0 && (!next || at < next.at)) next = { at, i } }
+    if (!next) break
+    value += rest.slice(0, next.at)
+    const p = picks[next.i]
+    mentions.push({ key: p.key, agentNo: p.agentNo, pos: value.length, len: p.label.length })
+    value += p.label
+    rest = rest.slice(next.at + PH(next.i).length)
+  }
+  value += rest
+  if ([...value].length > CHAT_MAX) return { ok: false, reason: 'too_long' }
+  return { ok: true, value, mentions }
+}
+
 export const TEAM_REPORT_REASONS = Object.freeze(['harassment', 'hate', 'sexual', 'personal_info', 'spam', 'other'])
 
 /** "now" | "hour" | "h:N" | "d:N" — never an exact time. */
@@ -75,6 +115,8 @@ export function shapeHub(rows, { agentNo, names, socials, cfg, nowMs, pre, ident
     const s = identity || r.socials_public ? socialsOf(socials.get(r.agent_no)) : {}
     return {
       mine: r.agent_no === agentNo,
+      // Stable member key, for @mentions (never an agent number).
+      key: r.member_key || null,
       codename: names.get(r.agent_no)?.name || 'Agent',
       avatar: names.get(r.agent_no)?.avatar || null,
       ...s,
@@ -235,8 +277,20 @@ export function createLibTeam(store, clock = () => Date.now(), config = async ()
   async function teamChatSummary(cfg, now, member, agentNo) {
     if (!member?.team) return null
     const room = await store.room()
-    const unread = await store.teamUnread(member.team, Number(member.team_read_id) || 0, agentNo, UNREAD_CAP)
-    return { topic: room?.team_topics?.[member.team] || null, unread, open: chatOpen(cfg, now) && !room?.team_paused }
+    const [unread, mentions] = await Promise.all([store.teamUnread(member.team, Number(member.team_read_id) || 0, agentNo, UNREAD_CAP), mentionBell(member, agentNo)])
+    return { topic: room?.team_topics?.[member.team] || null, unread, mentions, open: chatOpen(cfg, now) && !room?.team_paused }
+  }
+
+  /** The bell's "mentioned you" list: newest unread mentions (after the read
+   *  marker) of this agent, still visible, own side. One indexed read, and
+   *  two small ones only when there is something to show. */
+  async function mentionBell(member, agentNo) {
+    if (!store.unreadMentions) return []
+    const ids = await store.unreadMentions(agentNo, Number(member.team_read_id) || 0, MENTION_BELL_MAX)
+    if (!ids.length) return []
+    const rows = (await store.teamMessagesByIds(ids)).filter((m) => m.team === member.team && m.status === 'visible' && m.agent_no !== agentNo)
+    const names = await store.profiles(rows.map((m) => m.agent_no))
+    return rows.sort((a, b) => b.id - a.id).map((m) => ({ id: m.id, by: names.get(m.agent_no)?.name || 'Agent', snippet: String(m.body).slice(0, 70) }))
   }
 
   /** The bell's count after a doorbell ring: own side's unread messages
@@ -246,14 +300,23 @@ export function createLibTeam(store, clock = () => Date.now(), config = async ()
     if (!await store.throttle(`lib-tun:${agentNo}`, 6, 60)) return fail('slow_down')
     const mine = await me(agentNo)
     if (!mine?.team) return { success: true, unread: 0 }
-    const unread = await store.teamUnread(mine.team, Number(mine.team_read_id) || 0, agentNo, UNREAD_CAP)
-    return { success: true, unread }
+    const [unread, mentions] = await Promise.all([store.teamUnread(mine.team, Number(mine.team_read_id) || 0, agentNo, UNREAD_CAP), mentionBell(mine, agentNo)])
+    return { success: true, unread, mentions }
   }
 
   async function shape(rows, agentNo, team) {
     const ids = [...new Set(rows.map((m) => m.agent_no))]
     const replyIds = [...new Set(rows.map((m) => m.reply_to).filter(Boolean))]
-    const [profiles, repliesRaw, reacts] = await Promise.all([store.profiles(ids), store.teamMessagesByIds(replyIds), store.teamReactions(rows.map((m) => m.id), agentNo)])
+    const [profiles, repliesRaw, reacts, ments] = await Promise.all([store.profiles(ids), store.teamMessagesByIds(replyIds), store.teamReactions(rows.map((m) => m.id), agentNo), store.teamMentions ? store.teamMentions(rows.map((m) => m.id)) : []])
+    // Mentions show the member's current codename (stored by member key).
+    const missing = [...new Set(ments.map((x) => x.agent_no))].filter((a) => !profiles.has(a))
+    const mnames = missing.length ? await store.profiles(missing) : new Map()
+    const mentionsOf = new Map()
+    for (const x of ments) {
+      const list = mentionsOf.get(Number(x.message_id)) || []
+      list.push({ pos: Number(x.pos), len: Number(x.len), key: x.member_key, name: (profiles.get(x.agent_no) || mnames.get(x.agent_no))?.name || 'Agent', me: x.agent_no === agentNo })
+      mentionsOf.set(Number(x.message_id), list)
+    }
     // Belt and braces: a reply can only ever show a message of this side.
     const replies = repliesRaw.filter((m) => m.team === team)
     const rp = await store.profiles(replies.map((m) => m.agent_no))
@@ -265,6 +328,7 @@ export function createLibTeam(store, clock = () => Date.now(), config = async ()
         codename: profiles.get(m.agent_no)?.name || 'Agent', avatar: profiles.get(m.agent_no)?.avatar || null,
         reactions: reacts.counts.get(m.id) || {},
         myReactions: reacts.mine.get(m.id) || [],
+        ...(mentionsOf.has(m.id) ? { mentions: mentionsOf.get(m.id).sort((a, b) => a.pos - b.pos) } : {}),
         replyTo: re ? { id: re.id, codename: rp.get(re.agent_no)?.name || 'Agent', body: re.status === 'visible' ? String(re.body).slice(0, 80) : null } : null,
       }
     })
@@ -314,17 +378,44 @@ export function createLibTeam(store, clock = () => Date.now(), config = async ()
     const cfg = await config()
     if (!cfg.enabled) return fail('event_off')
     if (!chatOpen(cfg, clock())) return fail('room_closed')
-    const text = checkChatText(params?.body)
+    const picks = Array.isArray(params?.mentions) && params.mentions.length ? await mentionPicks(params.mentions, agentNo) : { team: null, list: [] }
+    const text = withMentions(params?.body, picks.list)
     if (!text.ok) return fail('chat_text', { reason: text.reason })
     const res = await store.teamSend({ agentNo, body: text.value, replyTo: idOf(params?.replyTo), closesAt: cfg.trackingEndsAt })
     if (!res?.ok) return fail(res?.error || 'server_error', { ...(res?.wait ? { wait: Number(res.wait) } : {}), ...(res?.until ? { until: res.until } : {}) })
+    if (text.mentions.length && picks.team) {
+      await store.insertMentions(text.mentions.map((x) => ({ message_id: res.id, member_key: x.key, agent_no: x.agentNo, team: picks.team, pos: x.pos, len: x.len }))).catch(() => {})
+    }
     return { success: true, id: res.id }
+  }
+
+  /** The teammates picked from the @ list: own side only, not yourself, at
+   *  most MENTION_MAX, and each label must be "@" + their codename now. */
+  async function mentionPicks(raw, agentNo) {
+    const mine = await me(agentNo)
+    if (!mine?.team) return { team: null, list: [] }
+    const want = []
+    for (const p of raw.slice(0, MENTION_MAX * 2)) {
+      const key = String(p?.key || '').toLowerCase()
+      const label = String(p?.label || '')
+      if (!KEY_RE.test(key) || !label.startsWith('@') || label.length > 64 || want.some((w) => w.key === key)) continue
+      if (key === String(mine.member_key || '').toLowerCase()) continue
+      want.push({ key, label })
+      if (want.length >= MENTION_MAX) break
+    }
+    if (!want.length) return { team: mine.team, list: [] }
+    const rows = await store.membersByKeys(mine.team, want.map((w) => w.key))
+    const byKey = new Map(rows.map((r) => [String(r.member_key).toLowerCase(), r.agent_no]))
+    const names = await store.profiles([...byKey.values()])
+    const list = want.filter((w) => byKey.has(w.key) && w.label === `@${names.get(byKey.get(w.key))?.name || ''}`)
+      .map((w) => ({ ...w, agentNo: byKey.get(w.key) }))
+    return { team: mine.team, list }
   }
 
   async function teamChatReact(params) {
     const agentNo = agentOf(params)
     const id = idOf(params?.messageId)
-    if (!id || !REACTIONS.includes(params?.emoji)) return fail('bad_request')
+    if (!id || !TEAM_REACTIONS.includes(params?.emoji)) return fail('bad_request')
     const cfg = await config()
     if (!cfg.enabled) return fail('event_off')
     const res = await store.teamReact({ agentNo, messageId: id, emoji: params.emoji, closesAt: cfg.trackingEndsAt })

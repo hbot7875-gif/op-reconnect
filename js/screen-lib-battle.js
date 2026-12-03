@@ -37,6 +37,7 @@ let hubQ = ''
 let hubOpen = new Set()
 let otherSide = false
 let chat = null
+let focusMsg = null // a message to jump to when the Team GC opens (from the bell)
 
 async function ranks(team) {
   const key = team || 'all'
@@ -388,7 +389,8 @@ async function paintTeam(box, v, { refresh = false } = {}) {
     if (v.teamChat) v.teamChat.unread = 0
     paintBadges(v)
     setLibTeamReading(true)
-    chat = mountTeamChat(pane, v, { onRead: () => { const nv = libView(); if (nv?.teamChat) nv.teamChat.unread = 0; paintBadges(nv || v) } })
+    const focusId = focusMsg; focusMsg = null
+    chat = mountTeamChat(pane, v, { focusId, members: async () => (await hubData())?.members || [], onRead: () => { const nv = libView(); if (nv?.teamChat) nv.teamChat.unread = 0; paintBadges(nv || v) } })
     return
   }
   pane.innerHTML = '<p class="bt-empty">Loading…</p>'
@@ -455,7 +457,8 @@ function paint(v, { body = true } = {}) {
 }
 
 /** Open the screen on a given tab (the Team GC announcement's button). */
-export function openLibBattleAt(t = 'board', s = 'overview') {
+export function openLibBattleAt(t = 'board', s = 'overview', { focus = null } = {}) {
+  focusMsg = focus ? Number(focus) : null
   tab = TABS.some(([k]) => k === t) ? t : 'board'
   sub = SUBS.some(([k]) => k === s) ? s : 'overview'
   otherSide = false

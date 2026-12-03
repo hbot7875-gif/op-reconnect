@@ -17,6 +17,7 @@ import { subscribeChannel, realtimeAvailable } from './run-ami-realtime.js'
 const MIN_GAP_MS = 30_000
 
 let count = 0
+let mentions = [] // [{ id, by, snippet }] newest first, unread only
 let reading = false
 let readEndedAt = 0
 let lastFetch = 0
@@ -27,10 +28,18 @@ const listeners = new Set()
 
 const clampN = (n) => Math.max(0, Math.floor(Number(n) || 0))
 function notify() { for (const fn of listeners) { try { fn(libTeamUnread()) } catch (e) { console.error(e) } } }
-function set(n) { const v = clampN(n); if (v !== count) { count = v; notify() } }
+function set(n, ms = []) {
+  const v = clampN(n)
+  const list = Array.isArray(ms) ? ms.filter((m) => Number.isSafeInteger(Number(m?.id))).slice(0, 3) : []
+  const same = v === count && JSON.stringify(list) === JSON.stringify(mentions)
+  count = v; mentions = list
+  if (!same) notify()
+}
 
 /** What the bell shows: 0 while the agent is reading the Team GC. */
 export const libTeamUnread = () => (reading ? 0 : count)
+/** Unread @mentions of this agent (the bell lists them; tapping jumps). */
+export const libTeamMentions = () => (reading ? [] : mentions)
 export const libTeamUnreadCapped = (n) => n >= 10 ? '10+' : String(n)
 
 export function onLibTeamUnread(fn) { listeners.add(fn); return () => listeners.delete(fn) }
@@ -40,7 +49,7 @@ export function onLibTeamUnread(fn) { listeners.add(fn); return () => listeners.
  *  back. Also keeps the doorbell on this agent's side (or closes it). */
 export function syncLibTeamUnread(view, startedAt = Date.now()) {
   const tc = view?.enabled && view.me?.team ? view.teamChat : null
-  if (!reading && startedAt >= readEndedAt) set(tc ? tc.unread : 0)
+  if (!reading && startedAt >= readEndedAt) set(tc ? tc.unread : 0, tc?.mentions)
   const topic = tc?.open && tc.topic && realtimeAvailable() ? tc.topic : null
   if (topic === subTopic) return
   sub?.close(); sub = null; subTopic = topic
@@ -51,13 +60,14 @@ export function syncLibTeamUnread(view, startedAt = Date.now()) {
 export function setLibTeamReading(on) {
   if (on === reading) return
   reading = on
-  if (on) { count = 0; clearTimeout(fetchTimer); fetchTimer = null } else readEndedAt = Date.now()
+  if (on) { count = 0; mentions = []; clearTimeout(fetchTimer); fetchTimer = null } else readEndedAt = Date.now()
   notify()
 }
 
 function onRing() {
   if (reading || fetchTimer) return
-  const wait = Math.max(0, lastFetch + MIN_GAP_MS - Date.now())
+  // At least a moment after the ring, so a mention saved with the message is there.
+  const wait = Math.max(1500, lastFetch + MIN_GAP_MS - Date.now())
   fetchTimer = setTimeout(fetchNow, wait)
 }
 
@@ -68,13 +78,13 @@ async function fetchNow() {
   lastFetch = Date.now()
   const sent = lastFetch
   const r = await libCall('getLibTeamUnread').catch(() => null)
-  if (r?.success && !reading && sent >= readEndedAt) set(r.unread)
+  if (r?.success && !reading && sent >= readEndedAt) set(r.unread, r.mentions)
 }
 
 /** Tests only. */
 export function _resetLibTeamUnread() {
   sub?.close(); sub = null; subTopic = null
   clearTimeout(fetchTimer); fetchTimer = null
-  count = 0; reading = false; readEndedAt = 0; lastFetch = 0
+  count = 0; mentions = []; reading = false; readEndedAt = 0; lastFetch = 0
   listeners.clear()
 }

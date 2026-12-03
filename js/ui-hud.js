@@ -20,7 +20,7 @@ import { hasUnseenGroupChests, markGroupChestsSeen, unclaimedGroupChests } from 
 import { call } from './api.js'
 import { el, esc, toast, setState, showOverlay, hideOverlay } from './state.js'
 import { getScreen, goWorld, goResources, goSettings, goCandyStar, goRanking, goDistrict, goMoon, goLibBattle } from './router.js'
-import { libTeamUnread, libTeamUnreadCapped } from './lib-team-unread.js'
+import { libTeamUnread, libTeamUnreadCapped, libTeamMentions } from './lib-team-unread.js'
 import { libView } from './love-is-blind-data.js'
 import { teamById } from '../supabase/functions/op-reconnect/lib/love-is-blind-rules.js'
 import { getAgentNo } from './session.js'
@@ -488,6 +488,21 @@ function invitesSheet(state) {
 
   // One grouped item for every unread Team GC message; opening the chat
   // clears it (and the server's read marker moves with it).
+  // @mentions first: each one jumps to its message in the Team GC.
+  const mentioned = libTeamMentions()
+  const openGc = async (focus = null) => {
+    hideOverlay()
+    const { openLibBattleAt } = await import('./screen-lib-battle.js')
+    openLibBattleAt('team', 'chat', { focus })
+    goLibBattle()
+  }
+  if (mentioned.length) {
+    const block = el('div', 'bd-block lib-bell-mentions')
+    block.innerHTML = `<div class="bd-block-head">💜 You were mentioned in your Team GC</div>${mentioned.map((m) => `
+      <button type="button" class="lib-bell-mention" data-mention="${Number(m.id)}"><b>${esc(m.by)}</b><span>${esc(m.snippet)}</span><i aria-hidden="true">›</i></button>`).join('')}`
+    block.onclick = (e) => { const b = e.target.closest('[data-mention]'); if (b) openGc(Number(b.dataset.mention)) }
+    sheet.appendChild(block)
+  }
   if (libTeamGc) {
     const side = teamById(libView()?.me?.team)
     const block = el('div', 'bd-block')
@@ -497,12 +512,7 @@ function invitesSheet(state) {
     `
     const actions = el('div', 'invite-actions')
     const open = el('button', 'btn btn-primary', 'Open Team GC')
-    open.onclick = async () => {
-      hideOverlay()
-      const { openLibBattleAt } = await import('./screen-lib-battle.js')
-      openLibBattleAt('team', 'chat')
-      goLibBattle()
-    }
+    open.onclick = () => openGc()
     actions.appendChild(open)
     block.appendChild(actions)
     sheet.appendChild(block)

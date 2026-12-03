@@ -126,9 +126,9 @@ test('chat: each side sees only its own room; replies never cross', async () => 
 test('chat: reactions and reports can’t reach the other side', async () => {
   const { svc, store } = await setup()
   const a = await svc.teamChatSend({ agentNo: 'L1', body: 'react to love' })
-  assert.equal((await svc.teamChatReact({ agentNo: 'P1', messageId: a.id, emoji: '🔥' })).error, 'not_found')
+  assert.equal((await svc.teamChatReact({ agentNo: 'P1', messageId: a.id, emoji: '💜' })).error, 'not_found')
   assert.equal((await svc.teamChatReport({ agentNo: 'P1', messageId: a.id, reason: 'spam' })).error, 'not_found')
-  assert.equal((await svc.teamChatReact({ agentNo: 'L2', messageId: a.id, emoji: '🔥' })).on, true)
+  assert.equal((await svc.teamChatReact({ agentNo: 'L2', messageId: a.id, emoji: '💜' })).on, true)
   for (const r of ['L2', 'L3']) assert.equal((await svc.teamChatReport({ agentNo: r, messageId: a.id, reason: 'spam' })).hidden, false)
   assert.equal((await svc.teamChatReport({ agentNo: 'L4', messageId: a.id, reason: 'spam' })).hidden, true)
   assert.equal(store.s.treports.every((r) => r.reporter.startsWith('L')), true)

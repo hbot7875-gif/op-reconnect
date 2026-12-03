@@ -24,7 +24,7 @@ async function setup() {
 test('counts own side, others only; reading the chat clears it; no side means 0', async () => {
   const { store, svc, post } = await setup()
   post('L2', 'love'); post('L2', 'love'); post('L1', 'love'); post('P1', 'people')
-  assert.deepEqual(await svc.teamUnreadCount({ agentNo: 'L1' }), { success: true, unread: 2 }) // not their own, not the other side's
+  assert.deepEqual(await svc.teamUnreadCount({ agentNo: 'L1' }), { success: true, unread: 2, mentions: [] }) // not their own, not the other side's
   assert.equal((await svc.teamUnreadCount({ agentNo: 'L2' })).unread, 1)
   assert.equal((await svc.teamUnreadCount({ agentNo: 'P1' })).unread, 0)
   assert.deepEqual(await svc.teamUnreadCount({ agentNo: 'N1' }), { success: true, unread: 0 })

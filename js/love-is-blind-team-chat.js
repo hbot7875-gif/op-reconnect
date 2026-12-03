@@ -11,7 +11,8 @@
 import { esc, toast } from './state.js'
 import { libCall, serverNow, team as teamOf } from './love-is-blind-data.js'
 import { subscribeChannel, realtimeAvailable } from './run-ami-realtime.js'
-import { REACTIONS } from '../supabase/functions/op-reconnect/lib/love-is-blind-rules.js'
+import { TEAM_REACTIONS } from '../supabase/functions/op-reconnect/lib/love-is-blind-rules.js'
+import { bodyHtml, mentionMatches } from './lib-team-chat-text.js'
 import { CHAT_MAX, CHAT_ERRORS } from '../supabase/functions/op-reconnect/lib/battle-text-filter.js'
 
 const REASONS = [['harassment', 'Harassing someone'], ['hate', 'Hate or slurs'], ['sexual', 'Sexual content'], ['personal_info', 'Personal info'], ['spam', 'Spam'], ['other', 'Something else']]
@@ -28,13 +29,14 @@ const ERRORS = {
   repeat: 'You just sent that.',
   team_required: 'Get your Event Pass to join your team chat.',
   event_off: 'The event isn’t on right now.',
+  // Team GCs allow @mentions picked from the list; typed handles still don't go.
+  link: 'To mention someone, type @ and pick a teammate. Links and hashtags aren’t allowed.',
 }
-
 const hhmm = (iso) => { try { return new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) } catch { return '' } }
 
 /** Mount the room into `host`. `view` is the getLibEvent result.
  *  onRead(): called once the newest messages are on screen (clears the badge). */
-export function mountTeamChat(host, view, { onRead } = {}) {
+export function mountTeamChat(host, view, { onRead, members = null, focusId = null } = {}) {
   const myTeam = teamOf(view.me?.team)
   let state = null
   let messages = []
@@ -51,6 +53,10 @@ export function mountTeamChat(host, view, { onRead } = {}) {
   let destroyed = false
   let menuFor = null
   let pendingPaint = false
+  let picks = [] // { key, label } chosen from the @ list
+  let roster = null
+  let mq = null // the open @ query { start, q }
+  let focus = focusId ? Number(focusId) : null
   const topic = view.teamChat?.topic
   const sub = topic && realtimeAvailable() ? subscribeChannel(`lib:${topic}`, () => refresh()) : null
 
@@ -62,6 +68,7 @@ export function mountTeamChat(host, view, { onRead } = {}) {
       <button type="button" class="lib-newpill" hidden></button>
       <form class="lib-compose" autocomplete="off">
         <div class="lib-replying" hidden></div>
+        <ul class="th-mpick" role="listbox" aria-label="Mention a teammate" hidden></ul>
         <div class="lib-compose-row">
           <textarea name="body" rows="1" maxlength="${CHAT_MAX}" enterkeyhint="send" placeholder="Message your side…" aria-label="Message your team"></textarea>
           <button type="submit" class="lib-send" aria-label="Send">↑</button>
@@ -89,19 +96,34 @@ export function mountTeamChat(host, view, { onRead } = {}) {
       <div class="lib-msg-main">
         ${grouped ? '' : `<p class="lib-msg-meta"><b>${esc(m.mine ? 'You' : m.codename)}</b><time datetime="${esc(m.at)}">${esc(hhmm(m.at))}</time></p>`}
         ${m.replyTo ? `<p class="lib-msg-quote lib-msg-quote--${esc(myTeam.id)}"><b>${esc(m.replyTo.codename)}</b> ${m.replyTo.body ? esc(m.replyTo.body) : '<i>message removed</i>'}</p>` : ''}
-        <p class="lib-msg-body">${esc(m.body)}</p>
+        <p class="lib-msg-body">${bodyHtml(m)}</p>
       </div>
-      <div class="lib-msg-tools">${REACTIONS.filter((e) => m.reactions?.[e]).map((e) => `<button type="button" class="lib-react${(m.myReactions || []).includes(e) ? ' is-mine' : ''}" data-react="${e}" data-mid="${m.id}" aria-label="${e} ${m.reactions[e]}">${e} ${m.reactions[e]}</button>`).join('')}<button type="button" class="lib-msg-more" aria-label="React, reply or report" data-more="${m.id}">${canAct() ? '+ 😂' : '⋯'}</button></div>
+      <div class="lib-msg-tools th-qrow">${quickReacts(m)}<button type="button" class="th-qmore" aria-label="Reply or report" data-more="${m.id}">⋯</button></div>
     </li>`
   }
 
   const canAct = () => !!state?.open && !state?.paused
 
+  /** The five quick reactions in one quiet row: a count only once someone
+   *  reacted, yours highlighted. Read-only rooms show only those given. */
+  function quickReacts(m) {
+    const act = canAct()
+    const mineSet = new Set(m.myReactions || [])
+    const counts = m.reactions || {}
+    const shown = TEAM_REACTIONS.filter((e) => act || counts[e])
+    const extra = Object.keys(counts).filter((e) => !TEAM_REACTIONS.includes(e) && counts[e]) // reactions from the earlier set
+    return shown.map((e) => {
+      const n = counts[e] || 0
+      const mine = mineSet.has(e)
+      return `<button type="button" class="th-qr${mine ? ' is-mine' : ''}${n ? ' has-n' : ''}" data-react="${e}" data-mid="${m.id}" aria-pressed="${mine}" aria-label="${n ? `${e} ${n}` : `React ${e}`}"${act ? '' : ' disabled'}>${e}${n ? `<small>${n}</small>` : ''}</button>`
+    }).join('') + extra.map((e) => `<span class="th-qr has-n is-old" aria-label="${e} ${counts[e]}">${e}<small>${counts[e]}</small></span>`).join('')
+  }
+
   function paintFeed({ keepPosition = false } = {}) {
     if (menuFor && messages.some((m) => m.id === menuFor)) { pendingPaint = true; return }
     pendingPaint = false
     const stick = atBottom()
-    const start = `<li class="lib-announce"><b>Team room</b><small>Plan, cheer, nudge. Be kind · no links or @usernames.</small></li>`
+    const start = `<li class="lib-announce"><b>Team room</b><small>Plan, cheer, nudge. Be kind · no links · type @ to mention a teammate.</small></li>`
     const end = state && !state.open ? '<li class="lib-announce is-end"><b>That’s a wrap!</b><small>The team chat is read-only now</small></li>' : ''
     const firstNew = readBefore != null ? messages.find((m) => m.id > readBefore && !m.mine)?.id : null
     const newCount = firstNew ? messages.filter((m) => m.id >= firstNew && !m.mine).length : 0
@@ -162,7 +184,18 @@ export function mountTeamChat(host, view, { onRead } = {}) {
     if (reset || fresh.length || reactChanged || messages.length !== before + fresh.length) paintFeed({ keepPosition: !reset })
     paintPin()
     paintComposer()
+    if (focus && reset) jumpTo(focus)
     onRead?.()
+  }
+
+  // From the bell: the message you were mentioned in, centred and flashed.
+  function jumpTo(id) {
+    focus = null
+    const li = feed.querySelector(`.lib-msg[data-id="${Number(id)}"]`)
+    if (!li) { toast('That message isn’t in the chat any more.'); return }
+    feed.scrollTop = Math.max(0, li.offsetTop - feed.clientHeight / 2 + li.offsetHeight / 2)
+    li.classList.add('is-flash')
+    setTimeout(() => li.classList.remove('is-flash'), 2400)
   }
 
   async function refresh() {
@@ -190,8 +223,11 @@ export function mountTeamChat(host, view, { onRead } = {}) {
     if (!body || Date.now() < waitUntil) return
     const btn = form.querySelector('.lib-send')
     btn.disabled = true
-    const r = await libCall('sendLibTeamChat', { body, replyTo: replyTo?.id })
+    const used = picks.filter((p, i) => body.includes(p.label) && picks.findIndex((q) => q.key === p.key) === i)
+    const r = await libCall('sendLibTeamChat', { body, replyTo: replyTo?.id, ...(used.length ? { mentions: used } : {}) })
     if (r?.success) {
+      picks = []
+      closePicker()
       input.value = ''
       input.style.height = ''
       replyTo = null
@@ -224,8 +260,7 @@ export function mountTeamChat(host, view, { onRead } = {}) {
     menu.className = 'lib-msg-menu'
     menu.setAttribute('role', 'menu')
     const act = canAct()
-    menu.innerHTML = `${act ? `<div class="lib-msg-menu-reacts">${REACTIONS.map((e) => `<button type="button" data-react="${e}" data-mid="${m.id}" aria-label="React ${e}">${e}</button>`).join('')}</div>` : ''}
-      ${act ? '<button type="button" role="menuitem" data-a="reply">Reply</button>' : ''}
+    menu.innerHTML = `${act ? '<button type="button" role="menuitem" data-a="reply">Reply</button>' : ''}
       ${m.mine ? '' : `<details><summary role="menuitem">Report</summary>${REASONS.map(([k, l]) => `<button type="button" data-report="${k}">${l}</button>`).join('')}</details>`}
       <button type="button" data-a="close">Cancel</button>`
     li.appendChild(menu)
@@ -267,8 +302,48 @@ export function mountTeamChat(host, view, { onRead } = {}) {
   feed.onscroll = () => { if (atBottom()) { unread = 0; pill.hidden = true } }
   pill.onclick = toBottom
   form.onsubmit = send
-  input.oninput = () => { input.style.height = 'auto'; input.style.height = `${Math.min(input.scrollHeight, 120)}px`; paintComposer() }
-  input.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } }
+  input.oninput = () => { input.style.height = 'auto'; input.style.height = `${Math.min(input.scrollHeight, 120)}px`; paintComposer(); checkMention() }
+  input.onkeydown = (e) => {
+    if (!picker.hidden && (e.key === 'Enter' || e.key === 'Tab')) { const first = picker.querySelector('[data-mk]'); if (first) { e.preventDefault(); pick(first.dataset.mk); return } }
+    if (!picker.hidden && e.key === 'Escape') { e.preventDefault(); closePicker(); return }
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() }
+  }
+  input.addEventListener('click', checkMention)
+
+  // ── @mentions: a compact list of your own side (Team Members data) ──
+  const picker = form.querySelector('.th-mpick')
+  function closePicker() { mq = null; picker.hidden = true; picker.innerHTML = '' }
+  async function checkMention() {
+    if (!members || input.disabled) return closePicker()
+    const c = input.selectionStart ?? input.value.length
+    const m = /(^|\s)@([^\s@]{0,24})$/.exec(input.value.slice(0, c))
+    if (!m) return closePicker()
+    mq = { start: c - m[2].length - 1, q: m[2] }
+    if (!roster) { picker.hidden = false; picker.innerHTML = '<li class="th-mpick-empty">Loading teammates…</li>'; roster = await members().catch(() => []) || []; if (destroyed || !mq) return }
+    const list = mentionMatches(roster, mq.q)
+    picker.hidden = false
+    picker.innerHTML = list.length ? list.map((t) => {
+      const ini = esc([...String(t.codename || 'A')][0]?.toUpperCase() || 'A')
+      const handle = t.instagram ? `@${t.instagram}` : t.x ? `@${t.x} · X` : ''
+      return `<li><button type="button" role="option" data-mk="${esc(t.key)}"><span class="th-mpick-ava">${t.avatar ? `<img src="${esc(t.avatar)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ini}</span><b>${esc(t.codename)}</b>${handle ? `<small>${esc(handle)}</small>` : ''}</button></li>`
+    }).join('') : '<li class="th-mpick-empty">No teammate by that name</li>'
+  }
+  function pick(key) {
+    const t = (roster || []).find((x) => x.key === key)
+    if (!t || !mq) return closePicker()
+    const label = `@${t.codename}`
+    const v = input.value
+    const end = mq.start + 1 + mq.q.length
+    input.value = `${v.slice(0, mq.start)}${label} ${v.slice(end)}`
+    const caret = mq.start + label.length + 1
+    input.setSelectionRange(caret, caret)
+    if (!picks.some((p) => p.key === t.key)) picks.push({ key: t.key, label })
+    closePicker()
+    input.focus()
+    paintComposer()
+  }
+  picker.onmousedown = (e) => e.preventDefault() // keep the keyboard up
+  picker.onclick = (e) => { const b = e.target.closest('[data-mk]'); if (b) pick(b.dataset.mk) }
   form.querySelector('.lib-replying').onclick = (e) => { if (e.target.closest('button')) { replyTo = null; paintComposer() } }
   const onVisible = () => { if (!document.hidden) refresh() }
 
