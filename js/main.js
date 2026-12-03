@@ -11,7 +11,7 @@ import { loadLib, onLibChange, libViewStartedAt } from './love-is-blind-data.js'
 import { syncLibTeamUnread, onLibTeamUnread } from './lib-team-unread.js'
 import { getScreen, onScreenChange, goDistrict } from './router.js'
 import { renderOnboarding } from './ui-onboarding.js'
-import { renderHud, renderTabbar } from './ui-hud.js'
+import { renderHud, renderTabbar, hudSyncing } from './ui-hud.js'
 import { startMoonReviewCheck } from './moon-review-dot.js'
 import { renderWorld, renderGoldenCorner, renderSerendipityRoom, checkForBirthdayEraPopup } from './screen-world.js'
 import { checkForRunAmiLaunch } from './run-army.js'
@@ -100,12 +100,18 @@ function trackScreen(scr) {
   if (scr.name === 'district') trackEngagement('district_opened', { screen: 'district', districtId: scr.districtId })
 }
 
+// A failed load retries with a growing wait (3 s, 6 s, 12 s … 60 s, each
+// ±25% so apps that failed together don't retry together), so a slow server
+// isn't hit by every open app every 3 s; a good load resets it.
+let retryDelay = 3000
 function retryRefresh() {
   if (refreshRetry) return
+  const wait = Math.round(retryDelay * (0.75 + Math.random() * 0.5))
+  retryDelay = Math.min(60_000, retryDelay * 2)
   refreshRetry = setTimeout(() => {
     refreshRetry = null
     refresh()
-  }, 3000)
+  }, wait)
 }
 
 function renderScreen(state) {
@@ -334,18 +340,52 @@ onScreenChange((scr) => {
 let sessionRechecked = false
 let sessionRecheck = null
 
-async function refresh() {
+// One game-state load at a time: a poll, a resume and a retry landing
+// together share the load already on its way.
+let refreshing = null
+let refreshCtl = null
+let lastLoadedAt = 0
+const LOAD_TIMEOUT_MS = 45_000
+function refresh() {
+  if (refreshing) return refreshing
+  // The HUD's Sync is already loading the same state: no second load.
+  if (hudSyncing()) return Promise.resolve()
+  refreshing = loadGameState().finally(() => { refreshing = null; refreshCtl = null })
+  return refreshing
+}
+
+// The loader: after a while, say so and offer Retry (it cancels the slow
+// load and starts again straight away).
+const LOADER_HINT_MS = 12_000
+let loaderHint = null
+function armLoaderHint() {
+  clearTimeout(loaderHint)
+  const box = $('loading-slow')
+  if (box) box.hidden = true
+  loaderHint = setTimeout(() => { if (!$('loading').hidden && $('loading-slow')) $('loading-slow').hidden = false }, LOADER_HINT_MS)
+}
+$('loading-retry')?.addEventListener('click', () => {
+  $('loading-slow').hidden = true
+  clearTimeout(refreshRetry); refreshRetry = null
+  retryDelay = 3000
+  refreshCtl?.abort()
+  ;(refreshing || Promise.resolve()).finally(() => { armLoaderHint(); refresh() })
+})
+armLoaderHint()
+
+async function loadGameState() {
   const agentNo = getAgentNo()
   // Already on the sign-in screen (the 90 s poll or a resume can land here):
   // leave it alone, so a half-typed sign-in and its notice aren't wiped.
   if (!agentNo) { if ($('auth').hidden) showAuth(); return }
-  const res = await call('getGameState', { agentNo })
+  refreshCtl = typeof AbortController === 'function' ? new AbortController() : null
+  const res = await call('getGameState', { agentNo }, { timeoutMs: LOAD_TIMEOUT_MS, signal: refreshCtl?.signal })
   const decision = sessionDecision(res, { gameOpen: !!getState()?.joined, rechecked: sessionRechecked })
   if (decision === 'retry') {
     // A deployment, a short network interruption or a database blip on the
     // session check must not look like logout. Keep a rendered game in place
     // (or its loader on first boot) and retry.
-    if (!getState()?.joined) show('loading')
+    if (!getState()?.joined) { if ($('loading').hidden) armLoaderHint(); show('loading') }
     retryRefresh()
     return
   }
@@ -367,6 +407,9 @@ async function refresh() {
     return
   }
   sessionRechecked = false
+  retryDelay = 3000
+  lastLoadedAt = Date.now()
+  clearTimeout(loaderHint)
   if (refreshRetry) {
     clearTimeout(refreshRetry)
     refreshRetry = null
@@ -415,10 +458,16 @@ function openSharedDistrict(state) {
 
 refresh()
 
+// Background refresh every 5 minutes while visible. Coming back to the tab
+// reloads only if the last load is over 2 minutes old (a quick switch to
+// another app and back doesn't reload everything). The HUD's Sync button
+// still loads on demand.
+const POLL_MS = 300_000
+const RESUME_STALE_MS = 120_000
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && getState()?.joined) refresh()
+  if (!document.hidden && getState()?.joined && Date.now() - lastLoadedAt > RESUME_STALE_MS) refresh()
 })
 
 setInterval(() => {
-  if (!document.hidden && getState()?.joined) refresh()
-}, 90_000)
+  if (!document.hidden && getState()?.joined && Date.now() - lastLoadedAt > POLL_MS - 5_000) refresh()
+}, POLL_MS)

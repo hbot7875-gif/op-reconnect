@@ -98,13 +98,16 @@ function redZoneSyncFeedback(before, after) {
   return { gained, fromPct, toPct }
 }
 
+/** A Sync tap is loading the game state (the background refresh waits). */
+export const hudSyncing = () => syncInFlight
+
 export async function syncNow(state) {
   if (syncInFlight || Date.now() - lastSyncAt < SYNC_COOLDOWN_MS) return
   syncInFlight = true
   paintSyncButton()
   const before = countedTotal(state)
   const beforeDefuse = state?.bomb?.defuse || null
-  const res = await call('getGameState', { agentNo: getAgentNo(), manualSync: true })
+  const res = await call('getGameState', { agentNo: getAgentNo(), manualSync: true }, { timeoutMs: 45_000 })
   syncInFlight = false
   lastSyncAt = Date.now()
   if (!res.success) {

@@ -16,7 +16,7 @@ const REASONS = [['harassment', 'Harassing someone'], ['hate', 'Hate or slurs'],
 const GROUP_MS = 120_000
 const POLL_LIVE_MS = 20_000
 const POLL_DOWN_MS = 4_000
-const MIN_FETCH_GAP_MS = 1_200
+const MIN_FETCH_GAP_MS = 5_000
 
 const ERRORS = {
   ...CHAT_ERRORS,

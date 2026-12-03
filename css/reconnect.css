@@ -9500,3 +9500,7 @@ select.rc-multi-native {
 @media (prefers-reduced-motion: reduce) {
   .hud-compact-screen #hud.is-compact > * { animation: none; }
 }
+
+/* Boot loader: shown after a slow load, with a Retry. */
+.loading-slow { margin: 14px 0 0; font-size: 13px; opacity: .8; text-align: center; }
+.loading-retry { margin-left: 6px; padding: 6px 14px; border-radius: 999px; border: 1px solid currentColor; background: transparent; color: inherit; font: inherit; cursor: pointer; }

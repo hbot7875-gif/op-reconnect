@@ -72,7 +72,7 @@ test('main.js wiring: retry keeps the game, recheck waits, sign-out explains; th
   assert.match(src, /sessionRecheck = setTimeout\(\(\) => \{ sessionRecheck = null; refresh\(\) \}, SESSION_RECHECK_MS\)/)
   assert.match(src, /showAuth\(res\?\.error === 'invalid_session' \? \{ notice: SIGNED_OUT_ELSEWHERE \} : \{\}\)/)
   assert.match(src, /if \(!agentNo\) \{ if \(\$\('auth'\)\.hidden\) showAuth\(\); return \}/)
-  const body = src.slice(src.indexOf('async function refresh'), src.indexOf('\nrefresh()'))
+  const body = src.slice(src.indexOf('async function loadGameState'), src.indexOf('\nrefresh()'))
   assert.equal((body.match(/clearSession\(\)/g) || []).length, 1, 'one place clears the session in refresh()')
   const signout = body.slice(body.indexOf("if (decision === 'signout')"))
   assert.match(signout.slice(0, signout.indexOf('return')), /clearSession\(\)/, '…and it is inside the sign-out branch')

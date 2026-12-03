@@ -28,12 +28,18 @@ const PUBLIC_ACTIONS = new Set([
 // Where the Postgres instance lives (supabase/.temp/pooler-url: aws-1-ap-northeast-2).
 const DB_REGION = 'ap-northeast-2'
 
-export async function call(action, params = {}) {
+/** `timeoutMs`: give up after this long (the reply is { success: false,
+ *  error: 'timeout' }); `signal`: cancel from outside (same reply). */
+export async function call(action, params = {}, { timeoutMs = 0, signal = null } = {}) {
   const body = { action, ...params }
   if (!PUBLIC_ACTIONS.has(action)) {
     const token = getToken()
     if (token) body.sessionToken = token
   }
+  const ctl = (timeoutMs || signal) && typeof AbortController === 'function' ? new AbortController() : null
+  const timer = ctl && timeoutMs ? setTimeout(() => ctl.abort(), timeoutMs) : null
+  const onCancel = () => ctl?.abort()
+  signal?.addEventListener?.('abort', onCancel)
   try {
     const res = await fetch(API, {
       method: 'POST',
@@ -43,9 +49,14 @@ export async function call(action, params = {}) {
       // Mumbai↔Seoul round trip: measured 12.5s per poll vs 4.2s pinned.
       headers: { 'Content-Type': 'application/json', 'x-region': DB_REGION },
       body: JSON.stringify(body),
+      ...(ctl ? { signal: ctl.signal } : {}),
     })
     return await res.json()
   } catch (e) {
+    if (ctl?.signal.aborted) return { success: false, error: 'timeout' }
     return { success: false, error: 'Network error — check your connection' }
+  } finally {
+    clearTimeout(timer)
+    signal?.removeEventListener?.('abort', onCancel)
   }
 }
