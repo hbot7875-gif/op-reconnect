@@ -26,7 +26,8 @@ const ICONS = {
   ticket: '<path d="M4 8h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4z"/><path d="M14 8v10" stroke-dasharray="2 2"/>',
   playlist: '<path d="M4 7h10M4 12h10M4 17h6"/><circle cx="17" cy="17" r="2.5"/><path d="M19.5 17V7l2 1"/>',
   debate: '<path d="M3 18v-5h5v5M16 18v-5h5v5M8 15.5h8"/><path d="M5.5 10V6M18.5 10V6"/>',
-  battle: '<path d="M4 9h11M4 15h15"/><path d="M15 6v6M19 12v6"/>',
+  // Lucide "swords" (ISC licence).
+  battle: '<polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5"/><line x1="13" x2="19" y1="19" y2="13"/><line x1="16" x2="20" y1="16" y2="20"/><line x1="19" x2="21" y1="21" y2="19"/><polyline points="14.5 6.5 18 3 21 3 21 6 17.5 9.5"/><line x1="5" x2="9" y1="14" y2="18"/><line x1="7" x2="4" y1="17" y2="20"/><line x1="3" x2="5" y1="19" y2="21"/>',
   gda: '<rect x="4" y="5" width="8" height="10" rx="1"/><rect x="12" y="9" width="8" height="10" rx="1"/>',
   invite: '<circle cx="9" cy="9" r="3"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><path d="M18 8v6M15 11h6"/>',
   gifts: '<rect x="4" y="9" width="16" height="11" rx="1"/><path d="M4 13h16M12 9v11"/><path d="M12 9c-2-4-6-3-5 0M12 9c2-4 6-3 5 0"/>',
