@@ -1,5 +1,5 @@
 // LOVE IS BLIND? on the City: a compact featured card at the top (always,
-// while the event is on — the permanent way back to the pass), and the
+// while the event is on — the way into the venue), and the
 // pre-event popup for agents who haven't chosen a side yet.
 //
 // The popup shows at most once a day (IST) per agent until they choose; a
@@ -7,7 +7,7 @@
 // never asked again. "Later" keeps the City card as the way back in.
 import { esc, toast } from './state.js'
 import { getAgentNo } from './session.js'
-import { getScreen, goLoveIsBlind } from './router.js'
+import { getScreen, goLoveIsBlind, goLibVenue } from './router.js'
 import { loadLib, libView, onLibChange, serverNow, pad, team as teamOf, liveCountdown, liveRounds } from './love-is-blind-data.js'
 import { getState, setState } from './state.js'
 import { openLibVenue, agoShort } from './love-is-blind-venue.js'
@@ -28,6 +28,29 @@ function cdShort(v) {
   return c.kind === 'release' ? `Release in ${clock}` : `Tracking · ${clock} left`
 }
 
+/** "♡ Closer to You is LIVE!" while the pre-release mission runs (by the
+ *  clock, so it goes away at 2:30 PM IST without a reload). */
+const MOMENT_FRESH_MS = 12 * 3600_000
+const MISSION_FRESH_MS = 20 * 60_000
+/** The one venue moment to show (City card + venue): recent real activity
+ *  first. During the mission, mission streams heard in the last 20 minutes;
+ *  then the newest recent line that isn't a pass sign-up; then the newest
+ *  line. From the event view only (no extra call). */
+export function venueMoment(v, now = serverNow()) {
+  const m = v?.closerAll
+  if (m && closerLiveNow(v, now) && m.latestPlayAt && now - Date.parse(m.latestPlayAt) < MISSION_FRESH_MS) {
+    return { kind: 'mission', at: m.latestPlayAt, text: `♡ Closer to You streams coming in · ${Number(m.streams || 0).toLocaleString('en-US')} so far` }
+  }
+  const feed = v?.party?.feed || []
+  const fresh = (l) => now - Date.parse(l.at) < MOMENT_FRESH_MS
+  return feed.find((l) => l.kind !== 'pass' && fresh(l)) || feed.find(fresh) || feed[0] || null
+}
+
+export function closerLiveNow(v, now = serverNow()) {
+  const m = v?.closerAll || v?.closer
+  return !!m && now >= Date.parse(m.startsAt) && now < Date.parse(m.endsAt) && now < Date.parse(v.config.releaseAt)
+}
+
 /** The City card element, or null while the event is off. */
 export function libCityCard() {
   const v = libView()
@@ -42,17 +65,14 @@ export function libCityCard() {
     <span class="lib-city-txt">
       <span class="lib-city-k">Special event${live ? ' <i class="lib-live">LIVE</i>' : ''}</span>
       <span class="lib-city-t">Is Love Blind?</span>
+      ${closerLiveNow(v) ? '<span class="lib-city-ms" data-lib-city-ms>♡ Closer to You is LIVE!</span>' : ''}
       <span class="lib-city-s" data-lib-city-cd>${esc(cdShort(v))}</span>
-      ${v.party?.feed?.[0] && !v.result ? `<span class="lib-city-news">${esc(v.party.feed[0].text)} · ${esc(agoShort(v.party.feed[0].at))}</span>` : ''}
+      ${(() => { const l = !v.result && venueMoment(v); return l ? `<span class="lib-city-news">${esc(l.text)} · ${esc(agoShort(l.at))}</span>` : '' })()}
     </span>
-    <span class="lib-city-go">${v.result ? 'See results' : t ? 'Open my pass' : v.pickOpen ? 'Choose a side' : 'ARMY Connect'}</span>`
-  a.setAttribute('aria-label', `IS LOVE BLIND? special event. ${t ? `You're on Team ${t.label}. Open your Event Pass.` : 'Choose your side.'}`)
-  a.onclick = () => {
-    // After the sides close, agents without one still get the GDA Friend
-    // Exchange (it stays open after the event).
-    if (!t && !v.pickOpen && !v.result) { try { sessionStorage.setItem('rc_lib_tab', 'gda') } catch { /* ok */ } }
-    goLoveIsBlind()
-  }
+    <span class="lib-city-go">${v.result ? 'See results' : 'Enter the venue'}</span>`
+  a.setAttribute('aria-label', `IS LOVE BLIND? special event.${closerLiveNow(v) ? ' Closer to You is live.' : ''} ${t ? `You're on Team ${t.label}.` : ''} Enter the venue.`)
+  // Straight into the venue; the pass, ARMY Connect and the rest are inside.
+  a.onclick = () => goLibVenue()
   return a
 }
 
@@ -100,6 +120,8 @@ export function startLibCityClock() {
     const v = libView()
     if (!node || !v?.enabled) { clearInterval(ticker); return }
     node.textContent = cdShort(v)
+    // The mission line goes when the mission (or the wait for the song) ends.
+    if (!closerLiveNow(v)) document.querySelector('[data-lib-city-ms]')?.remove()
   }, 1000)
 }
 

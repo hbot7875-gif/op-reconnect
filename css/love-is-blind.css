@@ -1454,3 +1454,150 @@ button.th-stat:hover, button.th-stat:focus-visible { border-color: var(--lib-acc
 .th-cl-nums b { font: 700 17px/1.1 var(--lib-mono); color: #2c2521; font-variant-numeric: tabular-nums; }
 .th-cl-nums b span { font-size: 12px; font-weight: 400; color: #5d524a; }
 .th-cl-nums small { font: 500 10.5px/1.2 var(--lib-sans); color: #4d433c; }
+
+/* ── City card: the pre-release mission line ── */
+.lib-city-ms { justify-self: start; display: inline-flex; align-items: center; gap: 6px; margin: 2px 0 1px; padding: 3px 9px 3px 8px; border-radius: 999px; background: rgba(183, 161, 199, .16); border: 1px solid rgba(183, 161, 199, .4); color: #e4d6ef; font: 700 11.5px/1.2 var(--lib-sans); letter-spacing: .02em; }
+.lib-city-ms::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: #d6b8ec; box-shadow: 0 0 0 3px rgba(214, 184, 236, .22); animation: lv-pulse 2s ease-in-out infinite; }
+
+/* ── The venue, full screen (body.lv-immersive while it is open) ── */
+body.lv-immersive #hud, body.lv-immersive #tabbar, body.lv-immersive .help-fab, body.lv-immersive #helpFab, body.lv-immersive .page-foot { display: none !important; }
+body.lv-immersive { overflow: hidden; }
+.lv-screen.is-imm { position: fixed; z-index: 40; inset: 0; width: 100%; max-width: 560px; height: 100vh; height: 100dvh; margin-inline: auto; display: flex; flex-direction: column; gap: 6px; overflow: hidden;
+  padding: calc(env(safe-area-inset-top, 0px) + 8px) 12px calc(env(safe-area-inset-bottom, 0px) + 8px); box-sizing: border-box; background: var(--lib-bg) var(--lib-grain); }
+.lv-screen.is-imm .lv-top { flex: 0 0 auto; gap: 8px; }
+.lv-screen.is-imm .lib-back { flex: 0 0 auto; width: 34px; height: 34px; font-size: 20px; }
+.lv-screen.is-imm .lv-ttl b { font-size: clamp(19px, 5.6vw, 23px); }
+.lv-screen.is-imm .lv-when { padding: 6px 9px; }
+.lv-pass { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px; height: 34px; padding: 0 11px 0 9px; border-radius: 999px; border: 1px solid var(--lib-line-2); background: transparent; color: var(--lib-ink); font: 700 11.5px/1 var(--lib-sans); cursor: pointer; }
+.lv-pass svg { width: 15px; height: 15px; }
+@media (max-width: 419px) { .lv-pass { width: 34px; padding: 0; justify-content: center; } .lv-pass span { display: none; } .lv-screen.is-imm .lv-ttl small { letter-spacing: .1em; } }
+.lv-act { flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; margin: 0 2px; font: 400 12px/1.35 var(--lib-sans); color: var(--lib-ink-2); }
+.lv-act b { font: 700 13px/1 var(--lib-mono); color: var(--lib-ink); font-variant-numeric: tabular-nums; }
+.lv-act-i { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.lv-act-i.is-mis b { color: #e6d2f4; }
+.lv-act-dot { width: 6px; height: 6px; border-radius: 50%; background: #d6b8ec; box-shadow: 0 0 0 3px rgba(214, 184, 236, .2); animation: lv-pulse 2s ease-in-out infinite; }
+/* The hall fills what is left; scaled up as far as every space stays on screen. */
+.lv-screen.is-imm .lv-hall-wrap { flex: 1 1 auto; min-height: 0; left: auto; width: auto; margin: 0 -12px; transform: none; display: flex; align-items: center; overflow: auto hidden; overscroll-behavior-x: contain; scrollbar-width: none; container-type: size;
+  background: radial-gradient(60% 46% at 50% 54%, rgba(150, 92, 120, .16), rgba(150, 92, 120, 0) 70%), radial-gradient(80% 40% at 50% 62%, rgba(201, 178, 218, .08), rgba(201, 178, 218, 0) 75%); }
+.lv-screen.is-imm .lv-hall-wrap::-webkit-scrollbar { display: none; }
+/* Fit: the room's floor edge to edge (only the outer wall caps, 6 of 380
+   units a side, go past the screen); the corners stay on screen. */
+.lv-screen.is-imm .lv-hall { flex: 0 0 auto; width: min(102.7cqw, 118cqh); margin-inline: auto; }
+.lv-screen.is-imm .lv-hall-wrap.is-zoom .lv-hall { width: max(100cqw, min(158cqw, 160cqh)); }
+.lv-screen.is-imm .lv-hall-wrap.is-pre, .lv-screen.is-imm .lv-hall-wrap.is-after { background: none; }
+.lv-screen.is-imm .lv-result { flex: 0 0 auto; margin: 4px 0 0; padding: 12px 14px 10px; }
+.lv-foot { flex: 0 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.lv-moment { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 40px; padding: 7px 12px; border-radius: 12px; border: 1px solid var(--lib-line); background: color-mix(in srgb, var(--lib-surface) 85%, transparent); color: var(--lib-ink); text-align: left; cursor: pointer; }
+.lv-mo { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; }
+.lv-mo-t { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 500 12.5px/1.3 var(--lib-sans); }
+.lv-mo-t.is-quiet { font: italic 500 13.5px/1.3 var(--lib-serif); color: var(--lib-ink-3); }
+.lv-mo time { flex: 0 0 auto; font: 400 10.5px var(--lib-mono); color: var(--lib-ink-3); }
+.lv-mo-more { flex: 0 0 auto; font: 700 11px/1 var(--lib-sans); color: var(--lib-accent); }
+.lv-screen.is-imm .lv-hint { font-size: 11px; gap: 6px; }
+.lv-screen.is-imm .lv-legend { gap: 8px; }
+body.lv-immersive .lv-pv { z-index: 45; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); max-height: calc(100dvh - 90px); overflow: auto; }
+.lv-pv-stats { margin: 6px 0 4px !important; }
+.lv-mo-list { max-height: min(46dvh, 380px); overflow: auto; margin-top: 4px; }
+.lv-feed-retry { margin-left: 4px; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--lib-line-2); background: none; color: var(--lib-ink); font: 600 12px/1.4 var(--lib-sans); cursor: pointer; }
+@media (max-height: 640px) {
+  .lv-screen.is-imm { gap: 4px; padding-top: calc(env(safe-area-inset-top, 0px) + 6px); }
+  .lv-screen.is-imm .lv-hint { display: none; }
+  .lv-screen.is-imm .lv-ttl small { font-size: 8.5px; }
+}
+
+/* Light that belongs to the room: pools from the counter, the way in, the
+   sconces and the battle screen — not a filter over the picture. */
+.hl-amb { pointer-events: none; }
+.hl-art.is-mission .hl-amb { animation: lv-breathe 7s ease-in-out infinite; }
+.hl-art.is-mission .hl-amb.is-wall { animation-delay: -2.5s; }
+.hl-halo { pointer-events: none; opacity: .55; }
+.hl-art.is-live .hl-halo { opacity: .8; }
+.hl-art.is-mission .hl-bulb.is-warm { fill: #f3e6cd; filter: drop-shadow(0 0 1.8px rgba(246, 231, 204, .85)); }
+.hl-bulb.is-tw { animation: lv-twinkle 3.2s ease-in-out infinite; animation-delay: var(--d, 0s); }
+/* Mission: the hall itself a touch brighter and warmer, with more contrast. */
+.hl-art.is-mission .hl-hall { fill: #1f1b20; }
+.hl-art.is-mission .hl-z-aisle { fill: #2b2529; } .hl-art.is-mission .hl-z-play { fill: #2b2233; } .hl-art.is-mission .hl-z-battle { fill: #2a2431; } .hl-art.is-mission .hl-z-door { fill: #392a39; } .hl-art.is-mission .hl-z-gda { fill: #282427; }
+.hl-art.is-mission .hl-w-l { fill: #241e25; } .hl-art.is-mission .hl-w-r { fill: #1d181e; } .hl-art.is-mission .hl-w-top { fill: #33293a; }
+.hl-art.is-mission .hl-plank { stroke: rgba(239, 224, 198, .05); }
+.hl-art.is-mission .hl-sconce { fill: #f0dcc0; filter: drop-shadow(0 0 2px rgba(240, 210, 180, .8)); }
+.hl-art.is-mission .hl-bulb-l { fill: #e9dcc6; }
+.hl-art.is-mission .hl-ban-love { fill: #8e7b9e; } .hl-art.is-mission .hl-ban-people { fill: #b3ada4; }
+.hl-art.is-mission .hl-p0 { fill: #594f61; } .hl-art.is-mission .hl-p1 { fill: #716481; } .hl-art.is-mission .hl-p2 { fill: #9a8ba8; } .hl-art.is-mission .hl-p3 { fill: #c2bbb2; }
+.hl-art.is-mission .hl-crowd { opacity: .9; }
+.hl-art.is-mission .hl-scr { opacity: .8; }
+.hl-panel.is-mis { stroke: #c9a9de; filter: drop-shadow(0 0 3px rgba(201, 169, 222, .55)); }
+.hl-t.is-mis { fill: #f1dcea; } .hl-t.is-mis-big { fill: #e9cff6; animation: lv-glow 2.6s ease-in-out infinite; }
+.hl-t.is-live { fill: #f0b9cf; }
+/* The love letter at the battle's front. */
+.hl-letter-env { animation: lv-bob 3.4s ease-in-out infinite; transform-box: fill-box; }
+.hl-letter-paper { fill: #f4ead9; stroke: #c9a98e; stroke-width: .5; }
+.hl-letter-flap { fill: none; stroke: #c9a98e; stroke-width: .6; }
+.hl-letter-seal { fill: #a8455f; }
+.hl-letter-glow { animation: lv-breathe 3.4s ease-in-out infinite; }
+/* The grand opening: soft spotlights, gently swaying. */
+.hl-beam { pointer-events: none; mix-blend-mode: screen; transform-box: view-box; animation: lv-sway 9s ease-in-out infinite; }
+.hl-beam.is-b { animation-delay: -3s; } .hl-beam.is-c { animation-delay: -6s; }
+.hl-beam.is-a { transform-origin: 34% 22%; } .hl-beam.is-b { transform-origin: 62% 22%; } .hl-beam.is-c { transform-origin: 24% 10%; }
+.hl-art.is-live .hl-hall { fill: #262024; }
+.hl-art.is-live .hl-z-battle { fill: #352d3b; } .hl-art.is-live .hl-z-door { fill: #3e3044; }
+/* A debate round is open: its own spotlight + LIVE on the board. */
+.hl-spot-debate, .hl-pool-debate { pointer-events: none; mix-blend-mode: screen; animation: lv-breathe 3s ease-in-out infinite; }
+
+/* Sparkles and a few floating hearts over the hall (mission + party only). */
+.lv-fx { position: absolute; inset: 0; pointer-events: none; overflow: hidden; display: none; }
+.lv-hall-wrap.is-mission .lv-fx, .lv-hall-wrap.is-live .lv-fx { display: block; }
+.lv-spk { position: absolute; left: var(--x); top: var(--y); width: 6px; height: 6px; opacity: 0; animation: lv-spark 5.5s ease-in-out infinite; animation-delay: var(--d);
+  background: radial-gradient(circle, #fff6e6 0 1px, transparent 1.6px), linear-gradient(#fff3dd, #fff3dd) center/1px 100% no-repeat, linear-gradient(90deg, #fff3dd, #fff3dd) center/100% 1px no-repeat; }
+.lv-heart { position: absolute; left: var(--x); top: var(--y); width: 9px; height: 9px; opacity: 0; animation: lv-float 13.5s ease-in infinite; animation-delay: var(--d);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 9'%3E%3Cpath d='M5 9C2 6.6 0 4.9 0 2.7 0 1.2 1.2 0 2.6 0 3.6 0 4.5.6 5 1.4 5.5.6 6.4 0 7.4 0 8.8 0 10 1.2 10 2.7 10 4.9 8 6.6 5 9Z' fill='%23e3b6cf'/%3E%3C/svg%3E") center/contain no-repeat; }
+.lv-hall-wrap.is-live .lv-heart { animation-duration: 10s; }
+
+/* The grand opening celebration (once per device). */
+.lv-open { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; pointer-events: auto; cursor: pointer; animation: lv-open-bg 3.6s ease both;
+  background: radial-gradient(62% 30% at 50% 50%, rgba(10, 8, 12, .82), rgba(10, 8, 12, .5) 60%, rgba(10, 8, 12, 0) 100%), radial-gradient(80% 50% at 50% 50%, rgba(244, 226, 204, .16), rgba(18, 18, 18, 0) 70%); }
+.lv-open-in { display: grid; gap: 6px; text-align: center; animation: lv-open-in 3.6s cubic-bezier(.2, .7, .3, 1) both; }
+.lv-open-in small { font: 700 10px/1 var(--lib-mono); letter-spacing: .22em; text-transform: uppercase; color: #e4d6ef; }
+.lv-open-in b { font: italic 700 clamp(38px, 12vw, 52px)/1 var(--lib-serif); color: #fbf3e6; text-shadow: 0 0 24px rgba(246, 222, 196, .55); }
+.lv-open-in span { justify-self: center; padding: 6px 14px; border-radius: 999px; background: #f1efea; color: #121212; font: 700 12px/1 var(--lib-mono); letter-spacing: .24em; }
+.lv-open-s { position: absolute; left: 50%; top: 46%; width: 5px; height: 5px; border-radius: 50%; background: #f6e3c4; box-shadow: 0 0 6px #f6e3c4; opacity: 0; animation: lv-burst 1.6s cubic-bezier(.2, .7, .3, 1) both; animation-delay: calc(.25s + var(--d)); }
+.lv-open-s:nth-child(even) { background: #dcc2ef; box-shadow: 0 0 6px #dcc2ef; }
+
+@keyframes lv-pulse { 50% { opacity: .45; } }
+@keyframes lv-breathe { 0%, 100% { opacity: .82; } 50% { opacity: 1; } }
+@keyframes lv-twinkle { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+@keyframes lv-glow { 50% { fill: #fff3ff; } }
+@keyframes lv-bob { 0%, 100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-2.2px) rotate(3deg); } }
+@keyframes lv-sway { 0%, 100% { transform: rotate(-2.5deg); } 50% { transform: rotate(2.5deg); } }
+@keyframes lv-spark { 0%, 100% { opacity: 0; transform: scale(.4); } 12% { opacity: .9; transform: scale(1); } 24% { opacity: 0; transform: scale(.5); } }
+@keyframes lv-float { 0% { opacity: 0; transform: translateY(0) scale(.8); } 8% { opacity: .75; } 30% { opacity: 0; transform: translateY(-110px) translateX(8px) scale(1); } 100% { opacity: 0; } }
+@keyframes lv-open-bg { 0% { opacity: 0; } 10%, 78% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes lv-open-in { 0% { opacity: 0; transform: translateY(10px) scale(.96); } 14%, 78% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-6px); } }
+@keyframes lv-burst { 0% { opacity: 0; transform: translate(-50%, -50%) rotate(var(--a)) translateY(0); } 20% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -50%) rotate(var(--a)) translateY(-120px); } }
+@media (prefers-reduced-motion: reduce) {
+  .lib-city-ms::before, .lv-act-dot, .hl-amb, .hl-bulb.is-tw, .hl-t.is-mis-big, .hl-letter-env, .hl-letter-glow, .hl-beam, .hl-spot-debate, .hl-pool-debate { animation: none !important; }
+  .lv-fx { display: none !important; }
+  .lv-open, .lv-open-in { animation: none !important; }
+  .lv-open-s { display: none; }
+}
+
+/* Your invites, in detail (love-is-blind-invites.js): the Team Members rows. */
+.li-chips { margin-top: 12px; }
+.li-mems { margin-top: 4px; }
+.li-mem .th-num b span { font-size: 12px; color: var(--lib-ink-3); }
+
+.li-why dd { font-weight: 600; line-height: 1.4; }
+.li-bar { display: block; height: 4px; margin-top: 8px; border-radius: 2px; background: var(--lib-line); overflow: hidden; }
+.li-bar span { display: block; height: 100%; border-radius: 2px; background: var(--lib-accent); }
+
+/* Venue: zoom (fit first), music notes, the Closer to You screen glow. */
+.lv-hint-l { display: inline-flex; align-items: center; gap: 8px; }
+.lv-zoom { display: inline-flex; align-items: center; gap: 4px; min-height: 28px; padding: 0 10px 0 8px; border-radius: 999px; border: 1px solid var(--lib-line-2); background: none; color: var(--lib-ink); font: 600 11.5px/1 var(--lib-sans); cursor: pointer; }
+.lv-zoom svg { width: 14px; height: 14px; }
+.lv-zoom[aria-pressed="true"] { border-color: var(--lib-accent); color: var(--lib-accent); }
+.lv-note { position: absolute; left: var(--x); top: var(--y); width: 10px; height: 12px; opacity: 0; animation: lv-float 12s ease-in infinite; animation-delay: var(--d);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 12'%3E%3Cpath d='M4 1v7.3A2 2 0 1 0 5 10V3.6l4-1V6.6A2 2 0 1 0 10 8.4V0z' fill='%23d9c2f0'/%3E%3C/svg%3E") center/contain no-repeat; }
+.lv-note.is-b { width: 8px; height: 11px; animation-duration: 14s; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 11'%3E%3Cpath d='M5 0v7.2A2.2 2.2 0 1 0 6.2 9V3c.9.3 1.5 1 1.8 2C8 2.5 6.4 1.4 5 0z' fill='%23f1d3b4'/%3E%3C/svg%3E"); }
+.lv-hall-wrap.is-live .lv-note { animation-duration: 9s; }
+.hl-art.is-mission .hl-amb.is-scr { animation: lv-breathe 3.2s ease-in-out infinite; }
+.hl-art.is-mission .hl-amb.is-mid { animation-duration: 9s; }
+@media (prefers-reduced-motion: reduce) { .hl-art.is-mission .hl-amb.is-scr { animation: none; } }

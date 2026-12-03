@@ -21,7 +21,7 @@ import {
   checkForbiddenWord, wordWindow, teamWord, saysWord, WORD_CHANGES, PENALTY_MAX_PER_AGENT,
 } from './love-is-blind-rules.js'
 import { tallyEvent, inviteUpdates, inviteTeamTotals } from './love-is-blind-tally.js'
-import { tallyCloser, mergeTally, closerMission, closerStartMs, closerEndMs } from './love-is-blind-closer.js'
+import { tallyCloser, mergeTally, closerMission, closerVenue, closerStartMs, closerEndMs } from './love-is-blind-closer.js'
 import { createLibParty } from './love-is-blind-party.js'
 
 const fail = (error, extra = {}) => ({ success: false, error, ...extra })
@@ -126,6 +126,8 @@ export function createLibLive(store, clock = () => Date.now()) {
       // The pre-release mission: null before Dec 3 05:30 IST and for agents
       // without a side (the letter and its text are never sent before).
       closer: closerMission(now, { team, mine, summary: s }),
+      // Both sides' mission totals for the venue / City card (every agent).
+      closerAll: closerVenue(now, s),
     }
   }
 

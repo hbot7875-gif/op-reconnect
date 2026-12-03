@@ -125,8 +125,9 @@ export function createLibService(store, clock = () => Date.now()) {
       ...(await live.liveSummary(cfg, now, agentNo, me?.team || null)),
       // Frozen, owner-approved result (Phase 3); null until then.
       result: eventPhase(cfg, now) === 'final' ? await results.publicResult(agentNo) : null,
-      // The venue: stage + the newest feed line (the City card shows it).
-      party: await party.summary(cfg, now, { limit: 1, scan: 40 }).catch(() => null),
+      // The venue: stage + the newest few feed lines (the City card and the
+      // venue pick the most recent real activity from them; same one read).
+      party: await party.summary(cfg, now, { limit: 4, scan: 40 }).catch(() => null),
       // Team Hub chat badge: own side's topic and unread count (null without a side).
       teamChat: me?.team ? await team.teamChatSummary(cfg, now, me, agentNo).catch(() => null) : null,
     }
@@ -474,7 +475,7 @@ export function createLibService(store, clock = () => Date.now()) {
 
   return {
     getEvent, getParty, startChoice, autoAssign, chooseTeam, attributeInvite, setChoeaedol, setRefCode, gdaMe, setPhoto, friendSearch, friendMark, adminOverview, adminSetConfig, adminInvite, ensureInviteCode, ...live, ...results, ...battle,
-    teamHub: team.teamHub, teamChatFeed: team.teamChatFeed, teamChatSend: team.teamChatSend, teamChatReact: team.teamChatReact, teamChatReport: team.teamChatReport,
+    teamHub: team.teamHub, inviteDetails: team.inviteDetails, teamChatFeed: team.teamChatFeed, teamChatSend: team.teamChatSend, teamChatReact: team.teamChatReact, teamChatReport: team.teamChatReport,
     adminChat, adminModerate, adminRoom, setSocials,
   }
 }

@@ -177,3 +177,22 @@ export function closerMission(nowMs, { team, mine, summary }) {
     team: { streams: whole(t.streams), points: whole(t.points), agents: whole(t.agents) },
   }
 }
+
+/** Both sides together, for the venue and the City card: the mission's
+ *  streams and how many ARMYs on a side have one counted. Every agent gets
+ *  it (no names, nothing per agent), from the summary the tally already
+ *  wrote. null before 05:30 IST. */
+export function closerVenue(nowMs, summary) {
+  if (nowMs < closerStartMs()) return null
+  const t = summary?.closer?.teams || {}
+  const sum = (k) => whole(t.love?.[k]) + whole(t.people?.[k])
+  return {
+    status: nowMs < closerEndMs() ? 'active' : 'completed',
+    startsAt: new Date(closerStartMs()).toISOString(),
+    endsAt: new Date(closerEndMs()).toISOString(),
+    streams: sum('streams'),
+    agents: sum('agents'),
+    // When the newest mission play was heard (the venue's "streams coming in").
+    latestPlayAt: summary?.closer?.latestPlayAt || null,
+  }
+}

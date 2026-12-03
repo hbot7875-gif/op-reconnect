@@ -107,6 +107,53 @@ export function shapeHub(rows, { agentNo, names, socials, cfg, nowMs, pre, ident
   return { members, totals }
 }
 
+/** One of the caller's invites, for "Your invites": what the invitee has
+ *  done so far and, if not qualified yet, exactly what is missing. Reads the
+ *  same numbers the invite check uses (inviteUpdates: kept event-song plays
+ *  and Love Is Blind plays from the tally), never changes them. `r` is the
+ *  invitee's Team Hub row (null when they haven't picked a side). No agent
+ *  numbers, exact times or review notes leave the server. */
+export function inviteDetail(inv, r, { cfg, nowMs, pre, ended, closer, name, social }) {
+  const min = cfg.invite.minPlays
+  const minLib = cfg.invite.minLibPlays
+  const plays = r ? (Number(r.lib) || 0) + (Number(r.rapline) || 0) : 0
+  const lib = r ? Number(r.lib) || 0 : 0
+  const st = inv.status === 'flagged' ? 'checking' : inv.status === 'rejected' ? 'notcounted' : inv.status === 'qualified' ? 'qualified' : r ? 'pending' : 'noside'
+  const source = !!r?.source_saved
+  const needPlays = Math.max(0, min - plays)
+  const needLib = Math.max(0, minLib - lib)
+  const s = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`
+  let reason
+  if (st === 'qualified') reason = `Qualified · +${cfg.invite.pointsEach} for your team`
+  else if (st === 'notcounted') reason = 'Not counted after a check by the hosts.'
+  else if (st === 'checking') reason = 'Enough streams. The hosts are checking this invite before it counts.'
+  else if (st === 'noside') reason = 'Hasn’t picked a side yet. Their streams count once they join a team.'
+  else if (pre) reason = source ? 'Ready. Qualifying starts when Love Is Blind is out (2:30 PM IST).' : 'No streaming source saved yet. They need one before Love Is Blind is out (2:30 PM IST).'
+  else if (!needPlays && !needLib) reason = ended ? 'Enough streams. Confirming at the final count.' : 'Enough streams. Confirming at the next count (every 5 minutes).'
+  else {
+    const want = needPlays
+      ? `${s(needPlays, 'more event-song stream')}${needLib ? `, including ${s(needLib, 'Love Is Blind stream')}` : ''}`
+      : s(needLib, 'Love Is Blind stream')
+    reason = ended ? `Streaming has closed. They were ${want} short.` : !source && !plays ? `No streaming source saved, so their streams can’t be counted yet. Needs ${want}.` : `Needs ${want}.`
+  }
+  return {
+    codename: name?.name || 'New agent',
+    avatar: name?.avatar || null,
+    ...social,
+    status: st,
+    reason,
+    team: r ? (r.team || null) : null,
+    sourceSaved: source,
+    lastPlay: r ? lastPlayBucket(r.last_play, nowMs) : null,
+    recording: r ? isRecording(r, nowMs) : false,
+    gda: !!r?.gda,
+    closerStreams: closer && r ? Number(r.closer) || 0 : null,
+    libStreams: pre ? null : lib,
+    progress: { plays: pre ? 0 : plays, min, lib: pre ? 0 : lib, minLib },
+    at: inv.attributed_at || null,
+  }
+}
+
 export function createLibTeam(store, clock = () => Date.now(), config = async () => libConfig(await store.config())) {
   async function me(agentNo) {
     const m = agentNo ? await store.member(agentNo) : null
@@ -143,6 +190,43 @@ export function createLibTeam(store, clock = () => Date.now(), config = async ()
       // The opt-in switch stays until the global social identity system is live.
       socials: identity ? { identity: true, on: true, has: {} } : { on: !!mine.socials_public, has: { instagram: !!own.instagram, x: !!own.x } },
     }
+  }
+
+  /** "Your invites", in detail (Event Pass → Invite). The caller's own
+   *  invites only. Reads the two sides' Team Hub data (cached 60 s, shared
+   *  with the Team Hub) and one batch of names for invitees without a side:
+   *  no per-invitee queries. */
+  async function inviteDetails(params) {
+    const agentNo = agentOf(params)
+    const cfg = await config()
+    if (!cfg.enabled) return fail('event_off')
+    const mine = await me(agentNo)
+    if (!mine) return fail('team_required')
+    if (!await store.throttle(`lib-inv:${agentNo}`, 30, 60)) return fail('slow_down')
+    const now = clock()
+    const phase = eventPhase(cfg, now)
+    const pre = phase === 'pre'
+    const ended = phase === 'finalizing' || phase === 'final'
+    const invites = (await store.invitesBy(agentNo)).slice(0, 200)
+    if (!invites.length) return { success: true, pre, invites: [] }
+    const identity = !!await store.socialIdentityLive?.()
+    const rows = new Map(); const names = new Map(); const socials = new Map()
+    for (const team of ['love', 'people']) {
+      const d = await store.teamHubData(team, identity)
+      for (const r of d.rows) rows.set(r.agent_no, { ...r, team })
+      for (const [k, v] of d.names) names.set(k, v)
+      for (const [k, v] of d.socials) socials.set(k, v)
+    }
+    const missing = invites.map((i) => i.invitee).filter((a) => !names.has(a))
+    if (missing.length) for (const [k, v] of await store.profiles(missing)) names.set(k, v)
+    const closer = now >= closerStartMs()
+    const list = invites.map((inv) => {
+      const r = rows.get(inv.invitee) || null
+      // Usernames follow the same rule as the Team Hub; none without a side.
+      const social = r && (identity || r.socials_public) ? socialsOf(socials.get(inv.invitee)) : {}
+      return inviteDetail(inv, r, { cfg, nowMs: now, pre, ended, closer, name: names.get(inv.invitee), social })
+    })
+    return { success: true, pre, ended, closer, invites: list }
   }
 
   // ── Chat ────────────────────────────────────────────────────────────
@@ -291,5 +375,5 @@ export function createLibTeam(store, clock = () => Date.now(), config = async ()
     return { patch, pinTeam }
   }
 
-  return { teamHub, teamChatSummary, teamChatFeed, teamChatSend, teamChatReact, teamChatReport, adminTeamChat, adminTeamModerate, adminTeamRoom }
+  return { teamHub, inviteDetails, teamChatSummary, teamChatFeed, teamChatSend, teamChatReact, teamChatReport, adminTeamChat, adminTeamModerate, adminTeamRoom }
 }

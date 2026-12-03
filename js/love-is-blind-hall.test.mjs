@@ -18,7 +18,7 @@ test('the crowd grows with the venue stage and is empty before anyone has a pass
 
 test('getting ready: a few early arrivals, no one in the debate seats; after: almost empty', () => {
   const live = hallSvg(base).svg
-  const pre = hallSvg({ ...base, mood: 'pre', scores: null }).svg
+  const pre = hallSvg({ ...base, mood: 'pre', stage: 2, prep: 2, scores: null }).svg
   const after = hallSvg({ ...base, mood: 'after' }).svg
   assert.ok(people(pre) < people(live) / 2)
   assert.ok(people(after) < people(live) / 4)
@@ -96,4 +96,31 @@ test('countdown lighting: adds to the pass stage before release, never less; liv
   }
   assert.ok(!/hl-tape/.test(hallSvg({ ...base, mood: 'pre', prep: 2, scores: null }).svg), 'ready on the day: no setup tape')
   assert.equal(hallSvg({ ...base, mood: 'live', prep: 2 }).svg, hallSvg({ ...base, mood: 'live', prep: 0 }).svg, 'prep never changes the live hall')
+})
+
+test('mission (pre-release Closer to You): every bulb on, a love letter, LIVE NOW on the battle screen, no scores', () => {
+  const warm = (svg) => (svg.match(/hl-bulb is-warm/g) || []).length
+  const bulbs = (svg) => (svg.match(/class="hl-bulb[ "]/g) || []).length
+  const mis = hallSvg({ ...base, mood: 'mission', stage: 2, prep: 2, scores: null }).svg
+  assert.match(mis, /class="hl-art is-mission"/)
+  assert.equal(warm(mis), bulbs(mis))
+  assert.match(mis, /class="hl-letter"/)
+  assert.match(mis, /♡ CLOSER TO YOU/)
+  assert.match(mis, />LIVE NOW</)
+  assert.doesNotMatch(mis, />70\.6</)
+  assert.ok((mis.match(/class="hl-amb /g) || []).length >= 6, 'ambient light at the counter, the way in and the battle')
+  assert.doesNotMatch(mis, /hl-beam/, 'spotlights wait for the grand opening')
+  const pre = hallSvg({ ...base, mood: 'pre', stage: 2, prep: 2, scores: null }).svg
+  assert.doesNotMatch(pre, /hl-letter|hl-amb|LIVE NOW/)
+  assert.ok(people(mis) > people(pre) && people(mis) <= people(hallSvg({ ...base, stage: 2 }).svg))
+})
+
+test('grand opening: spotlights and brighter light; a debate round gets its own spotlight + LIVE', () => {
+  const live = hallSvg(base).svg
+  assert.equal((live.match(/class="hl-beam /g) || []).length, 3)
+  assert.doesNotMatch(live, /hl-letter|LIVE NOW/)
+  assert.doesNotMatch(live, /hl-spot-debate/)
+  const deb = hallSvg({ ...base, debateLive: true }).svg
+  assert.match(deb, /hl-spot-debate/)
+  assert.match(deb, /● LIVE · ROUND 2/)
 })

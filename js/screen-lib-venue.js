@@ -8,11 +8,12 @@ import { el, esc } from './state.js'
 import { goWorld, goLoveIsBlind, goGda, goLibDebate, goLibBattle } from './router.js'
 import { loadLib, libView, libCall, onLibChange, serverNow, at, liveCountdown, liveRounds, pad, team as teamOf } from './love-is-blind-data.js'
 import { openLibChooser } from './love-is-blind-chooser.js'
-import { feedHtml, wireFeed } from './love-is-blind-venue.js'
+import { feedHtml, wireFeed, agoShort } from './love-is-blind-venue.js'
+import { closerLiveNow, venueMoment } from './love-is-blind-city.js'
 import { fmtLeftShort } from './countdown.js'
 import { hallSvg, prepLevel } from './love-is-blind-hall.js'
 import { teamScores } from './screen-lib-battle.js'
-import { PLAYLIST_PLATFORMS, VENUE_STAGES, LIB_TEAMS } from '../supabase/functions/op-reconnect/lib/love-is-blind-rules.js'
+import { PLAYLIST_PLATFORMS, LIB_TEAMS } from '../supabase/functions/op-reconnect/lib/love-is-blind-rules.js'
 
 // Small monochrome platform marks for the Playlist Corner.
 const PLATFORM_ICON = {
@@ -37,15 +38,23 @@ const fmt = (n) => Number(n || 0).toLocaleString('en-US')
 const clock = (iso) => (at(iso).ist || '').replace(/\s*IST$/, '')
 const mmss = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); return `${pad(Math.floor(s / 60))}:${pad(s % 60)}` }
 
-/** pre (before the release) · live (tracking) · after (finalizing / final). */
-export function venueMood(v) {
-  return v.phase === 'pre' ? 'pre' : v.phase === 'tracking' ? 'live' : 'after'
+/** pre (before the release) · mission (the pre-release Closer to You
+ *  mission is on, by the clock) · live (tracking) · after (finalizing / final). */
+export function venueMood(v, now = serverNow()) {
+  if (v.phase === 'pre') return closerLiveNow(v, now) ? 'mission' : 'pre'
+  return v.phase === 'tracking' ? 'live' : 'after'
+}
+/** Before the release (with or without the mission on). */
+const beforeRelease = (mood) => mood === 'pre' || mood === 'mission'
+/** A debate round is open right now (the same rule as the Debate Area). */
+export function debateLive(v, now = serverNow()) {
+  return venueMood(v, now) === 'live' && !!liveRounds(v, now).live && !!v.debate?.room
 }
 
 /** What each space shows now: status (open | live | locked | done),
  *  a short line, the preview copy and the action. Reads the view only. */
 export function venueSpaces(v, now = serverNow()) {
-  const mood = venueMood(v)
+  const mood = venueMood(v, now)
   const me = v.me || {}
   const has = !!me.team
   const rounds = liveRounds(v, now)
@@ -60,7 +69,7 @@ export function venueSpaces(v, now = serverNow()) {
     ? { st: mood === 'after' ? 'done' : 'open', sub: mood === 'after' ? 'Keepsake' : 'Your pass', copy: mood === 'after' ? 'Your Event Pass stays in your Pack.' : 'Your Event Pass. Share it so your people can find you; it’s kept in your Pack.', act: 'Open my pass', go: 'pass' }
     : { st: 'open', sub: 'Pick a side', copy: 'Pick your side to get your Event Pass. It only takes a few seconds, and it’s yours for the night.', act: 'Get my pass', go: 'choose' }
   s.playlist = { st: lists.length ? 'open' : 'locked', sub: lists.length ? `${lists.length} playlist${lists.length === 1 ? '' : 's'}` : 'Coming soon', copy: '', platforms: PLAYLIST_PLATFORMS.map((pf) => ({ ...pf, links: lists.filter((p) => p.platform === pf.id) })) }
-  if (mood === 'pre') s.debate = { st: 'locked', sub: `Round 1 · ${clock(r1.opensAt)}`, copy: `Two sides, facing each other across the aisle. Round 1 opens at ${at(r1.opensAt).ist}; each side bans words for the other an hour before.`, act: 'Enter Debate Room', go: 'room' }
+  if (beforeRelease(mood)) s.debate = { st: 'locked', sub: `Round 1 · ${clock(r1.opensAt)}`, copy: `Two sides, facing each other across the aisle. Round 1 opens at ${at(r1.opensAt).ist}; each side bans words for the other an hour before.`, act: 'Enter Debate Room', go: 'room' }
   else if (rounds.live && v.debate?.room) s.debate = { st: 'live', sub: `Round ${rounds.live.n}`, copy: 'Both sides are in. Make your case, and mind the forbidden words: SPLASH costs your side a point.', act: 'Enter Debate Room', go: 'room' }
   else if (rounds.live) s.debate = { st: 'locked', sub: `Round ${rounds.live.n} soon`, copy: `Round ${rounds.live.n} is about to open.`, act: 'Enter Debate Room', go: 'room' }
   else if (rounds.next && mood === 'live') s.debate = { st: 'locked', sub: `Round ${rounds.next.n} · ${clock(rounds.next.opensAt)}`, copy: `Round ${rounds.next.n} opens at ${at(rounds.next.opensAt).ist}. Earlier rounds stay readable.`, act: 'Enter Debate Room', go: 'room' }
@@ -68,7 +77,8 @@ export function venueSpaces(v, now = serverNow()) {
   // Locked until the song is out. During the event: the team score
   // (streaming points + debate points), with the parts named; final only
   // once the hosts approve it.
-  if (mood === 'pre') s.battle = { st: 'locked', sub: `Unlocks ${clock(v.config.releaseAt)}`, copy: `The scoreboard stays locked until Love Is Blind is out, at ${at(v.config.releaseAt).ist} on Dec 3. Streams count from then.`, act: 'Enter Streaming Battle', go: 'battle' }
+  if (mood === 'mission') s.battle = { st: 'live', sub: '♡ Closer to You', copy: `The Closer to You mission is on now: every eligible Jungkook stream counts for your side’s mission points, and you can follow your team inside. The Love Is Blind scoreboard opens at ${at(v.config.releaseAt).ist}.`, act: 'Enter Streaming Battle', go: 'battle' }
+  else if (mood === 'pre') s.battle = { st: 'locked', sub: `Unlocks ${clock(v.config.releaseAt)}`, copy: `The scoreboard stays locked until Love Is Blind is out, at ${at(v.config.releaseAt).ist} on Dec 3. Streams count from then.`, act: 'Enter Streaming Battle', go: 'battle' }
   else if (mood === 'live') { const t = teamScores(v); s.battle = { st: 'live', sub: `${fmt(t.total.love)} – ${fmt(t.total.people)}`,
     copy: `Team score so far: ${L.short} ${fmt(t.total.love)}, ${Pp.short} ${fmt(t.total.people)}. Breakdown, rankings and team members inside. Not final until the hosts confirm it.`, act: 'Enter Streaming Battle', go: 'battle' } }
   else if (v.result) s.battle = { st: 'done', sub: 'Final score', copy: `Final team score: ${L.short} ${fmt(v.result.scores.total.love)}, ${Pp.short} ${fmt(v.result.scores.total.people)}. Confirmed by the hosts.`, act: 'Enter Streaming Battle', go: 'battle' }
@@ -85,11 +95,11 @@ export function venueSpaces(v, now = serverNow()) {
 
 /** Inputs for the hall drawing. */
 export function hallInput(v, now = serverNow()) {
-  const mood = venueMood(v)
+  const mood = venueMood(v, now)
   const rounds = liveRounds(v, now)
   const r1 = v.config.rounds[0]
   let board
-  if (mood === 'pre') board = { top: 'ROUND 1', big: clock(r1.opensAt) }
+  if (beforeRelease(mood)) board = { top: 'ROUND 1', big: clock(r1.opensAt) }
   else if (mood === 'after' || (!rounds.live && !rounds.next)) board = { top: 'THREE ROUNDS', big: 'ARCHIVE' }
   else if (rounds.live) board = { top: `ROUND ${rounds.live.n}`, big: mmss(Date.parse(rounds.live.closesAt) - now) }
   else board = { top: `ROUND ${rounds.next.n}`, big: clock(rounds.next.opensAt) }
@@ -97,16 +107,17 @@ export function hallInput(v, now = serverNow()) {
   // The screen: streaming score while it runs (and while results are being
   // checked); the approved overall result once it's final.
   const fin = !!v.result
-  const sc = mood === 'pre' ? null : teamScores(v).total
+  const sc = beforeRelease(mood) ? null : teamScores(v).total
   const scoreTitle = fin ? 'FINAL TEAM SCORE' : mood === 'after' ? 'TEAM SCORE · BEING CHECKED' : 'TEAM SCORE · LIVE'
   return {
     mood,
     stage: v.party?.stage?.level || 0,
     // Before release: how close release day is (adds light; never removes).
-    prep: mood === 'pre' ? prepLevel(v.config.releaseAt, now) : 0,
+    prep: beforeRelease(mood) ? prepLevel(v.config.releaseAt, now) : 0,
+    debateLive: debateLive(v, now),
     teams: v.teams || null,
     // Live with nothing synced yet still shows the screen on, at 0 – 0.
-    scores: mood === 'pre' ? null : { love: Number(sc?.love) || 0, people: Number(sc?.people) || 0 },
+    scores: beforeRelease(mood) ? null : { love: Number(sc?.love) || 0, people: Number(sc?.people) || 0 },
     scoreTitle,
     winner: v.result?.winner || null,
     playlists: (v.config.playlists || []).length,
@@ -115,18 +126,34 @@ export function hallInput(v, now = serverNow()) {
   }
 }
 
-function headLine(v, now) {
-  const mood = venueMood(v)
+export function headLine(v, now = serverNow()) {
+  const mood = venueMood(v, now)
+  if (mood === 'mission') return { kick: '♡ Closer to You · live', big: fmtLeftShort(Date.parse(v.config.releaseAt) - now), small: 'Release in' }
   if (mood === 'pre') return { kick: 'Dec 3 · getting ready', big: fmtLeftShort(Date.parse(v.config.releaseAt) - now), small: 'Doors open' }
   if (mood === 'after') return { kick: 'Dec 3 · after-party', big: v.result ? 'Final' : 'Soon', small: v.result ? 'Results are in' : 'Being checked' }
   const r = liveRounds(v, now)
   const c = liveCountdown(v, now)
-  if (r.live) return { kick: `Party’s on · Round ${r.live.n}`, big: mmss(Date.parse(r.live.closesAt) - now), small: `Round ${r.live.n} left` }
-  if (r.next) return { kick: 'Party’s on', big: fmtLeftShort(Date.parse(r.next.opensAt) - now), small: `Round ${r.next.n} in` }
-  return { kick: 'Party’s on', big: fmtLeftShort(c.leftMs), small: 'Streaming ends' }
+  if (r.live) return { kick: `● Debate live · Round ${r.live.n}`, big: mmss(Date.parse(r.live.closesAt) - now), small: `Round ${r.live.n} left` }
+  if (r.next) return { kick: 'Love Is Blind · out now', big: fmtLeftShort(Date.parse(r.next.opensAt) - now), small: `Round ${r.next.n} in` }
+  return { kick: 'Love Is Blind · out now', big: fmtLeftShort(c.leftMs), small: 'Streaming ends' }
+}
+
+/** The one compact activity line under the header. During the mission:
+ *  Closer to You streams and ARMYs from both sides (the event view's own
+ *  numbers, no extra call); otherwise passes handed out. */
+export function activityLine(v, now = serverNow()) {
+  const mood = venueMood(v, now)
+  const m = v.closerAll
+  if (mood === 'mission' && m) {
+    return `<span class="lv-act-i is-mis"><i class="lv-act-dot" aria-hidden="true"></i><b>${fmt(m.streams)}</b> Closer to You stream${m.streams === 1 ? '' : 's'}</span><span class="lv-act-i"><b>${fmt(m.agents)}</b> ARMY${m.agents === 1 ? '' : 's'} from both sides</span>`
+  }
+  const p = v.party || { passes: 0 }
+  const who = p.passes === 1 ? (mood === 'after' ? 'ARMY got a pass' : 'ARMY has a pass') : (mood === 'after' ? 'ARMYs got a pass' : 'ARMYs have a pass')
+  return `<span class="lv-act-i"><b>${fmt(p.passes)}</b> ${who}</span>`
 }
 
 let root = null
+let zoomed = false
 let unsub = null
 let ticker = null
 let picked = null
@@ -145,18 +172,21 @@ function act(space) {
   goTab(space.go)
 }
 
+// Small strings only change when their text does (the head repaints every second).
+function setHtml(node, html) { if (node && node.dataset.html !== html) { node.dataset.html = html; node.innerHTML = html } }
+
 function paintHead(v) {
   const now = serverNow()
   const h = headLine(v, now)
-  root.querySelector('[data-lv="kick"]').textContent = h.kick
-  root.querySelector('[data-lv="when"]').innerHTML = `<b>${esc(h.big)}</b><small>${esc(h.small)}</small>`
-  const mood = venueMood(v)
-  const p = v.party || { passes: 0, stage: { level: 0, label: VENUE_STAGES[0].label } }
-  // Passes handed out, not people online right now.
-  const who = p.passes === 1 ? (mood === 'after' ? 'ARMY got a pass' : 'ARMY has a pass') : (mood === 'after' ? 'ARMYs got a pass' : 'ARMYs have a pass')
-  root.querySelector('[data-lv="crowd"]').innerHTML = `<span class="lv-crowd-t"><b>${fmt(p.passes)}</b> ${who}${mood === 'after' ? '' : ` · <em>${esc(p.stage?.label || '')}</em>`}</span>
-    <span class="lv-steps" aria-hidden="true">${[0, 1, 2, 3, 4].map((i) => `<i class="${i <= (p.stage?.level || 0) ? 'on' : ''}"></i>`).join('')}</span>
-    ${p.teams ? teamStatsHtml(p.teams) : ''}`
+  const kick = root.querySelector('[data-lv="kick"]')
+  if (kick.textContent !== h.kick) kick.textContent = h.kick
+  setHtml(root.querySelector('[data-lv="when"]'), `<b>${esc(h.big)}</b><small>${esc(h.small)}</small>`)
+  setHtml(root.querySelector('[data-lv="crowd"]'), activityLine(v, now))
+  // The newest venue moment, from the event view (no extra call).
+  const l = venueMoment(v, now)
+  setHtml(root.querySelector('[data-lv="moment"]'), l
+    ? `<span class="lv-mo-t">${esc(l.text)}</span><time>${esc(agoShort(l.at))}</time>`
+    : '<span class="lv-mo-t is-quiet">Quiet so far. Be the first one here.</span>')
 }
 
 /** Per side: friends invited and CHOEAEDOL points (one compact line). */
@@ -191,16 +221,37 @@ function paintResult(v) {
   if (go) go.onclick = () => goTab('battle')
 }
 
+// A few sparkles and hearts over the hall (CSS shows them for the mission
+// and the party only; transform / opacity animations, off for reduced motion).
+const FX = `<div class="lv-fx" aria-hidden="true">${
+  Array.from({ length: 7 }, (_, i) => `<i class="lv-spk" style="--x:${[22, 70, 42, 80, 30, 58, 50][i]}%;--y:${[34, 30, 50, 52, 66, 72, 42][i]}%;--d:${(i * 0.9).toFixed(1)}s"></i>`).join('')}${
+  [[34, 0, 78], [64, 4.5, 74], [48, 9, 82], [22, 6.5, 64]].map(([x, d, y]) => `<i class="lv-heart" style="--x:${x}%;--y:${y}%;--d:${d}s"></i>`).join('')}${
+  // Music notes drift up from the battle screen and the Playlist Corner.
+  [[70, 1.5, 60], [76, 5.5, 56], [28, 3.5, 52], [62, 8.5, 64]].map(([x, d, y], i) => `<i class="lv-note${i % 2 ? ' is-b' : ''}" style="--x:${x}%;--y:${y}%;--d:${d}s"></i>`).join('')}</div>`
+
 function paintHall(v) {
   const box = root.querySelector('[data-lv="hall"]')
   const { svg, marks } = hallSvg(hallInput(v))
   const spaces = venueSpaces(v)
-  box.innerHTML = `${svg}<div class="lv-marks">${marks.filter((m) => spaces[m.id]).map((m) => `
+  box.innerHTML = `${svg}${FX}<div class="lv-marks">${marks.filter((m) => spaces[m.id]).map((m) => `
     <button type="button" class="lv-mk is-${spaces[m.id].st}" data-room="${m.id}" style="left:${m.left}%;top:${m.top}%" aria-label="${esc(NAMES[m.id])} · ${esc(spaces[m.id].sub)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[m.id]}</svg></button>`).join('')}</div>`
   for (const n of box.querySelectorAll('[data-room]')) n.addEventListener('click', () => openSpace(n.dataset.room))
-  root.querySelector('[data-lv="hall-wrap"]').className = `lv-hall-wrap is-${venueMood(v)}`
-  root.classList.remove('is-pre', 'is-live', 'is-after'); root.classList.add(`is-${venueMood(v)}`)
-  if (picked) openSpace(picked, { keep: true })
+  // The whole hall fits the screen first. Zoomed in (the button), it starts
+  // centred, or on the Debate Area while a round is open; swipe to look around.
+  const wrap = root.querySelector('[data-lv="hall-wrap"]')
+  const mood = venueMood(v)
+  wrap.className = `lv-hall-wrap is-${mood}${debateLive(v) ? ' is-debate' : ''}${zoomed ? ' is-zoom' : ''}`
+  const focus = `${zoomed ? 'z' : 'f'}:${debateLive(v) ? 'debate' : 'centre'}`
+  if (wrap.dataset.focus !== focus && wrap.scrollWidth > wrap.clientWidth) {
+    const room = focus.endsWith('debate') && marks.find((m) => m.id === 'debate')
+    const x = room ? box.offsetWidth * room.left / 100 - wrap.clientWidth / 2 : (wrap.scrollWidth - wrap.clientWidth) / 2
+    wrap.scrollLeft = Math.max(0, Math.min(wrap.scrollWidth - wrap.clientWidth, x))
+    wrap.dataset.focus = focus
+  }
+  root.classList.remove('is-pre', 'is-mission', 'is-live', 'is-after'); root.classList.add(`is-${mood}`)
+  root.dataset.mood = mood
+  maybeCelebrate(mood)
+  if (picked && picked !== '__moments') openSpace(picked, { keep: true })
 }
 
 function closeSpace() {
@@ -210,6 +261,7 @@ function closeSpace() {
 }
 
 function openSpace(id, { keep = false } = {}) {
+  if (id === '__moments') return
   const v = libView()
   const sp = v && venueSpaces(v)[id]
   if (!sp) { closeSpace(); return }
@@ -236,44 +288,82 @@ function openSpace(id, { keep = false } = {}) {
   if (!keep) pv.querySelector('.lv-pv-x').focus({ preventScroll: true })
 }
 
-// "At the venue": the latest 3 lines; "See more" opens the rest.
-const FEED_SHOWN = 3
-let feedOpen = false
-// Lines already shown: only new ones get the short entrance.
+// "At the venue": the newest moment sits under the hall; "More" opens the
+// rest (and the per-side invite / CHOEAEDOL numbers) in the preview card.
+// The full feed is fetched only when asked for, and a failed call says so
+// instead of staying on "Loading…".
 let feedSeen = new Set()
 const feedKey = (l) => `${l.kind}|${l.at}|${l.text}`
+function openMoments() {
+  closeSpace()
+  picked = '__moments'
+  const v = libView()
+  const t = v?.party?.teams
+  pv.dataset.html = ''
+  pv.innerHTML = `<div class="lv-pv-top"><div><h3>At the venue</h3><span class="lv-pv-st">Moments · newest first</span></div><button type="button" class="lv-pv-x" aria-label="Close">✕</button></div>
+    ${t ? `<p class="lv-pv-stats">${teamStatsHtml(t)}</p>` : ''}
+    <div class="lv-mo-list" data-lv="feed"><p class="lib-venue-empty">Loading…</p></div>`
+  pv.querySelector('.lv-pv-x').onclick = closeSpace
+  pv.classList.add('is-open')
+  paintFeed()
+}
 function paintFeed() {
-  const news = root.querySelector('[data-lv="feed"]')
-  libCall('getLibParty').then((r) => {
-    if (!r?.success || !news.isConnected) return
+  const news = pv?.querySelector('[data-lv="feed"]')
+  if (!news) return
+  const fail = () => {
+    if (!news.isConnected) return
+    news.innerHTML = '<p class="lib-venue-empty">Couldn’t load the moments just now. <button type="button" class="lv-feed-retry">Try again</button></p>'
+    news.querySelector('.lv-feed-retry').onclick = () => { news.innerHTML = '<p class="lib-venue-empty">Loading…</p>'; paintFeed() }
+  }
+  Promise.resolve().then(() => libCall('getLibParty')).then((r) => {
+    if (!news.isConnected) return
+    if (!r?.success) { fail(); return }
     const all = r.feed || []
-    const list = feedOpen ? all : all.slice(0, FEED_SHOWN)
-    news.innerHTML = feedHtml(list, (l) => !feedSeen.has(feedKey(l))) + (all.length > FEED_SHOWN
-      ? `<div class="lv-feed-more-row"><button type="button" class="lv-feed-more" aria-expanded="${feedOpen}">${feedOpen ? 'Show less' : `${all.length - FEED_SHOWN} more moment${all.length - FEED_SHOWN === 1 ? '' : 's'}`}</button></div>` : '')
-    for (const l of list) feedSeen.add(feedKey(l))
+    news.innerHTML = feedHtml(all, (l) => !feedSeen.has(feedKey(l)))
+    for (const l of all) feedSeen.add(feedKey(l))
     wireFeed(news)
-    const more = news.querySelector('.lv-feed-more')
-    if (more) more.onclick = () => { feedOpen = !feedOpen; paintFeed() }
-  })
+  }, fail)
+}
+
+// The grand opening (once per device): a short celebration when the venue
+// first shows the party, whether the agent was inside at 2:30 PM or arrives later.
+const OPEN_KEY = 'rc_lib_grand_open'
+function maybeCelebrate(mood) {
+  if (mood !== 'live' || root.querySelector('.lv-open')) return
+  try { if (localStorage.getItem(OPEN_KEY)) return; localStorage.setItem(OPEN_KEY, '1') } catch { return }
+  const fx = el('div', 'lv-open')
+  fx.setAttribute('role', 'status')
+  fx.innerHTML = `<div class="lv-open-in"><small>Dec 3 · grand opening</small><b>Love Is Blind</b><span>OUT NOW</span></div>
+    ${Array.from({ length: 10 }, (_, i) => `<i class="lv-open-s" style="--a:${i * 36}deg;--d:${(i % 3) * 0.12}s"></i>`).join('')}`
+  root.appendChild(fx)
+  root.classList.add('is-opening')
+  const done = () => { fx.remove(); root?.classList.remove('is-opening') }
+  fx.onclick = done
+  setTimeout(done, 3600)
 }
 
 export function renderLibVenue(scene) {
   if (root?.isConnected && scene.contains(root)) return
   teardownLibVenue()
   scene.innerHTML = ''
-  document.body.classList.add('lib-on')
-  root = el('div', 'lib-screen lv-screen')
+  // Full screen: the City header, XP bar, tab bar and Help button step
+  // aside while the venue is open (restored on the way out).
+  document.body.classList.add('lib-on', 'lv-immersive')
+  root = el('div', 'lib-screen lv-screen is-imm')
   root.innerHTML = `
     <header class="lv-top">
       <button type="button" class="lib-back" data-lv="back" aria-label="Back to City">‹</button>
       <div class="lv-ttl"><small data-lv="kick"></small><b>Is Love Blind?</b></div>
+      <button type="button" class="lv-pass" data-lv="pass" aria-label="My Event Pass"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS.ticket}</svg><span>Pass</span></button>
       <div class="lv-when" data-lv="when"></div>
     </header>
-    <p class="lv-crowd" data-lv="crowd"></p>
+    <p class="lv-crowd lv-act" data-lv="crowd"></p>
     <section class="lv-result" data-lv="result" hidden></section>
     <div class="lv-hall-wrap" data-lv="hall-wrap"><div class="lv-hall" data-lv="hall"></div></div>
-    <div class="lv-hint"><span>Tap a space</span><span class="lv-legend"><em><i></i>Open</em><em class="is-live"><i></i>Live</em><em class="is-later"><i></i>Later</em></span></div>
-    <section class="lv-feed-box"><div class="lv-feed-head"><span class="lv-feed-dot" aria-hidden="true"></span><p class="lib-eyebrow">At the venue</p></div><div data-lv="feed"><p class="lib-venue-empty">Loading…</p></div></section>
+    <div class="lv-foot">
+      <button type="button" class="lv-moment" data-lv="more" aria-label="At the venue: more moments"><span class="lv-feed-dot" aria-hidden="true"></span><span class="lv-mo" data-lv="moment"></span><span class="lv-mo-more">More ›</span></button>
+      <div class="lv-hint"><span class="lv-hint-l">Tap a space<button type="button" class="lv-zoom" data-lv="zoom" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5M11 8.5v5M8.5 11h5"/></svg><span>Zoom in</span></button></span><span class="lv-legend"><em><i></i>Open</em><em class="is-live"><i></i>Live</em><em class="is-later"><i></i>Later</em></span></div>
+    </div>
 `
   // The preview card lives on <body>: the screen's entry animation makes it
   // a containing block, which would pin a fixed card to the screen instead.
@@ -284,16 +374,31 @@ export function renderLibVenue(scene) {
   document.body.appendChild(pv)
   scene.appendChild(root)
   root.querySelector('[data-lv="back"]').onclick = () => goWorld()
-  root.addEventListener('click', (e) => { if (picked && !e.target.closest('.lv-pv, [data-room]')) closeSpace() })
+  root.querySelector('[data-lv="zoom"]').onclick = (e) => {
+    e.stopPropagation()
+    zoomed = !zoomed
+    const b = e.currentTarget
+    b.setAttribute('aria-pressed', String(zoomed))
+    b.querySelector('span').textContent = zoomed ? 'Fit' : 'Zoom in'
+    const v = libView(); if (v) paintHall(v)
+  }
+  root.querySelector('[data-lv="more"]').onclick = (e) => { e.stopPropagation(); openMoments() }
+  // The pass stays one tap away inside the venue.
+  root.querySelector('[data-lv="pass"]').onclick = (e) => { e.stopPropagation(); const v = libView(); if (v) act(venueSpaces(v).ticket) }
+  root.addEventListener('click', (e) => { if (picked && !e.target.closest('.lv-pv, [data-room], [data-lv="more"]')) closeSpace() })
   const paint = (v) => {
     if (!root?.isConnected) return
     if (!v?.enabled) { goWorld(); return }
     paintHead(v); paintResult(v); paintHall(v)
   }
   const v = libView()
-  if (v) { paint(v); paintFeed() }
-  loadLib().then((nv) => { paint(nv); if (!v) paintFeed() })
+  if (v) paint(v)
+  loadLib().then(paint, () => { /* the view already shown stays */ })
   unsub = onLibChange(paint)
+  // 2:30 PM IST: agents already inside get the party without a refresh —
+  // one fresh view just after the release (and once more if the first
+  // still came back early). The mood itself also follows the clock.
+  let released = 0
   // Every second: the countdown and the round board's clock. Every minute:
   // a fresh event view (redraws the hall when anything changed) + the feed.
   let n = 0
@@ -303,7 +408,14 @@ export function renderLibVenue(scene) {
     paintHead(cur)
     const big = root.querySelector('.hl-board-big')
     if (big) { const b = hallInput(cur).board.big; if (big.textContent !== b) big.textContent = b }
-    if (++n % 60 === 0) { loadLib().then((nv) => { if (nv === cur) paintHall(nv) }); paintFeed() }
+    const now = serverNow()
+    if (cur.phase === 'pre' && now >= Date.parse(cur.config.releaseAt) + 2000 && released < 2 && (released === 0 || n % 20 === 0)) {
+      released++
+      loadLib({ force: true }).then((nv) => paint(nv), () => {})
+    }
+    // Mission start / end or a debate round opening, by the clock: redraw the hall.
+    if (root.dataset.mood !== venueMood(cur, now) || root.querySelector('.lv-hall-wrap').classList.contains('is-debate') !== debateLive(cur, now)) paintHall(cur)
+    if (++n % 60 === 0) loadLib().then((nv) => { if (nv === cur) paintHall(nv) }, () => {})
   }, 1000)
 }
 
@@ -311,9 +423,9 @@ export function teardownLibVenue() {
   clearInterval(ticker); ticker = null
   unsub?.(); unsub = null
   picked = null
-  feedOpen = false
+  zoomed = false
   feedSeen = new Set()
   pv?.remove(); pv = null
-  if (root) document.body.classList.remove('lib-on')
+  if (root) document.body.classList.remove('lib-on', 'lv-immersive')
   root = null
 }

@@ -17,6 +17,7 @@ import { checkForLibReveal, openLibReveal, resultHeadline } from './love-is-blin
 import { libInviteUrl } from './lib-invite.js'
 import { mountGdaExchange } from './gda-exchange.js'
 import { qrSvg } from './lib-qr.js'
+import { mountInviteList } from './love-is-blind-invites.js'
 import { passPhoto, openPhotoPicker } from './love-is-blind-photo.js'
 import { LIB_TEAMS, splitDuration, invitePoints, WORD_MAX, LIB_INVITE } from '../supabase/functions/op-reconnect/lib/love-is-blind-rules.js'
 
@@ -577,8 +578,8 @@ function invitePanel(v) {
         <span><b>+${fmt(inv.points)}</b><small>Team points</small></span>
       </div>
       <p class="lib-fine">Every qualified invite adds +${rule.pointsEach} to ${esc(teamOf(v.me.team).short)}’s team score. No limit.</p>
-      ${inv.history.length ? `<ul class="lib-hist">${inv.history.map((h) => `
-        <li><span>${esc(h.codename)}</span>${chip(h.status === 'qualified' ? `+${rule.pointsEach}` : h.status === 'rejected' ? 'Not counted' : 'Waiting for streams', h.status === 'qualified' ? 'ready' : 'soft')}</li>`).join('')}</ul>`
+      ${inv.history.length ? `<div data-inv-list><ul class="lib-hist">${inv.history.map((h) => `
+        <li><span>${esc(h.codename)}</span>${chip(h.status === 'qualified' ? `+${rule.pointsEach}` : h.status === 'rejected' ? 'Not counted' : v.phase === 'pre' ? 'Counts from 2:30 PM' : 'Not qualified yet', h.status === 'qualified' ? 'ready' : 'soft')}</li>`).join('')}</ul></div>`
         : '<div class="lib-empty lib-empty--in"><b>No invites yet</b><p>Share your link. New agents who sign up through it show up here.</p></div>'}
     </section>
     ${INVITE_HOW}`
@@ -677,6 +678,8 @@ function wire() {
   if (again) again.onclick = () => openLibReveal(libView(), { onOpen: () => setTab('battle') })
   const photoBtn = root.querySelector('[data-lib="photo"]')
   if (photoBtn) photoBtn.onclick = () => openPhotoPicker(libView().config.photos || [], () => paint())
+  // Your invites, in detail (one call, cached; the basic list stays if it fails).
+  mountInviteList(root.querySelector('[data-inv-list]'))
   const copyLink = root.querySelector('[data-lib="copy-link"]')
   if (copyLink) copyLink.onclick = async () => { const l = libInviteUrl(libView().me.inviteCode); try { await navigator.clipboard.writeText(l); toast('Invite link copied') } catch { toast(l, 6000) } }
 

@@ -3,7 +3,7 @@
 // still adds up to the Scoreboard with the mission's points in it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { isCloserPlay, tallyCloser, closerMission, CLOSER, CLOSER_LETTER } from './love-is-blind-closer.js'
+import { isCloserPlay, tallyCloser, closerMission, closerVenue, CLOSER, CLOSER_LETTER } from './love-is-blind-closer.js'
 import { classifyPlay } from './love-is-blind-tally.js'
 import { overallScores } from './love-is-blind-rules.js'
 import { createLibService } from './love-is-blind-service.js'
@@ -156,4 +156,14 @@ test('service: Team Hub members + debate add up to the Scoreboard total, Closer 
   const l1 = (await svc.teamHub({ agentNo: 'L1' })).members.find((m) => m.mine)
   assert.deepEqual([l1.closerStreams, l1.closerPoints, l1.libStreams, l1.streamPoints, l1.points], [2, 2, 3, 9, 11])
   assert.deepEqual(ev.overall.total, { love: 9 + 3, people: 1 + 1 })
+})
+
+test('closerVenue: both sides added up, for everyone, null before 05:30 IST', () => {
+  const T = (iso) => Date.parse(iso)
+  const summary = { closer: { teams: { love: { streams: 119, points: 119, agents: 18 }, people: { streams: 220, points: 220, agents: 18 } } } }
+  assert.equal(closerVenue(T('2026-12-03T05:29:59+05:30'), summary), null)
+  const v = closerVenue(T('2026-12-03T08:00:00+05:30'), summary)
+  assert.deepEqual([v.status, v.streams, v.agents], ['active', 339, 36])
+  assert.equal(closerVenue(T('2026-12-03T14:30:00+05:30'), summary).status, 'completed')
+  assert.deepEqual([closerVenue(T('2026-12-03T08:00:00+05:30'), null).streams, closerVenue(T('2026-12-03T08:00:00+05:30'), null).agents], [0, 0])
 })
