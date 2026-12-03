@@ -639,7 +639,25 @@ export async function getLibPublic(sb: SupabaseDB) {
   const result = r.result ? { approvedAt: r.result.approvedAt, winner: r.result.winner, scores: r.result.scores, rounds: r.result.rounds, streaming: { combined: r.result.streaming?.combined || null } } : null
   return { success: true, enabled: true, serverNow: r.serverNow, phase: r.phase, countdown: r.countdown, pickOpen: r.pickOpen, config: r.config, teams: null, streaming: st, result }
 }
-export const getLibChat = (sb: SupabaseDB, p: Record<string, unknown>) => svc(sb).chatFeed(p)
+// Debate viewers: reading the debate feed checks the agent in under its own
+// presence id (the venue's check-in table, watching left empty, so no Watch
+// Party credit). At most once a minute per agent per function instance, and
+// never awaited: a check-in problem never slows or fails the feed.
+export const LIB_DEBATE_PRESENCE_EVENT = 'love-is-blind-debate'
+const debateSeen = new Map<string, number>()
+function markDebateViewer(sb: SupabaseDB, agentNo: string) {
+  const now = Date.now()
+  if (!agentNo || now - (debateSeen.get(agentNo) || 0) < 60_000) return
+  debateSeen.set(agentNo, now)
+  if (debateSeen.size > 5000) debateSeen.clear()
+  sb.from('rc_recelebrate_presence').upsert({ event_id: LIB_DEBATE_PRESENCE_EVENT, agent_no: agentNo, last_seen: new Date(now).toISOString() }, { onConflict: 'event_id,agent_no' })
+    .then(({ error }: any) => { if (error) console.error('lib debate presence:', error.message) }, () => {})
+}
+export async function getLibChat(sb: SupabaseDB, p: Record<string, unknown>) {
+  const r: any = await svc(sb).chatFeed(p)
+  if (r?.success) markDebateViewer(sb, String(p?.agentNo || '').trim().toUpperCase())
+  return r
+}
 export const sendLibChat = (sb: SupabaseDB, p: Record<string, unknown>) => svc(sb).chatSend(p)
 export const reactLibChat = (sb: SupabaseDB, p: Record<string, unknown>) => svc(sb).chatReact(p)
 export const reportLibChat = (sb: SupabaseDB, p: Record<string, unknown>) => svc(sb).chatReport(p)
