@@ -83,7 +83,7 @@ import { settleCollectionXp } from './lib/collectible-settle.ts'
 import { getWarLeaderboard, markWarUnlockSeen, markWarUnlockAction } from './lib/war-of-cards.ts'
 import {
   getLibEvent, getLibPublic, libStartChoice, libChooseTeam, libSetChoeaedol, libSetRefCode, libSetPhoto, libFriendSearch, libFriendMark, adminLibOverview, adminLibConfig, adminLibInvite,
-  getLibChat, sendLibChat, reactLibChat, reportLibChat, getGdaMe, libPickWord, libAutoAssign, getLibParty, getLibRanks, getLibTeam, libSetSocials, getLibTeamHub, getLibInvites, pingLibPresence, getLibTeamUnread, getLibTeamChat, sendLibTeamChat, reactLibTeamChat, reportLibTeamChat, adminLibVetoWord, adminLibResults, adminLibApprove, adminLibWithdraw, cronLibTally, adminLibRunTally, adminLibChat, adminLibModerate, adminLibMute, adminLibRoom, adminLibStreaming,
+  getLibChat, sendLibChat, reactLibChat, reportLibChat, getGdaMe, libPickWord, libAutoAssign, getLibParty, getLibRanks, getLibTeam, libSetSocials, getLibTeamHub, getLibInvites, pingLibPresence, getLibTeamUnread, getLibTeamChat, sendLibTeamChat, reactLibTeamChat, reportLibTeamChat, adminLibVetoWord, adminLibResults, adminLibApprove, adminLibWithdraw, cronLibTally, adminLibRunTally, adminLibChat, adminLibModerate, adminLibMute, adminLibRoom, adminLibStreaming, addLibPlaylist, removeLibPlaylist, adminLibPlaylists, adminLibRemovePlaylist,
 } from './lib/love-is-blind.ts'
 import { submitHelpRequest, getMyHelpRequests, helpInbox, helpReply } from './lib/help.ts'
 import { getDistrictContributions } from './lib/district-contributions.ts'
@@ -344,6 +344,8 @@ const ROUTES: Record<string, Route> = {
   getLibInvites: { auth: 'agent', handler: (sb, p) => getLibInvites(sb, p) },
   pingLibPresence: { auth: 'agent', handler: (sb, p) => pingLibPresence(sb, p) },
   getLibTeamUnread: { auth: 'agent', handler: (sb, p) => getLibTeamUnread(sb, p) },
+  addLibPlaylist: { auth: 'agent', handler: (sb, p) => addLibPlaylist(sb, p) },
+  removeLibPlaylist: { auth: 'agent', handler: (sb, p) => removeLibPlaylist(sb, p) },
   getLibTeamChat: { auth: 'agent', handler: (sb, p) => getLibTeamChat(sb, p) },
   sendLibTeamChat: { auth: 'agent', handler: (sb, p) => sendLibTeamChat(sb, p) },
   reactLibTeamChat: { auth: 'agent', handler: (sb, p) => reactLibTeamChat(sb, p) },
@@ -352,6 +354,8 @@ const ROUTES: Record<string, Route> = {
   adminLibModerate: { auth: 'admin', handler: (sb, p) => adminLibModerate(sb, p) },
   adminLibMute: { auth: 'admin', handler: (sb, p) => adminLibMute(sb, p) },
   adminLibRoom: { auth: 'admin', handler: (sb, p) => adminLibRoom(sb, p) },
+  adminLibPlaylists: { auth: 'admin', handler: (sb) => adminLibPlaylists(sb) },
+  adminLibRemovePlaylist: { auth: 'admin', handler: (sb, p) => adminLibRemovePlaylist(sb, p) },
   adminLibVetoWord: { auth: 'admin', handler: (sb, p) => adminLibVetoWord(sb, p) },
   adminLibStreaming: { auth: 'admin', handler: (sb) => adminLibStreaming(sb) },
   adminLibRunTally: { auth: 'admin', handler: (sb) => adminLibRunTally(sb) },

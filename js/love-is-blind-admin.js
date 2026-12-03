@@ -87,12 +87,18 @@ export function mountLibAdmin(root, call) {
           <small>One image link per line (https), up to 12. Only add photos HT may share. Agents can also upload their own; uploads stay on their phone.</small></label>
         ${PLAYLIST_PLATFORMS.map((pf) => `<label class="adm-field"><span>Playlist Corner · ${esc(pf.label)}</span>
           <textarea class="ob-input" rows="3" data-media="playlists-${pf.id}" placeholder="Playlist name | https://${pf.id === 'apple' ? 'music.apple.com' : 'open.spotify.com'}/…">${esc((c.playlists || []).filter((p) => p.platform === pf.id).map((p) => `${p.title} | ${p.url}`).join('\n'))}</textarea>
-          <small>One per line: name | https link, up to 6. Delete a line to remove it. None = “Coming soon”.</small></label>`).join('')}
+          <small>One per line: name | https link. Delete a line to remove it. None = “Coming soon”.</small></label>`).join('')}
         <div class="adm-field"><span>Colours</span><small>Black / ivory / grey with a lilac accent (from your references). Change these if an official cover or teaser sets a different look.</small></div>
         <div class="adm-grid2">${[['bg', 'Background'], ['surface', 'Cards'], ['ink', 'Text'], ['muted', 'Quiet text'], ['accent', 'Buttons / highlights'], ['love', `${LIB_TEAMS[0].mark} ${LIB_TEAMS[0].short} team`], ['people', '🙈 People Are Blind in Love team']].map(([k, label]) => `
           <label class="adm-field"><span>${label}</span><input class="ob-input" type="color" data-theme="${k}" value="${esc(c.theme[k])}" style="height:44px;padding:4px"></label>`).join('')}</div>
         <button class="btn btn-primary btn-block adm-mutate-btn" type="button" data-act="save">Save settings</button>
         <div class="adm-out" data-out="save"></div>
+      </section>
+
+      <section class="adm-card">
+        <div class="adm-card-head"><h3>Playlist Corner · from playlist makers</h3></div>
+        <p class="adm-note" style="margin-top:0">Playlist makers (the Playlist Maker list and badge makers) add Spotify / Apple Music playlists from the venue (no limit). They go live straight away with the maker’s codename; remove any here.</p>
+        <div data-mpl><div class="adm-empty">Loading…</div></div>
       </section>
 
       <section class="adm-card">
@@ -147,6 +153,7 @@ export function mountLibAdmin(root, call) {
   }
 
   function wire() {
+    paintMakerPlaylists()
     root.querySelector('[data-act="save"]').onclick = async (e) => {
       const out = root.querySelector('[data-out="save"]')
       if (!confirm('Save IS LOVE BLIND? settings for every agent?')) return
@@ -173,6 +180,25 @@ export function mountLibAdmin(root, call) {
 
   // ── Phase 2: debate room + streaming check ──────────────────────────
   let liveRound = 1
+  /** Maker playlists (admin list with agent numbers): remove any. */
+  async function paintMakerPlaylists() {
+    const box = root.querySelector('[data-mpl]')
+    if (!box) return
+    const r = await call('adminLibPlaylists')
+    if (!r?.success) { box.innerHTML = `<div class="adm-empty">Couldn’t load: ${esc(r?.error || 'error')}</div>`; return }
+    const list = r.playlists || []
+    box.innerHTML = list.length ? `<div class="adm-table-wrap"><table class="adm-table"><thead><tr><th>Playlist</th><th style="width:96px"></th></tr></thead><tbody>${list.map((p) => `
+      <tr><td><small>${esc(p.by)} · ${esc(p.agentNo)} · ${p.platform === 'apple' ? 'Apple Music' : 'Spotify'} · ${esc(when(p.at))}</small><br><a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">${esc(p.title)}</a></td>
+        <td><button class="adm-chip" type="button" data-mplrm="${Number(p.id)}">Remove</button></td></tr>`).join('')}</tbody></table></div>` : '<div class="adm-empty">No maker playlists yet.</div>'
+    for (const b of box.querySelectorAll('[data-mplrm]')) b.onclick = async () => {
+      if (!confirm('Remove this playlist from the Playlist Corner?')) return
+      b.disabled = true
+      const x = await call('adminLibRemovePlaylist', { id: Number(b.dataset.mplrm) })
+      if (!x?.success) alert(`Couldn’t remove: ${x?.error || 'error'}`)
+      paintMakerPlaylists()
+    }
+  }
+
   let teamRoom = 'love' // Team chats card: which side's private room
 
   /** Team chats: each side's private room, its pinned message, a pause

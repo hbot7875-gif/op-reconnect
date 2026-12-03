@@ -21,6 +21,7 @@ import { createLibResults } from './love-is-blind-results.js'
 import { createLibParty } from './love-is-blind-party.js'
 import { createLibBattle } from './love-is-blind-battle.js'
 import { createLibTeam } from './love-is-blind-team.js'
+import { createLibPlaylists } from './love-is-blind-playlists.js'
 
 const fail = (error, extra = {}) => ({ success: false, error, ...extra })
 const agentOf = (p) => String(p?.agentNo || '').trim().toUpperCase()
@@ -34,6 +35,7 @@ export function createLibService(store, clock = () => Date.now()) {
   const battle = createLibBattle(store, clock, config)
   const party = createLibParty(store, clock)
   const team = createLibTeam(store, clock, config)
+  const makers = createLibPlaylists(store, clock, config)
   // A feed problem never blocks the moment itself.
   const quietly = async (fn) => { try { await fn() } catch (e) { console.error('lib party:', e?.message || e) } }
 
@@ -104,7 +106,7 @@ export function createLibService(store, clock = () => Date.now()) {
       countdown: countdownOf(cfg, now),
       pickOpen: teamPickOpen(cfg, now),
       popup: cfg.popup,
-      config: publicConfig(cfg, now),
+      config: { ...publicConfig(cfg, now), makerPlaylists: await makers.forAgent(agentNo) },
       // Side sizes only after you've picked (the pick is meant to be blind).
       teams: me?.team ? { love: counts.love || 0, people: counts.people || 0 } : null,
       me: {
@@ -477,6 +479,7 @@ export function createLibService(store, clock = () => Date.now()) {
     getEvent, getParty, startChoice, autoAssign, chooseTeam, attributeInvite, setChoeaedol, setRefCode, gdaMe, setPhoto, friendSearch, friendMark, adminOverview, adminSetConfig, adminInvite, ensureInviteCode, ...live, ...results, ...battle,
     teamHub: team.teamHub, inviteDetails: team.inviteDetails, teamUnreadCount: team.teamUnreadCount, teamChatFeed: team.teamChatFeed, teamChatSend: team.teamChatSend, teamChatReact: team.teamChatReact, teamChatReport: team.teamChatReport,
     adminChat, adminModerate, adminRoom, setSocials,
+    addMakerPlaylist: makers.add, removeMakerPlaylist: makers.remove, adminMakerPlaylists: makers.adminList, adminRemoveMakerPlaylist: makers.adminRemove,
   }
 }
 

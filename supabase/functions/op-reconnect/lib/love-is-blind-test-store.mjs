@@ -31,6 +31,12 @@ export function memStore(initial = {}) {
     async memberByKey(k) { return [...s.members.values()].find((m) => m.member_key === k) || null },
     async throttle(bucket, max) { const n = (s.throttles.get(bucket) || 0) + 1; s.throttles.set(bucket, n); return n <= max },
     async audit(actor, action, detail) { s.audit.push({ actor, action, detail }) },
+    // Playlist Corner maker playlists
+    async isPlaylistMaker(a) { return (s.makers || new Set()).has(a) },
+    async makerPlaylists() { return [...(s.mpl || [])].sort((x, y) => y.id - x.id).map((r) => ({ ...r, by: s.names.get(r.agent_no) || `Codename${r.agent_no.slice(-3)}` })) },
+    async invalidateMakerPlaylists() { s.mplInvalidated = (s.mplInvalidated || 0) + 1 },
+    async insertMakerPlaylist(row) { s.mpl ||= []; if (s.mpl.some((r) => r.url === row.url)) return null; const id = (s.mplId = (s.mplId || 0) + 1); s.mpl.push({ ...row, id, created_at: new Date().toISOString() }); return id },
+    async deleteMakerPlaylist(id, a) { const i = (s.mpl || []).findIndex((r) => r.id === id && (!a || r.agent_no === a)); return i < 0 ? null : s.mpl.splice(i, 1)[0] },
     async adminMembers() { return [...s.members.values()] },
     async adminInvites() { return [...s.invites.values()] },
     async auditLog() { return s.audit.slice(-60) },

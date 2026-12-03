@@ -9,6 +9,7 @@ import { createLibService } from './love-is-blind-service.js'
 import { LIB_CONFIG_KEY } from './love-is-blind-rules.js'
 import { CLOSER_SQL_OR } from './love-is-blind-closer.js'
 import { cachedJson } from './cache.ts'
+import { isPlaylistMaker } from './playlist-vault.ts'
 import { socialLive, identityMap } from './social-identity.ts'
 
 const MEMBER_COLS = 'agent_no, team, chosen_at, attempt_deadline, attempts, member_key, invite_code, choeaedol, choeaedol_public, choeaedol_at, choeaedol_ref, choeaedol_ref_public, choeaedol_ref_at, choeaedol_first_at, chat_muted_until, photo_id, photo_on_card, team_assigned_by, socials_public, team_read_id'
@@ -446,6 +447,36 @@ function makeStore(sb: SupabaseDB) {
       })
       return { rows: v.rows, names: new Map(v.names), socials: new Map(v.socials) }
     },
+    // ── Playlist Corner: maker playlists (migration 20261203150000) ──
+    /** Every maker playlist, newest first, with the maker's codename. One
+     *  cached read shared by everyone (a minute; cleared on add / remove). */
+    async makerPlaylists({ fresh = false }: { fresh?: boolean } = {}) {
+      const load = async () => {
+        const { data, error } = await sb.from('rc_lib_maker_playlists').select('id, agent_no, platform, title, url, created_at').order('id', { ascending: false }).limit(1000)
+        if (error) throw new Error(`lib_maker_playlists: ${error.message}`)
+        const rows = data || []
+        const names = await this.profiles([...new Set(rows.map((r: any) => r.agent_no))])
+        return rows.map((r: any) => ({ ...r, id: Number(r.id), by: names.get(r.agent_no)?.name || 'ARMY' }))
+      }
+      return fresh ? await load() : await cachedJson(sb, 'lib_maker_playlists', 60_000, load)
+    },
+    async invalidateMakerPlaylists() {
+      await sb.from('rc_cache').delete().eq('key', 'lib_maker_playlists')
+    },
+    async insertMakerPlaylist(row: Record<string, unknown>) {
+      const { data, error } = await sb.from('rc_lib_maker_playlists').insert(row).select('id').maybeSingle()
+      if (error) { if (error.code === '23505') return null; throw new Error(error.message) }
+      return data ? Number(data.id) : null
+    },
+    /** Delete one (only the maker's own when agentNo is given) → the row or null. */
+    async deleteMakerPlaylist(id: number, agentNo: string | null) {
+      let q = sb.from('rc_lib_maker_playlists').delete().eq('id', id)
+      if (agentNo) q = q.eq('agent_no', agentNo)
+      const { data, error } = await q.select('id, agent_no').maybeSingle()
+      if (error) throw new Error(error.message)
+      return data || null
+    },
+    isPlaylistMaker: (agentNo: string) => isPlaylistMaker(sb, agentNo),
     async invalidateTeamHub(team: string) {
       await sb.from('rc_cache').delete().in('key', [`lib_team_hub:${team}`, `lib_team_hub:${team}:id`])
     },
@@ -596,6 +627,10 @@ export const adminLibRunTally = (sb: SupabaseDB) => svc(sb).runTally({ force: tr
 export const adminLibChat = (sb: SupabaseDB, p: Record<string, unknown>) => svc(sb).adminChat(p)
 export const adminLibModerate = (sb: SupabaseDB, p: Record<string, unknown>) => svc(sb).adminModerate(p)
 export const adminLibMute = (sb: SupabaseDB, p: Record<string, unknown>) => svc(sb).adminMute(p)
+export const addLibPlaylist = (sb: SupabaseDB, p: any) => svc(sb).addMakerPlaylist(p)
+export const removeLibPlaylist = (sb: SupabaseDB, p: any) => svc(sb).removeMakerPlaylist(p)
+export const adminLibPlaylists = (sb: SupabaseDB) => svc(sb).adminMakerPlaylists()
+export const adminLibRemovePlaylist = (sb: SupabaseDB, p: Record<string, unknown>) => svc(sb).adminRemoveMakerPlaylist(p)
 export const adminLibRoom = (sb: SupabaseDB, p: Record<string, unknown>) => svc(sb).adminRoom(p)
 export const adminLibStreaming = (sb: SupabaseDB) => svc(sb).adminStreaming()
 export const adminLibResults = (sb: SupabaseDB) => svc(sb).adminResults()

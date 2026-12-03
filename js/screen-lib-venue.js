@@ -14,6 +14,7 @@ import { fmtLeftShort } from './countdown.js'
 import { hallSvg, prepLevel } from './love-is-blind-hall.js'
 import { teamScores } from './screen-lib-battle.js'
 import { PLAYLIST_PLATFORMS, LIB_TEAMS } from '../supabase/functions/op-reconnect/lib/love-is-blind-rules.js'
+import { isPlaylistMaker, playlistMakerKnown } from './maker-shortcut.js'
 
 // Small monochrome platform marks for the Playlist Corner.
 const PLATFORM_ICON = {
@@ -60,7 +61,8 @@ export function venueSpaces(v, now = serverNow()) {
   const has = !!me.team
   const rounds = liveRounds(v, now)
   const r1 = v.config.rounds[0]
-  const lists = v.config.playlists || []
+  // One list: the playlists makers added (newest first) and the HT team's.
+  const lists = [...(v.config.makerPlaylists || []), ...(v.config.playlists || [])]
   const o = v.overall?.total || null
   const sc = v.streaming?.scores || null
   const [L, Pp] = LIB_TEAMS
@@ -121,7 +123,7 @@ export function hallInput(v, now = serverNow()) {
     scores: beforeRelease(mood) ? null : { love: Number(sc?.love) || 0, people: Number(sc?.people) || 0 },
     scoreTitle,
     winner: v.result?.winner || null,
-    playlists: (v.config.playlists || []).length,
+    playlists: (v.config.playlists || []).length + (v.config.makerPlaylists || []).length,
     board,
     gifts: GIFTS_READY,
   }
@@ -287,6 +289,61 @@ function closeSpace() {
   for (const n of root?.querySelectorAll('.hl-sel.on, .lv-mk.is-sel') || []) n.classList.remove('on', 'is-sel')
 }
 
+// ── Playlist Corner: ARMY playlist makers add their own ─────────────
+// The same makers as the Playlist Maker page (asked once per tab). Up to
+// No limit; live straight away, credited by codename.
+let amMaker = null
+const PL_ERRORS = {
+  bad_link: 'Paste a Spotify or Apple Music playlist link.',
+  bad_title: 'Give it a short name (no links, @ or #).',
+  duplicate: 'That playlist is already in the Playlist Corner.',
+  not_playlist_maker: 'Only ARMY playlist makers can add playlists here.',
+  slow_down: 'One moment, then try again.',
+  event_off: 'The Playlist Corner is closed.',
+}
+function plLinkHtml(p) {
+  const by = p.by ? `<small class="lv-pl-by">by ${esc(p.by)}</small>` : ''
+  const a = `<a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer"><span class="lv-pl-t">${esc(p.title)}${by}</span><span aria-hidden="true">↗</span></a>`
+  return p.mine ? `<div class="lv-pl-row">${a}<button type="button" class="lv-pl-rm" data-plrm="${Number(p.id)}" aria-label="Remove ${esc(p.title)}">Remove</button></div>` : a
+}
+function makerAddHtml(v) {
+  if (amMaker === null) amMaker = playlistMakerKnown()
+  if (!amMaker || v.config?.makerPlaylists === undefined) return ''
+  return `<div class="lv-pl-add">
+    <p class="lv-pl-h">Add your playlist</p>
+    <form class="lv-pl-form" autocomplete="off">
+      <input name="title" maxlength="60" placeholder="Playlist name" aria-label="Playlist name" required>
+      <input name="url" type="url" inputmode="url" placeholder="Spotify or Apple Music playlist link" aria-label="Playlist link" required>
+      <button type="submit" class="lib-btn lib-btn--primary">Add playlist</button>
+      <p class="lv-pl-err" role="status"></p>
+    </form>
+    <p class="lv-pl-note">You’re an ARMY playlist maker, so yours go live straight away with your codename.</p>
+  </div>`
+}
+function wireMakerPlaylists(id) {
+  if (amMaker === null) isPlaylistMaker().then((ok) => { amMaker = ok; if (ok && picked === id) openSpace(id, { keep: true }) })
+  const put = (r) => { const v = libView(); if (v && r?.playlists) v.config.makerPlaylists = r.playlists; openSpace(id, { keep: true }) }
+  const form = pv.querySelector('.lv-pl-form')
+  if (form) form.onsubmit = async (e) => {
+    e.preventDefault()
+    const btn = form.querySelector('button')
+    const err = form.querySelector('.lv-pl-err')
+    btn.disabled = true; err.textContent = ''
+    const r = await libCall('addLibPlaylist', { title: form.elements.title.value, url: form.elements.url.value }).catch(() => null)
+    btn.disabled = false
+    if (!r?.success) { err.textContent = PL_ERRORS[r?.error] || 'Couldn’t add it. Check your connection.'; return }
+    form.reset()
+    put(r)
+  }
+  for (const b of pv.querySelectorAll('[data-plrm]')) b.onclick = async () => {
+    if (!confirm('Remove this playlist from the Playlist Corner?')) return
+    b.disabled = true
+    const r = await libCall('removeLibPlaylist', { id: Number(b.dataset.plrm) }).catch(() => null)
+    if (!r?.success) { b.disabled = false; alert('Couldn’t remove it. Try again.'); return }
+    put(r)
+  }
+}
+
 function openSpace(id, { keep = false } = {}) {
   if (id === '__moments') return
   const v = libView()
@@ -301,13 +358,17 @@ function openSpace(id, { keep = false } = {}) {
     ${sp.copy ? `<p>${esc(sp.copy)}</p>` : ''}
     ${sp.platforms ? sp.platforms.map((pf) => `<div class="lv-pl">
       <p class="lv-pl-h">${PLATFORM_ICON[pf.id] || ''}${esc(pf.label)}</p>
-      ${pf.links.length ? `<div class="lv-pv-links">${pf.links.map((p) => `<a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">${esc(p.title)} <span aria-hidden="true">↗</span></a>`).join('')}</div>` : '<p class="lv-pl-soon">Coming soon</p>'}
-    </div>`).join('') : ''}
+      ${pf.links.length ? `<div class="lv-pv-links">${pf.links.map(plLinkHtml).join('')}</div>` : '<p class="lv-pl-soon">Coming soon</p>'}
+    </div>`).join('') + makerAddHtml(v) : ''}
     ${sp.links ? `<div class="lv-pv-links">${sp.links.map((p) => `<a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">${esc(p.title)} <span aria-hidden="true">↗</span></a>`).join('')}</div>` : ''}
     ${sp.act ? `<button type="button" class="lib-btn lib-btn--primary lv-pv-go">${esc(sp.act)} →</button>` : ''}`
   if (keep && pv.dataset.html === html && pv.classList.contains('is-open')) return
+  // Keep what a maker was typing when the card redraws.
+  const typed = [...pv.querySelectorAll('.lv-pl-form input')].map((i) => i.value)
   pv.dataset.html = html
   pv.innerHTML = html
+  pv.querySelectorAll('.lv-pl-form input').forEach((i, n) => { if (typed[n]) i.value = typed[n] })
+  if (sp.platforms) wireMakerPlaylists(id)
   pv.querySelector('.lv-pv-x').onclick = closeSpace
   const go = pv.querySelector('.lv-pv-go')
   if (go) go.onclick = () => act(sp)

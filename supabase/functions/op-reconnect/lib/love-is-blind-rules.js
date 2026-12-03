@@ -194,12 +194,24 @@ export function venueStage(passes, cfg) {
   return { level, label: VENUE_STAGES[level].label, next: level < t.length ? { at: t[level], label: VENUE_STAGES[level + 1].label } : null }
 }
 
-// Playlist Corner: links grouped by platform, up to MAX_PLAYLISTS each.
+// Playlist Corner: links grouped by platform (MAX_PLAYLISTS is only a safety cap).
 export const PLAYLIST_PLATFORMS = Object.freeze([
   Object.freeze({ id: 'spotify', label: 'Spotify Playlists' }),
   Object.freeze({ id: 'apple', label: 'Apple Music Playlists' }),
 ])
-export const MAX_PLAYLISTS = 6
+export const MAX_PLAYLISTS = 100
+// Playlists ARMY playlist makers add themselves (live straight away, no limit).
+const SPOTIFY_PL = /^https:\/\/(?:open\.spotify\.com\/(?:intl-[a-z]{2}(?:-[a-z]{2})?\/)?playlist\/[A-Za-z0-9]{10,40}|spotify\.link\/[A-Za-z0-9]{6,24})(?:\?[^\s#<>"']{0,160})?$/
+const APPLE_PL = /^https:\/\/music\.apple\.com\/[a-z]{2}\/playlist\/[^\s?#<>"']{1,140}(?:\?[^\s#<>"']{0,160})?$/
+/** A maker's playlist link → { platform, url } or null. Only Spotify and
+ *  Apple Music playlists; http is upgraded, spaces trimmed. */
+export function makerPlaylistLink(raw) {
+  const url = String(raw || '').trim().replace(/^http:\/\//i, 'https://')
+  if (url.length > 300) return null
+  if (SPOTIFY_PL.test(url)) return { platform: 'spotify', url }
+  if (APPLE_PL.test(url)) return { platform: 'apple', url }
+  return null
+}
 const platformOf = (p, url) => {
   if (PLAYLIST_PLATFORMS.some((x) => x.id === p?.platform)) return p.platform
   return /^https:\/\/([a-z0-9-]+\.)*music\.apple\.com\//i.test(url) ? 'apple' : 'spotify'

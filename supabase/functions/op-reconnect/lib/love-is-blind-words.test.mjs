@@ -293,7 +293,7 @@ test('GDA works with the event switched off (independent of it)', async () => {
   assert.equal((await svc.friendMark({ agentNo: 'L0', memberKey: found.items[0].memberKey, on: true })).success, true)
 })
 
-test('Playlist Corner: links by platform (Spotify / Apple Music), https only, titled, max 6 each', async () => {
+test('Playlist Corner: links by platform (Spotify / Apple Music), https only, titled, no small cap', async () => {
   const { libPlaylists, PLAYLIST_PLATFORMS } = await import('./love-is-blind-rules.js')
   assert.deepEqual(PLAYLIST_PLATFORMS.map((p) => p.label), ['Spotify Playlists', 'Apple Music Playlists'])
   assert.deepEqual(libPlaylists(null), [])
@@ -306,7 +306,7 @@ test('Playlist Corner: links by platform (Spotify / Apple Music), https only, ti
     ...Array.from({ length: 3 }, (_, i) => ({ platform: 'apple', title: `A${i}`, url: `https://music.apple.com/playlist/${i}` })),
   ])
   const by = (id) => out.filter((p) => p.platform === id)
-  assert.equal(by('spotify').length, 6, 'six per platform at most')
+  assert.equal(by('spotify').length, 9, 'no six-per-platform cap any more')
   assert.equal(by('apple').length, 4, 'an Apple Music link without a platform is recognised')
   assert.deepEqual(out[0], { platform: 'spotify', title: 'LIB by ARMY', url: 'https://open.spotify.com/playlist/abc' })
   assert.equal(by('apple')[0].title, 'Playlist', 'untitled link gets a plain title')
