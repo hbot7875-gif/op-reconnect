@@ -27,6 +27,8 @@ const fail = (error, extra = {}) => ({ success: false, error, ...extra })
 const agentOf = (p) => String(p?.agentNo || '').trim().toUpperCase()
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const MAX_ATTEMPTS = 60
+// How long the event view may reuse its same-for-everyone pieces.
+const SHARED_MS = 15_000
 
 export function createLibService(store, clock = () => Date.now()) {
   const config = async () => libConfig(await store.config())
@@ -96,17 +98,33 @@ export function createLibService(store, clock = () => Date.now()) {
       const a = await autoAssign({ agentNo }, { graceMs: CHOICE_GRACE_MS })
       if (a.success) me = await store.member(agentNo)
     }
-    const [counts, profiles] = await Promise.all([store.countTeams(), store.profiles([agentNo])])
+    // Everything below only reads, and no read needs another's answer, so
+    // they all go at once. The side sizes and the venue feed are the same for
+    // every agent: a few seconds' shared copy (store.shared, where the store
+    // has one). Debate rounds, banned words, penalties, streaming counts,
+    // scores, the Team GC badge and the agent's own progress stay live.
+    const shared = store.shared || ((_k, _ms, load) => load())
+    const phase = eventPhase(cfg, now)
+    const [counts, profiles, mpl, invites, liveView, result, partyView, teamChat] = await Promise.all([
+      shared('lib_team_counts', SHARED_MS, () => store.countTeams()),
+      store.profiles([agentNo]),
+      makers.forAgent(agentNo),
+      me?.team ? inviteSummary(agentNo, cfg) : null,
+      live.liveSummary(cfg, now, agentNo, me?.team || null),
+      phase === 'final' ? results.publicResult(agentNo) : null,
+      shared(`lib_party:${phase}`, SHARED_MS, () => party.summary(cfg, now, { limit: 4, scan: 40 })).catch(() => null),
+      me?.team ? team.teamChatSummary(cfg, now, me, agentNo).catch(() => null) : null,
+    ])
     const profile = profiles.get(agentNo) || { name: 'AGENT', avatar: null }
     return {
       success: true,
       enabled: true,
       serverNow: new Date(now).toISOString(),
-      phase: eventPhase(cfg, now),
+      phase,
       countdown: countdownOf(cfg, now),
       pickOpen: teamPickOpen(cfg, now),
       popup: cfg.popup,
-      config: { ...publicConfig(cfg, now), makerPlaylists: await makers.forAgent(agentNo) },
+      config: { ...publicConfig(cfg, now), makerPlaylists: mpl },
       // Side sizes only after you've picked (the pick is meant to be blind).
       teams: me?.team ? { love: counts.love || 0, people: counts.people || 0 } : null,
       me: {
@@ -123,15 +141,15 @@ export function createLibService(store, clock = () => Date.now()) {
         photoId: cfg.photos.some((p) => p.id === me?.photo_id) ? me.photo_id : null,
         photoOnCard: me?.photo_on_card !== false,
       },
-      invites: me?.team ? await inviteSummary(agentNo, cfg) : null,
-      ...(await live.liveSummary(cfg, now, agentNo, me?.team || null)),
+      invites,
+      ...liveView,
       // Frozen, owner-approved result (Phase 3); null until then.
-      result: eventPhase(cfg, now) === 'final' ? await results.publicResult(agentNo) : null,
+      result,
       // The venue: stage + the newest few feed lines (the City card and the
       // venue pick the most recent real activity from them; same one read).
-      party: await party.summary(cfg, now, { limit: 4, scan: 40 }).catch(() => null),
+      party: partyView,
       // Team Hub chat badge: own side's topic and unread count (null without a side).
-      teamChat: me?.team ? await team.teamChatSummary(cfg, now, me, agentNo).catch(() => null) : null,
+      teamChat,
     }
   }
 

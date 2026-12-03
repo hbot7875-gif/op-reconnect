@@ -14,8 +14,23 @@ import { socialLive, identityMap } from './social-identity.ts'
 
 const MEMBER_COLS = 'agent_no, team, chosen_at, attempt_deadline, attempts, member_key, invite_code, choeaedol, choeaedol_public, choeaedol_at, choeaedol_ref, choeaedol_ref_public, choeaedol_ref_at, choeaedol_first_at, chat_muted_until, photo_id, photo_on_card, team_assigned_by, socials_public, team_read_id'
 
+// Same-for-everyone event-view pieces (the venue feed, side sizes), kept in
+// this function instance's memory for a few seconds so a busy evening reads
+// them once per instance instead of once per agent. Memory only: no extra
+// database request, nothing written; a failed load is never kept.
+const sharedMemo = new Map<string, { at: number; p: Promise<unknown> }>()
+function sharedFor<T>(key: string, ttlMs: number, load: () => Promise<T>): Promise<T> {
+  const now = Date.now()
+  const hit = sharedMemo.get(key)
+  if (hit && now - hit.at < ttlMs) return hit.p as Promise<T>
+  const p = load().catch((e) => { sharedMemo.delete(key); throw e })
+  sharedMemo.set(key, { at: now, p })
+  return p
+}
+
 function makeStore(sb: SupabaseDB) {
   return {
+    shared: sharedFor,
     async config() {
       const { data } = await sb.from('rc_config').select('value').eq('key', LIB_CONFIG_KEY).maybeSingle()
       return data?.value || null

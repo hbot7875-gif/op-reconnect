@@ -298,8 +298,7 @@ export function createLibTeam(store, clock = () => Date.now(), config = async ()
   /** What getLibEvent carries for the Team tab badge (own side only). */
   async function teamChatSummary(cfg, now, member, agentNo) {
     if (!member?.team) return null
-    const room = await store.room()
-    const [unread, mentions] = await Promise.all([store.teamUnread(member.team, Number(member.team_read_id) || 0, agentNo, UNREAD_CAP), mentionBell(member, agentNo)])
+    const [room, unread, mentions] = await Promise.all([store.room(), store.teamUnread(member.team, Number(member.team_read_id) || 0, agentNo, UNREAD_CAP), mentionBell(member, agentNo)])
     return { topic: room?.team_topics?.[member.team] || null, unread, mentions, open: chatOpen(cfg, now) && !room?.team_paused }
   }
 

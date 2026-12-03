@@ -101,9 +101,9 @@ export function createLibLive(store, clock = () => Date.now()) {
   /** Streaming + debate + provisional overall, for getEvent. */
   async function liveSummary(cfg, now, agentNo, team = null) {
     const phase = eventPhase(cfg, now)
-    const [sync, mine, room, gda] = await Promise.all([store.sync(), store.tallyOf(agentNo), store.room(), store.gdaTeamCounts?.() || null])
+    // Independent reads, all at once (the debate rounds don't need the others).
+    const [sync, mine, room, gda, debate] = await Promise.all([store.sync(), store.tallyOf(agentNo), store.room(), store.gdaTeamCounts?.() || null, debateSummary(cfg, now, agentNo)])
     const s = sync?.summary?.teams ? sync.summary : null
-    const debate = await debateSummary(cfg, now, agentNo)
     const closed = debate.rounds.map((r) => (r.status === 'closed' ? { participants: r.participants, members: r.members } : null))
     const penalties = noPen()
     for (const r of debate.rounds) if (r.penalties) { penalties.love += r.penalties.love; penalties.people += r.penalties.people }

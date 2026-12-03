@@ -545,7 +545,8 @@ export function renderLibVenue(scene) {
     }
     // Mission start / end or a debate round opening, by the clock: redraw the hall.
     if (root.dataset.mood !== venueMood(cur, now) || root.querySelector('.lv-hall-wrap').classList.contains('is-debate') !== debateLive(cur, now)) paintHall(cur)
-    if (++n % 60 === 0) {
+    // Hidden tab: no refetch (coming back shows the latest via the next tick).
+    if (++n % 60 === 0 && !document.hidden) {
       loadLib().then((nv) => { if (nv === cur) paintHall(nv) }, () => {})
       pingHere()
     }

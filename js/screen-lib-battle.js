@@ -489,7 +489,7 @@ export function renderLibBattle(scene) {
     if (c) c.textContent = fmtLeftShort(Date.parse(c.dataset.btCd) - serverNow()).toLowerCase()
     tickCloserCard(root)
     // The count lands every ~5 minutes: look for a fresh event view each minute.
-    if (++n % 60 === 0) loadLib()
+    if (++n % 60 === 0 && !document.hidden) loadLib()
   }, 1000)
 }
 
