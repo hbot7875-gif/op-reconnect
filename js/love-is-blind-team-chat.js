@@ -12,7 +12,7 @@ import { esc, toast } from './state.js'
 import { libCall, serverNow, team as teamOf } from './love-is-blind-data.js'
 import { subscribeChannel, realtimeAvailable } from './run-ami-realtime.js'
 import { TEAM_REACTIONS } from '../supabase/functions/op-reconnect/lib/love-is-blind-rules.js'
-import { bodyHtml, mentionMatches } from './lib-team-chat-text.js'
+import { bodyHtml, textHtml, mentionMatches } from './lib-team-chat-text.js'
 import { CHAT_MAX, CHAT_ERRORS } from '../supabase/functions/op-reconnect/lib/battle-text-filter.js'
 
 const REASONS = [['harassment', 'Harassing someone'], ['hate', 'Hate or slurs'], ['sexual', 'Sexual content'], ['personal_info', 'Personal info'], ['spam', 'Spam'], ['other', 'Something else']]
@@ -30,7 +30,7 @@ const ERRORS = {
   team_required: 'Get your Event Pass to join your team chat.',
   event_off: 'The event isn’t on right now.',
   // Team GCs allow @mentions picked from the list; typed handles still don't go.
-  link: 'To mention someone, type @ and pick a teammate. Links and hashtags aren’t allowed.',
+  link: 'Only Spotify and Apple Music links (up to 2) can be shared here. To mention someone, type @ and pick a teammate.',
 }
 const hhmm = (iso) => { try { return new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) } catch { return '' } }
 
@@ -123,7 +123,7 @@ export function mountTeamChat(host, view, { onRead, members = null, focusId = nu
     if (menuFor && messages.some((m) => m.id === menuFor)) { pendingPaint = true; return }
     pendingPaint = false
     const stick = atBottom()
-    const start = `<li class="lib-announce"><b>Team room</b><small>Plan, cheer, nudge. Be kind · no links · type @ to mention a teammate.</small></li>`
+    const start = `<li class="lib-announce"><b>Team room</b><small>Plan, cheer, nudge. Be kind · Spotify / Apple Music links only · type @ to mention a teammate.</small></li>`
     const end = state && !state.open ? '<li class="lib-announce is-end"><b>That’s a wrap!</b><small>The team chat is read-only now</small></li>' : ''
     const firstNew = readBefore != null ? messages.find((m) => m.id > readBefore && !m.mine)?.id : null
     const newCount = firstNew ? messages.filter((m) => m.id >= firstNew && !m.mine).length : 0
@@ -138,11 +138,36 @@ export function mountTeamChat(host, view, { onRead, members = null, focusId = nu
     } else if (stick) toBottom()
   }
 
+  // Admin pins (newest first): one compact line. Tap the text to open it in
+  // full, the counter to see the next pin, Jump to go to the chat message.
+  let pinAt = 0
+  let pinOpen = false
   function paintPin() {
-    const p = state?.pin
-    pinBox.hidden = !p
-    if (p) pinBox.innerHTML = `<span class="th-pin-k">📌 From the HT team</span><p>${esc(p.body)}</p>`
+    const pins = Array.isArray(state?.pins) ? state.pins : state?.pin ? [state.pin] : []
+    pinBox.hidden = !pins.length
+    if (!pins.length) { pinBox.innerHTML = ''; return }
+    if (pinAt >= pins.length) pinAt = 0
+    const p = pins[pinAt]
+    const sig = `${pins.length}|${pinAt}|${pinOpen}|${p.id}|${p.body}`
+    if (pinBox.dataset.sig === sig) return
+    pinBox.dataset.sig = sig
+    pinBox.classList.toggle('is-open', pinOpen)
+    pinBox.innerHTML = `<span class="th-pin-ic" aria-hidden="true">📌</span>
+      <div class="th-pin-main" role="button" tabindex="0" aria-expanded="${pinOpen}" aria-label="Pinned message${pins.length > 1 ? ` ${pinAt + 1} of ${pins.length}` : ''}">
+        <span class="th-pin-k">${p.by ? `Pinned · ${esc(p.by)}` : 'From the HT team'}</span>
+        <p>${textHtml(p.body)}</p>
+      </div>
+      ${pins.length > 1 ? `<button type="button" class="th-pin-n" data-pnext aria-label="Next pinned message">${pinAt + 1}/${pins.length}</button>` : ''}
+      ${p.messageId ? `<button type="button" class="th-pin-jump" data-pjump="${Number(p.messageId)}">Jump</button>` : ''}`
   }
+  pinBox.onclick = (e) => {
+    if (e.target.closest('a')) return // a playlist link opens as it is
+    const j = e.target.closest('[data-pjump]')
+    if (j) { pinOpen = false; paintPin(); jumpTo(j.dataset.pjump); return }
+    if (e.target.closest('[data-pnext]')) { pinAt += 1; pinOpen = false; paintPin(); return }
+    if (e.target.closest('.th-pin-main')) { pinOpen = !pinOpen; paintPin() }
+  }
+  pinBox.onkeydown = (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('.th-pin-main')) { e.preventDefault(); pinOpen = !pinOpen; paintPin() } }
 
   function paintComposer() {
     const muted = state?.mutedUntil && Date.parse(state.mutedUntil) > serverNow()

@@ -1323,9 +1323,21 @@ button.th-stat:hover, button.th-stat:focus-visible { border-color: var(--lib-acc
 .th-chathead span { font: 500 11.5px var(--lib-sans); opacity: .7; }
 .th-room { margin-top: 0; border-top: 0; border-radius: 0 0 6px 6px; }
 .th-feed { height: max(260px, calc(100vh - 420px)); height: max(260px, calc(100dvh - 420px)); }
-.th-pin { padding: 9px 12px; border-bottom: 1px solid var(--lib-line-2); background: var(--lib-accent-soft); }
-.th-pin-k { display: block; font: 700 10.5px/1 var(--lib-sans); letter-spacing: .1em; text-transform: uppercase; color: var(--lib-accent); }
-.th-pin p { margin: 5px 0 0; font: 500 13px/1.4 var(--lib-sans); color: var(--lib-ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+.th-pin { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--lib-line-2); background: var(--lib-accent-soft); }
+.th-pin[hidden] { display: none; }
+.th-pin-ic { flex: none; font-size: 13px; line-height: 1; }
+.th-pin-main { flex: 1; min-width: 0; cursor: pointer; outline: none; }
+.th-pin-main:focus-visible { box-shadow: 0 0 0 2px var(--lib-accent); border-radius: 4px; }
+.th-pin-k { display: block; font: 700 9.5px/1 var(--lib-sans); letter-spacing: .1em; text-transform: uppercase; color: var(--lib-accent); }
+.th-pin p { margin: 3px 0 0; font: 500 12.5px/1.35 var(--lib-sans); color: var(--lib-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.th-pin.is-open { align-items: flex-start; }
+.th-pin.is-open p { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 30vh; overflow-y: auto; }
+.th-pin-n, .th-pin-jump { flex: none; border: 0; background: none; padding: 4px 2px; font: 700 11px/1 var(--lib-sans); color: var(--lib-accent); cursor: pointer; }
+.th-pin-n { font-variant-numeric: tabular-nums; opacity: .8; }
+.th-pin-jump { text-decoration: underline; text-underline-offset: 2px; }
+.th-link { color: var(--lib-accent); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
+.th-link span { text-decoration: none; display: inline-block; margin-right: 3px; }
+.lib-msg--love .th-link { color: #6a4a9c; }
 .th-unread-line { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; font: 700 10.5px var(--lib-sans); letter-spacing: .12em; text-transform: uppercase; color: var(--lib-accent); }
 .th-unread-line::before, .th-unread-line::after { content: ''; flex: 1; height: 1px; background: var(--lib-accent); opacity: .5; }
 

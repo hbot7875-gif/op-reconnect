@@ -20,7 +20,7 @@
 // the same rules as the team score (overallScores), so the member list adds
 // up to the Scoreboard.
 import { checkChatText, CHAT_MAX } from './battle-text-filter.js'
-import { libConfig, eventPhase, TEAM_REACTIONS, GDA_POINT } from './love-is-blind-rules.js'
+import { libConfig, eventPhase, TEAM_REACTIONS, GDA_POINT, MUSIC_LINK_RE, MUSIC_LINKS_MAX } from './love-is-blind-rules.js'
 import { socialsOf } from './love-is-blind-battle.js'
 import { closerStartMs } from './love-is-blind-closer.js'
 
@@ -45,12 +45,22 @@ const PH = (i) => `mntnq${i}z`
  *  mentions [{ key, agentNo, pos, len }] (UTF-16 offsets into value). */
 export function withMentions(raw, picks, check = checkChatText) {
   let body = String(raw ?? '')
-  const placed = []
+  // Each protected piece becomes a neutral placeholder while the filter runs:
+  // picked @mentions, and up to MUSIC_LINKS_MAX Spotify / Apple Music links.
+  const tokens = []
   picks.forEach((p, i) => {
     const at = body.indexOf(p.label)
     if (at < 0) return
-    body = body.slice(0, at) + PH(i) + body.slice(at + p.label.length)
-    placed.push(i)
+    const ph = PH(i)
+    body = body.slice(0, at) + ph + body.slice(at + p.label.length)
+    tokens.push({ ph, text: p.label, mention: p })
+  })
+  let n = 0
+  body = body.replace(new RegExp(MUSIC_LINK_RE.source, 'g'), (url) => {
+    if (n >= MUSIC_LINKS_MAX) return url
+    const ph = `mlnkq${n++}z`
+    tokens.push({ ph, text: url })
+    return ph
   })
   const res = check(body)
   if (!res.ok) return res
@@ -59,17 +69,29 @@ export function withMentions(raw, picks, check = checkChatText) {
   const mentions = []
   for (;;) {
     let next = null
-    for (const i of placed) { const at = rest.indexOf(PH(i)); if (at >= 0 && (!next || at < next.at)) next = { at, i } }
+    for (const t of tokens) { const at = rest.indexOf(t.ph); if (at >= 0 && (!next || at < next.at)) next = { at, t } }
     if (!next) break
     value += rest.slice(0, next.at)
-    const p = picks[next.i]
-    mentions.push({ key: p.key, agentNo: p.agentNo, pos: value.length, len: p.label.length })
-    value += p.label
-    rest = rest.slice(next.at + PH(next.i).length)
+    if (next.t.mention) mentions.push({ key: next.t.mention.key, agentNo: next.t.mention.agentNo, pos: value.length, len: next.t.text.length })
+    value += next.t.text
+    rest = rest.slice(next.at + next.t.ph.length)
   }
   value += rest
   if ([...value].length > CHAT_MAX) return { ok: false, reason: 'too_long' }
   return { ok: true, value, mentions }
+}
+
+/** A side's pins (newest first), from rc_lib_room.team_pins. An older single
+ *  { body, at } pin reads as a one-item list. */
+export const PIN_LIMIT = 3
+export function teamPinsOf(room, team) {
+  const v = room?.team_pins?.[team]
+  const list = Array.isArray(v) ? v : v?.body ? [{ id: 'p0', ...v }] : []
+  return list.filter((p) => p && p.body).slice(0, PIN_LIMIT).map((p) => ({
+    id: String(p.id || 'p0'), body: String(p.body), at: p.at || null,
+    messageId: Number.isSafeInteger(Number(p.messageId)) && Number(p.messageId) > 0 ? Number(p.messageId) : null,
+    by: p.by ? String(p.by) : null,
+  }))
 }
 
 export const TEAM_REPORT_REASONS = Object.freeze(['harassment', 'hate', 'sexual', 'personal_info', 'spam', 'other'])
@@ -354,7 +376,7 @@ export function createLibTeam(store, clock = () => Date.now(), config = async ()
     const newest = messages.length ? messages[messages.length - 1].id : 0
     const readBefore = Number(mine.team_read_id) || 0
     if (newest > readBefore) await store.teamRead(agentNo, newest)
-    const pin = room?.team_pins?.[mine.team]
+    const pins = teamPinsOf(room, mine.team)
     return {
       success: true,
       team: mine.team,
@@ -363,7 +385,8 @@ export function createLibTeam(store, clock = () => Date.now(), config = async ()
       closesAt: cfg.trackingEndsAt,
       serverNow: new Date(now).toISOString(),
       mutedUntil: mine.chat_muted_until && Date.parse(mine.chat_muted_until) > now ? mine.chat_muted_until : null,
-      pin: pin?.body ? { body: String(pin.body), at: pin.at || null } : null,
+      pins,
+      pin: pins[0] ? { body: pins[0].body, at: pins[0].at } : null,
       // Where the "new" line goes: the first message after what you'd read.
       readBefore,
       messages,
@@ -438,13 +461,15 @@ export function createLibTeam(store, clock = () => Date.now(), config = async ()
     const profiles = await store.profiles([...new Set(rows.map((m) => m.agent_no))])
     const reportsBy = new Map()
     for (const x of reports) { const l = reportsBy.get(x.message_id) || []; l.push(x.reason); reportsBy.set(x.message_id, l) }
-    const pin = room?.team_pins?.[team]
+    const pins = teamPinsOf(room, team)
     return {
       success: true,
       room: `team-${team}`,
       team,
       paused: !!room?.team_paused,
-      pin: pin?.body ? { body: String(pin.body), at: pin.at || null } : null,
+      pins,
+      pin: pins[0] ? { body: pins[0].body, at: pins[0].at } : null,
+      pinLimit: PIN_LIMIT,
       messages: rows.map((m) => ({
         id: m.id, agentNo: m.agent_no, codename: profiles.get(m.agent_no)?.name || 'Agent', team: m.team, body: m.body,
         status: m.status, at: m.created_at, reports: (reportsBy.get(m.id) || []).length, reasons: [...new Set(reportsBy.get(m.id) || [])],
@@ -468,9 +493,27 @@ export function createLibTeam(store, clock = () => Date.now(), config = async ()
     const pinTeam = params?.pinTeam
     if (pinTeam !== undefined) {
       if (!['love', 'people'].includes(pinTeam)) return { error: 'bad_request' }
-      const body = params?.pin == null ? '' : String(params.pin).trim().slice(0, PIN_MAX)
+      const at = new Date(clock()).toISOString()
+      let list = teamPinsOf(room, pinTeam)
+      if (params?.unpin != null) list = list.filter((p) => p.id !== String(params.unpin))
+      else if (params?.pinMessage != null) {
+        // Pin a message from the chat itself (with a jump back to it).
+        const id = idOf(params.pinMessage)
+        const m = id ? (await store.teamMessagesByIds([id]))[0] : null
+        if (!m || m.team !== pinTeam || m.status !== 'visible') return { error: 'not_found' }
+        if (list.some((p) => p.messageId === id)) return { error: 'already_pinned' }
+        if (list.length >= PIN_LIMIT) return { error: 'pin_limit' }
+        const by = (await store.profiles([m.agent_no])).get(m.agent_no)?.name || 'Agent'
+        list = [{ id: `m${id}`, body: String(m.body).slice(0, PIN_MAX), at, messageId: id, by }, ...list]
+      } else {
+        // A typed announcement; an empty one clears this side's pins.
+        const body = params?.pin == null ? '' : String(params.pin).trim().slice(0, PIN_MAX)
+        if (!body) list = []
+        else if (list.length >= PIN_LIMIT) return { error: 'pin_limit' }
+        else list = [{ id: `t${clock().toString(36)}`, body, at, messageId: null, by: null }, ...list]
+      }
       const pins = { ...(room?.team_pins || {}) }
-      if (body) pins[pinTeam] = { body, at: new Date(clock()).toISOString() }
+      if (list.length) pins[pinTeam] = list
       else delete pins[pinTeam]
       patch.team_pins = pins
     }

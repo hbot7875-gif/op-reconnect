@@ -453,7 +453,7 @@ export function createLibService(store, clock = () => Date.now()) {
       if (r.error) return fail(r.error)
       await store.updateRoom(r.patch)
       for (const t of r.pinTeam ? [r.pinTeam] : 'team_paused' in r.patch ? ['love', 'people'] : []) await store.teamPing(t)
-      await store.audit('admin', 'team_room_changed', { teamPaused: r.patch.team_paused, pinTeam: r.pinTeam || null, pinned: r.pinTeam ? !!r.patch.team_pins?.[r.pinTeam] : undefined })
+      await store.audit('admin', 'team_room_changed', { teamPaused: r.patch.team_paused, pinTeam: r.pinTeam || null, pinned: r.pinTeam ? (r.patch.team_pins?.[r.pinTeam]?.length ?? 0) : undefined, pinMessage: params?.pinMessage ?? undefined, unpin: params?.unpin ?? undefined })
       out = { success: true, teamPaused: r.patch.team_paused ?? !!room?.team_paused, pins: r.patch.team_pins ?? room?.team_pins ?? {} }
     }
     if (debateKeys || !teamKeys) {

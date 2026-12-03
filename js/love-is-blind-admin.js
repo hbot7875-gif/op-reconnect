@@ -180,18 +180,34 @@ export function mountLibAdmin(root, call) {
   function teamChatHtml(tc) {
     if (!tc?.success) return `<section class="adm-card"><div class="adm-card-head"><h3>Team chats</h3></div><div class="adm-empty">Couldn’t load: ${esc(tc?.error || 'error')}</div></section>`
     const mark = teamRoom === 'love' ? '♡' : '🙈'
+    const pins = tc.pins || (tc.pin ? [tc.pin] : [])
+    const pinnedIds = new Set(pins.map((p) => p.messageId).filter(Boolean))
+    const full = pins.length >= (tc.pinLimit || 3)
     return `<section class="adm-card">
         <div class="adm-card-head"><h3>Team chats</h3><span class="adm-badge ${tc.paused ? 'is-bad' : 'is-active'}">${tc.paused ? 'paused' : 'open'}</span></div>
         <div class="adm-chips">${LIB_TEAMS.map((t) => `<button class="adm-chip${t.id === teamRoom ? ' is-active' : ''}" type="button" data-troom="${t.id}">${esc(t.mark)} ${esc(t.short)}</button>`).join('')}
           <button class="adm-chip" type="button" data-tpause="${tc.paused ? 'resume' : 'pause'}">${tc.paused ? 'Resume team chats' : 'Pause team chats'}</button></div>
-        <label class="adm-field" style="margin-top:10px"><span>Pinned message for ${mark} (only this side sees it; max 300 characters)</span><textarea class="ob-input" rows="2" maxlength="300" data-tpin>${esc(tc.pin?.body || '')}</textarea></label>
-        <div class="adm-chips"><button class="adm-chip" type="button" data-tpinsave>Save pin</button>${tc.pin ? '<button class="adm-chip" type="button" data-tpinclear>Remove pin</button>' : ''}</div>
+        ${pinsHtml(tc, mark)}
         <div class="adm-table-wrap" style="margin-top:10px"><table class="adm-table"><thead><tr><th>Message</th><th style="width:120px"></th></tr></thead><tbody>${(tc.messages || []).map((m) => `
           <tr><td><small>${esc(m.codename)} · ${esc(m.agentNo)} · ${mark} · ${esc(when(m.at))}${m.reports ? ` · <b style="color:#ff8095">${m.reports} report${m.reports > 1 ? 's' : ''} (${esc(m.reasons.join(', '))})</b>` : ''}</small><br>${m.status !== 'visible' ? `<s>${esc(m.body)}</s> <span class="adm-badge is-bad">${esc(m.status)}</span>` : esc(m.body)}</td>
-            <td>${m.status === 'visible' ? `<button class="adm-chip" type="button" data-tmod="remove" data-id="${m.id}">Remove</button>` : `<button class="adm-chip" type="button" data-tmod="restore" data-id="${m.id}">Restore</button>`}
+            <td>${m.status === 'visible' ? `${pinnedIds.has(m.id) ? '<span class="adm-badge is-active">pinned</span>' : `<button class="adm-chip" type="button" data-tpinmsg="${m.id}"${full ? ' disabled title="Unpin one first"' : ''}>Pin</button>`}
+              <button class="adm-chip" type="button" data-tmod="remove" data-id="${m.id}">Remove</button>` : `<button class="adm-chip" type="button" data-tmod="restore" data-id="${m.id}">Restore</button>`}
               <button class="adm-chip" type="button" data-mute="${esc(m.agentNo)}">Mute</button></td></tr>`).join('') || '<tr><td colspan="2">No messages in this team chat yet.</td></tr>'}</tbody></table></div>
         <p class="adm-note">Mutes apply to the debate room and both team chats.</p>
       </section>`
+  }
+  /** The side's pins (newest first, shown on top of its Team GC): unpin
+   *  each; add a typed one. A chat message is pinned from its row below. */
+  function pinsHtml(tc, mark) {
+    const pins = tc.pins || (tc.pin ? [tc.pin] : [])
+    const limit = tc.pinLimit || 3
+    const full = pins.length >= limit
+    return `<div style="margin-top:10px"><p class="adm-note" style="margin:0 0 6px">Pinned in ${mark} (${pins.length}/${limit}, only this side sees them; Spotify and Apple Music links are tappable)</p>
+        ${pins.length ? `<div class="adm-table-wrap"><table class="adm-table"><tbody>${pins.map((p) => `<tr><td><small>${p.by ? `Message by ${esc(p.by)}` : 'Announcement'} · ${esc(when(p.at))}</small><br>${esc(p.body)}</td>
+          <td style="width:90px"><button class="adm-chip" type="button" data-tunpin="${esc(p.id || '')}">Unpin</button></td></tr>`).join('')}</tbody></table></div>` : ''}
+        <label class="adm-field" style="margin-top:8px"><span>${full ? `Pin limit reached (${limit}). Unpin one to add another.` : 'Add an announcement or playlist link (max 300 characters)'}</span><textarea class="ob-input" rows="2" maxlength="300" data-tpin${full ? ' disabled' : ''}></textarea></label>
+        <div class="adm-chips"><button class="adm-chip" type="button" data-tpinsave${full ? ' disabled' : ''}>Pin to top</button></div>
+      </div>`
   }
   /** Forbidden words for the selected round: suggestions per side, the
    *  word each side can't say, and a veto before the round opens. */
@@ -274,15 +290,20 @@ export function mountLibAdmin(root, call) {
       await call('adminLibRoom', { teamPaused: pause })
       paintLive()
     }
-    const pinSave = box.querySelector('[data-tpinsave]')
-    if (pinSave) pinSave.onclick = async () => {
-      pinSave.disabled = true
-      const r = await call('adminLibRoom', { pinTeam: teamRoom, pin: box.querySelector('[data-tpin]').value })
-      if (!r?.success) alert(`Couldn’t save the pin: ${r?.error || 'error'}`)
+    const PIN_ERRORS = { pin_limit: 'This side already has the most pins. Unpin one first.', already_pinned: 'That message is already pinned.', not_found: 'That message isn’t visible in this team chat.' }
+    const pinCall = async (b, params) => {
+      b.disabled = true
+      const r = await call('adminLibRoom', { pinTeam: teamRoom, ...params })
+      if (!r?.success) alert(`Couldn’t update the pins: ${PIN_ERRORS[r?.error] || r?.error || 'error'}`)
       paintLive()
     }
-    const pinClear = box.querySelector('[data-tpinclear]')
-    if (pinClear) pinClear.onclick = async () => { await call('adminLibRoom', { pinTeam: teamRoom, pin: '' }); paintLive() }
+    const pinSave = box.querySelector('[data-tpinsave]')
+    if (pinSave) pinSave.onclick = () => {
+      const body = box.querySelector('[data-tpin]').value.trim()
+      if (body) pinCall(pinSave, { pin: body })
+    }
+    for (const b of box.querySelectorAll('[data-tunpin]')) b.onclick = () => pinCall(b, { unpin: b.dataset.tunpin })
+    for (const b of box.querySelectorAll('[data-tpinmsg]')) b.onclick = () => pinCall(b, { pinMessage: Number(b.dataset.tpinmsg) })
     for (const b of box.querySelectorAll('[data-mute]')) b.onclick = async () => {
       const m = prompt(`Mute ${b.dataset.mute} for how long? 15, 60, 1440 (minutes) or "event"`, '60')
       if (m === null) return

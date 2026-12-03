@@ -93,6 +93,20 @@ export const teamById = (id) => LIB_TEAMS.find((t) => t.id === id) || null
 
 // Quick reactions in the debate room (one of each per agent per message).
 export const REACTIONS = Object.freeze(['😂', '😭', '💀', '🔥', '👀', '🫡'])
+// Team GCs: the only links allowed (and made clickable) — Spotify and Apple
+// Music songs, albums and playlists. Every other link stays blocked.
+export const MUSIC_LINK_RE = /https?:\/\/(?:open\.spotify\.com\/(?:intl-[a-z]{2}(?:-[a-z]{2})?\/)?(?:track|album|playlist)\/[A-Za-z0-9]{10,40}|spotify\.link\/[A-Za-z0-9]{6,24}|music\.apple\.com\/[a-z]{2}\/(?:album|playlist|song)\/[^\s?#<>"']{1,140})(?:\?[^\s#<>"']{0,160})?/g
+export const MUSIC_LINKS_MAX = 2
+/** "Spotify playlist", "Apple Music song", … for a matched link. */
+export function musicLinkLabel(url) {
+  const u = String(url || '')
+  if (/^https?:\/\/(open\.spotify\.com|spotify\.link)\//.test(u)) {
+    const k = /\/(track|album|playlist)\//.exec(u)?.[1]
+    return `Spotify ${k === 'track' ? 'song' : k || 'link'}`
+  }
+  const k = /music\.apple\.com\/[a-z]{2}\/(album|playlist|song)\//.exec(u)?.[1]
+  return `Apple Music ${k === 'album' && /[?&]i=\d+/.test(u) ? 'song' : k || 'link'}`
+}
 // The Team GCs' quick reactions (one row under each message).
 export const TEAM_REACTIONS = Object.freeze(['👍', '😂', '💜', '😭', '🥀'])
 
