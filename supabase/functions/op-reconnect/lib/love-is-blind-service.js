@@ -475,7 +475,7 @@ export function createLibService(store, clock = () => Date.now()) {
 
   return {
     getEvent, getParty, startChoice, autoAssign, chooseTeam, attributeInvite, setChoeaedol, setRefCode, gdaMe, setPhoto, friendSearch, friendMark, adminOverview, adminSetConfig, adminInvite, ensureInviteCode, ...live, ...results, ...battle,
-    teamHub: team.teamHub, inviteDetails: team.inviteDetails, teamChatFeed: team.teamChatFeed, teamChatSend: team.teamChatSend, teamChatReact: team.teamChatReact, teamChatReport: team.teamChatReport,
+    teamHub: team.teamHub, inviteDetails: team.inviteDetails, teamUnreadCount: team.teamUnreadCount, teamChatFeed: team.teamChatFeed, teamChatSend: team.teamChatSend, teamChatReact: team.teamChatReact, teamChatReport: team.teamChatReport,
     adminChat, adminModerate, adminRoom, setSocials,
   }
 }

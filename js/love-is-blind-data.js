@@ -21,6 +21,9 @@ export function libCall(action, params = {}) {
 
 export const serverNow = () => Date.now() + offset
 export const libView = () => view
+// When the request behind the current view was sent (stale-reply checks).
+let viewStartedAt = 0
+export const libViewStartedAt = () => viewStartedAt
 
 export function onLibChange(fn) { subs.add(fn); return () => subs.delete(fn) }
 function emit() { for (const fn of subs) { try { fn(view) } catch (e) { console.error(e) } } }
@@ -30,12 +33,14 @@ export async function loadLib({ force = false } = {}) {
   if (!force && view && Date.now() - fetchedAt < FRESH_MS) return view
   if (inflight) return inflight
   inflight = (async () => {
+    const started = Date.now()
     const r = await libCall('getLibEvent')
     inflight = null
     if (!r?.success) return view
     const sent = Date.parse(r.serverNow)
     if (Number.isFinite(sent)) offset = sent - Date.now()
     view = r
+    viewStartedAt = started
     if (r.enabled) applyLibTheme(r.config?.theme)
     fetchedAt = Date.now()
     emit()

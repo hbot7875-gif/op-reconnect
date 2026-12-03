@@ -19,7 +19,10 @@ import { hasNewBackupRequests, hasUnseenBackupHelper, markBackupHelperSeen } fro
 import { hasUnseenGroupChests, markGroupChestsSeen, unclaimedGroupChests } from './group-chest.js'
 import { call } from './api.js'
 import { el, esc, toast, setState, showOverlay, hideOverlay } from './state.js'
-import { getScreen, goWorld, goResources, goSettings, goCandyStar, goRanking, goDistrict, goMoon } from './router.js'
+import { getScreen, goWorld, goResources, goSettings, goCandyStar, goRanking, goDistrict, goMoon, goLibBattle } from './router.js'
+import { libTeamUnread, libTeamUnreadCapped } from './lib-team-unread.js'
+import { libView } from './love-is-blind-data.js'
+import { teamById } from '../supabase/functions/op-reconnect/lib/love-is-blind-rules.js'
 import { getAgentNo } from './session.js'
 import { earnedBadgeCount, equippedBadge } from './badges.js'
 import { districtDisplayName } from './ward-tiles.js'
@@ -235,7 +238,9 @@ export function renderHud(container, state) {
   const chestSignal = hasUnseenGroupChests(state?.vma) ? 1 : 0
   const teamChat = reconnectTeamChat(state)
   const helpSignal = (state?.help?.replyUnread || 0) + (state?.help?.inboxOpen || 0)
-  const signalCount = invites.length + reconnectAlerts.length + unreadTotal + backupSignal + chestSignal + (teamChat?.unread || 0) + helpSignal + (state.savedInviteAlert ? 1 : 0)
+  // Is Love Blind? Team GC: one grouped count, own side only (lib-team-unread.js).
+  const libTeamGc = libTeamUnread()
+  const signalCount = invites.length + reconnectAlerts.length + unreadTotal + backupSignal + chestSignal + (teamChat?.unread || 0) + libTeamGc + helpSignal + (state.savedInviteAlert ? 1 : 0)
   // The sticky ReConnect banner was removed everywhere (2026-11-08): the
   // quest card carries the status, and unread Team Chat messages count on
   // the bell (reconnectTeamChat) as well as the card's Team Chat button.
@@ -419,6 +424,7 @@ function invitesSheet(state) {
   const chestCount = unclaimedGroupChests(state?.vma)
 
   const teamChat = reconnectTeamChat(state)
+  const libTeamGc = libTeamUnread()
   const helpReplies = state?.help?.replyUnread || 0
   const helpOpen = state?.help?.inboxOpen || 0
   // A saved invite whose team (or another team there) has a spot now.
@@ -448,7 +454,7 @@ function invitesSheet(state) {
     block.appendChild(actions)
     sheet.appendChild(block)
   }
-  if (!savedAlert && !invites.length && !alerts.length && !unreadSignals.length && !backupNew && !chestsNew && !teamChat && !helpReplies && !helpOpen) {
+  if (!savedAlert && !invites.length && !alerts.length && !unreadSignals.length && !backupNew && !chestsNew && !teamChat && !libTeamGc && !helpReplies && !helpOpen) {
     sheet.appendChild(el('p', 'muted', "No messages, invites or partner alerts. If another agent signals you, it shows up here."))
   }
 
@@ -475,6 +481,28 @@ function invitesSheet(state) {
     const actions = el('div', 'invite-actions')
     const open = el('button', 'btn btn-primary', 'Open inbox')
     open.onclick = () => { hideOverlay(); openHelpInbox() }
+    actions.appendChild(open)
+    block.appendChild(actions)
+    sheet.appendChild(block)
+  }
+
+  // One grouped item for every unread Team GC message; opening the chat
+  // clears it (and the server's read marker moves with it).
+  if (libTeamGc) {
+    const side = teamById(libView()?.me?.team)
+    const block = el('div', 'bd-block')
+    block.innerHTML = `
+      <div class="bd-block-head">💌 ${side ? `${esc(side.short)} · ` : ''}Team GC</div>
+      <p class="muted invite-body">${libTeamUnreadCapped(libTeamGc)} new message${libTeamGc === 1 ? '' : 's'} from your team.</p>
+    `
+    const actions = el('div', 'invite-actions')
+    const open = el('button', 'btn btn-primary', 'Open Team GC')
+    open.onclick = async () => {
+      hideOverlay()
+      const { openLibBattleAt } = await import('./screen-lib-battle.js')
+      openLibBattleAt('team', 'chat')
+      goLibBattle()
+    }
     actions.appendChild(open)
     block.appendChild(actions)
     sheet.appendChild(block)

@@ -239,6 +239,17 @@ export function createLibTeam(store, clock = () => Date.now(), config = async ()
     return { topic: room?.team_topics?.[member.team] || null, unread, open: chatOpen(cfg, now) && !room?.team_paused }
   }
 
+  /** The bell's count after a doorbell ring: own side's unread messages
+   *  from others (same capped count getLibEvent carries). Two small reads. */
+  async function teamUnreadCount(params) {
+    const agentNo = agentOf(params)
+    if (!await store.throttle(`lib-tun:${agentNo}`, 6, 60)) return fail('slow_down')
+    const mine = await me(agentNo)
+    if (!mine?.team) return { success: true, unread: 0 }
+    const unread = await store.teamUnread(mine.team, Number(mine.team_read_id) || 0, agentNo, UNREAD_CAP)
+    return { success: true, unread }
+  }
+
   async function shape(rows, agentNo, team) {
     const ids = [...new Set(rows.map((m) => m.agent_no))]
     const replyIds = [...new Set(rows.map((m) => m.reply_to).filter(Boolean))]
@@ -375,5 +386,5 @@ export function createLibTeam(store, clock = () => Date.now(), config = async ()
     return { patch, pinTeam }
   }
 
-  return { teamHub, inviteDetails, teamChatSummary, teamChatFeed, teamChatSend, teamChatReact, teamChatReport, adminTeamChat, adminTeamModerate, adminTeamRoom }
+  return { teamHub, inviteDetails, teamChatSummary, teamUnreadCount, teamChatFeed, teamChatSend, teamChatReact, teamChatReport, adminTeamChat, adminTeamModerate, adminTeamRoom }
 }

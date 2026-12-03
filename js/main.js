@@ -7,6 +7,8 @@ import { getAgentNo, clearSession } from './session.js'
 import { renderAuth } from './ui-auth.js'
 import { sessionDecision, SESSION_RECHECK_MS, SIGNED_OUT_ELSEWHERE } from './session-guard.js'
 import { setState, getState, subscribe, toast, el, esc, showOverlay, hideOverlay } from './state.js'
+import { loadLib, onLibChange, libViewStartedAt } from './love-is-blind-data.js'
+import { syncLibTeamUnread, onLibTeamUnread } from './lib-team-unread.js'
 import { getScreen, onScreenChange, goDistrict } from './router.js'
 import { renderOnboarding } from './ui-onboarding.js'
 import { renderHud, renderTabbar } from './ui-hud.js'
@@ -202,8 +204,18 @@ function restoredNotice(d) {
   setTimeout(() => t.remove(), 12000)
 }
 
+// IS LOVE BLIND? Team GC on the bell (lib-team-unread.js): the event view
+// the app already loads carries the count; the side's doorbell keeps it
+// current. A count change repaints only the HUD.
+onLibChange((v) => syncLibTeamUnread(v, libViewStartedAt()))
+onLibTeamUnread(() => { const s = getState(); if (s?.joined) renderHud($('hud'), s) })
+let libBellPrimed = false
+
 subscribe((state) => {
   if (!state || !state.joined) return
+  // Once per app open, wherever it opens (the City loads it anyway): so the
+  // bell and its doorbell know this agent's side. Not repeated per refresh.
+  if (!libBellPrimed) { libBellPrimed = true; loadLib().catch(() => {}) }
   if (!engagementStarted) {
     engagementStarted = true
     const scr = getScreen()

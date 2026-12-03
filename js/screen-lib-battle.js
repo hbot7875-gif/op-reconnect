@@ -12,6 +12,7 @@
 import { el, esc, toast } from './state.js'
 import { goLibVenue } from './router.js'
 import { loadLib, libView, libCall, onLibChange, serverNow, at, team as teamOf } from './love-is-blind-data.js'
+import { setLibTeamReading } from './lib-team-unread.js'
 import { fmtLeftShort } from './countdown.js'
 import { LIB_TEAMS } from '../supabase/functions/op-reconnect/lib/love-is-blind-rules.js'
 import { mountTeamChat } from './love-is-blind-team-chat.js'
@@ -356,7 +357,7 @@ function paintBadges(v) {
   if (c) c.innerHTML = `Chat${badge(n)}`
 }
 
-function closeChat() { chat?.destroy(); chat = null }
+function closeChat() { chat?.destroy(); chat = null; setLibTeamReading(false) }
 
 async function paintTeam(box, v, { refresh = false } = {}) {
   if (!v.me?.team) { closeChat(); box.innerHTML = '<p class="bt-empty">Get your Event Pass to see your team.</p>'; return }
@@ -386,6 +387,7 @@ async function paintTeam(box, v, { refresh = false } = {}) {
   if (sub === 'chat') {
     if (v.teamChat) v.teamChat.unread = 0
     paintBadges(v)
+    setLibTeamReading(true)
     chat = mountTeamChat(pane, v, { onRead: () => { const nv = libView(); if (nv?.teamChat) nv.teamChat.unread = 0; paintBadges(nv || v) } })
     return
   }
@@ -457,6 +459,8 @@ export function openLibBattleAt(t = 'board', s = 'overview') {
   tab = TABS.some(([k]) => k === t) ? t : 'board'
   sub = SUBS.some(([k]) => k === s) ? s : 'overview'
   otherSide = false
+  // Already on this screen (e.g. from the bell): show it now.
+  if (root?.isConnected) { const v = libView(); if (v) paint(v) }
 }
 
 export function renderLibBattle(scene) {
