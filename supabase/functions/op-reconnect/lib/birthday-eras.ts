@@ -53,13 +53,14 @@ export function birthdayTrackEntries(event: BirthdayEraEvent) {
 
 export const BIRTHDAY_LIGHTS_PER_TRACK = 2
 
-// Echo (2025) + Happy (2024) + four singles, in the site owner's order.
+// Echo (2025) + Happy (2024) + five singles, in the site owner's order
+// (The Astronaut added 2026-12-04, site owner).
 const JIN_TRACKS = [
   "Don't Say You Love Me", 'Nothing Without Your Love', 'Loser (feat. YENA)', 'Rope It',
   'With the Clouds', 'To Me, Today', 'Background',
   'Running Wild', "I'll Be There", 'Another Level', 'Falling', 'I will come to you',
   'Heart on the Window (with WENDY)',
-  'Yours', 'Moon', 'Abyss', 'Super Tuna',
+  'Yours', 'Moon', 'Abyss', 'Super Tuna', 'The Astronaut',
 ]
 
 /**
@@ -160,7 +161,7 @@ export const BIRTHDAY_ERA_EVENTS: BirthdayEraEvent[] = [
     cardName: 'Jin Birthday',
     icon: '🐹',
     description: 'Jin · December 4, 2026 birthday keepsake.',
-    albums: ['Echo', 'Happy', 'Yours', 'Moon', 'Abyss', 'Super Tuna'],
+    albums: ['Echo', 'Happy', 'Yours', 'Moon', 'Abyss', 'Super Tuna', 'The Astronaut'],
     // Titles checked against live rc_daily_activity keys (Dec 2-3 2026):
     // normKeyFull drops the trailing (feat./with) and apostrophes, so these
     // read as e.g. "loser", "heart on the window", "dont say you love me".

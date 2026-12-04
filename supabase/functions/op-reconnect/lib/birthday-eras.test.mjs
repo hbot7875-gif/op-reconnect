@@ -46,11 +46,11 @@ assert.equal(isBirthdayEventDate(jin, '2026-12-03'), false)
 assert.equal(isBirthdayEventDate(jin, '2026-12-04'), true)
 assert.equal(isBirthdayEventDate(jin, '2026-12-05'), true, 'extended through Dec 5 KST')
 assert.equal(isBirthdayEventDate(jin, '2026-12-06'), false)
-assert.equal(jin.tracks.length, 17)
+assert.equal(jin.tracks.length, 18)
 // The keys the daily rollup actually wrote for these songs on Dec 2-3 2026.
 const liveKeys = ['dont say you love me', 'nothing without your love', 'loser', 'rope it', 'with the clouds',
   'to me today', 'background', 'running wild', 'ill be there', 'another level', 'falling', 'i will come to you',
-  'heart on the window', 'yours', 'moon', 'abyss', 'super tuna']
+  'heart on the window', 'yours', 'moon', 'abyss', 'super tuna', 'the astronaut']
 assert.deepEqual(birthdayTrackEntries(jin).map((entry) => entry.canonicalKey), liveKeys)
 assert.ok(!birthdayTrackEntries(jin).some((entry) => entry.keys.includes('yours instrumental')))
 assert.deepEqual(activeWeeklyBirthdayEras('2026-12-06').map((era) => era.id), ['golden', 'muse'])
