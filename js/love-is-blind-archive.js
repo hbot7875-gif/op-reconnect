@@ -72,6 +72,7 @@ export async function openLibThanks(opts) {
 
 let pending = false
 let tries = 0
+let reopening = false
 /** From main.js after each state render: the popup, once per agent.
  *  Returns true while it is fetching the counts to show itself, so the
  *  other popups wait for the next refresh instead of stacking. Two failed
@@ -79,12 +80,21 @@ let tries = 0
  *  Agents who have seen it never get it again. */
 export function checkForLibThanks(state, now = Date.now()) {
   const agentNo = getAgentNo()
-  // ?letter in the address shows it again (e.g. for an agent who has seen it).
+  // ?letter in the address opens it again (e.g. for an agent who has seen
+  // it), as soon as the City is on screen: no waiting for the next refresh.
   let again = false
   try { again = new URLSearchParams(location.search).has('letter') } catch { /* no address */ }
-  if (again && agentNo && state?.joined && !pending && getScreen()?.name === 'world') {
+  if (again && agentNo && state?.joined && !reopening) {
+    reopening = true
     try { const u = new URL(location.href); u.searchParams.delete('letter'); history.replaceState(history.state, '', u) } catch { /* keep the address */ }
-    try { localStorage.removeItem(KEY + agentNo) } catch { /* no storage */ }
+    let waits = 0
+    const tryOpen = () => {
+      const o = document.getElementById('overlay')
+      if (getScreen()?.name === 'world' && !(o && !o.hidden)) { mark(agentNo); openLibThanks(); return }
+      if (++waits < 30) setTimeout(tryOpen, 1000)
+    }
+    tryOpen()
+    return true
   }
   if (!LIB_ARCHIVED || pending || tries >= 2 || !agentNo || !state?.joined || now >= SHOW_UNTIL || seen(agentNo)) return false
   if (getScreen()?.name !== 'world') return false

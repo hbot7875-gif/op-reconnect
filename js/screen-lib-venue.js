@@ -15,6 +15,7 @@ import { hallSvg, prepLevel } from './love-is-blind-hall.js'
 import { teamScores } from './screen-lib-battle.js'
 import { PLAYLIST_PLATFORMS, LIB_TEAMS } from '../supabase/functions/op-reconnect/lib/love-is-blind-rules.js'
 import { isPlaylistMaker, playlistMakerKnown } from './maker-shortcut.js'
+import { openLibThanks } from './love-is-blind-archive.js'
 
 // Small monochrome platform marks for the Playlist Corner.
 const PLATFORM_ICON = {
@@ -133,6 +134,7 @@ export function headLine(v, now = serverNow()) {
   const mood = venueMood(v, now)
   if (mood === 'mission') return { kick: '♡ Closer to You · live', big: fmtLeftShort(Date.parse(v.config.releaseAt) - now), small: 'Release in' }
   if (mood === 'pre') return { kick: 'Dec 3 · getting ready', big: fmtLeftShort(Date.parse(v.config.releaseAt) - now), small: 'Doors open' }
+  if (mood === 'after' && v.archived && !v.result) return { kick: 'Dec 3 · archive', big: 'Thank you', small: 'Archive' }
   if (mood === 'after') return { kick: 'Dec 3 · after-party', big: v.result ? 'Final' : 'Soon', small: v.result ? 'Results are in' : 'Being checked' }
   const r = liveRounds(v, now)
   const c = liveCountdown(v, now)
@@ -231,7 +233,13 @@ function paintResult(v) {
   if (venueMood(v) !== 'after') { box.hidden = true; box.innerHTML = ''; return }
   box.hidden = false
   let html
-  if (!r) {
+  // Archived: the thank-you letter takes the place of "being checked".
+  const letter = v.archived ? '<button type="button" class="lib-btn lv-res-letter">Read the thank-you letter ♡</button>' : ''
+  if (!r && v.archived) {
+    html = `<p class="lib-eyebrow">Is Love Blind? · Dec 3</p><h2 class="lv-res-h">Thank you, <em>ARMY</em></h2>
+      <p class="lv-res-p">Look what we achieved together.</p>
+      ${letter.replace('lib-btn ', 'lib-btn lib-btn--primary ')}`
+  } else if (!r) {
     html = `<p class="lib-eyebrow">After-party</p><h2 class="lv-res-h">Results are being checked</h2>
       <p class="lv-res-p">Some apps report streams late, so the winner is announced once everything is in.</p>`
   } else {
@@ -240,13 +248,16 @@ function paintResult(v) {
     html = `<p class="lib-eyebrow">The final result · confirmed by the hosts</p>
       <h2 class="lv-res-h">${t ? `${esc(t.mark)} ${esc(t.short)} <em>win</em>` : 'It’s a <em>tie</em>'}</h2>
       <div class="lv-res-row">${col(LIB_TEAMS[0])}${col(LIB_TEAMS[1])}</div>
-      <button type="button" class="lib-btn lib-btn--primary lv-res-go">See the results →</button>`
+      <button type="button" class="lib-btn lib-btn--primary lv-res-go">See the results →</button>${letter}`
   }
   if (box.dataset.html === html) return
   box.dataset.html = html
   box.innerHTML = html
   const go = box.querySelector('.lv-res-go')
   if (go) go.onclick = () => goTab('battle')
+  const read = box.querySelector('.lv-res-letter')
+  // Already in the archive: the letter's "See the archive" just closes it.
+  if (read) read.onclick = () => openLibThanks({ onArchive: () => {} })
 }
 
 // A few sparkles and hearts over the hall (CSS shows them for the mission
