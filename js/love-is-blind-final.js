@@ -15,7 +15,7 @@ const fmt = (n) => Number(n || 0).toLocaleString('en-US')
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 
 /** The line under the heading: provisional until the result is approved. */
-export const thanksStatus = (d) => (d?.final ? 'Final count' : 'Provisional count · final after 5:30 AM IST, Dec 5')
+export const thanksStatus = (d) => (d?.final ? 'Final count' : 'Final recount pending')
 
 /** Pure: the letter's table markup from getLibThanks's rows. */
 export function thanksTableHtml(d, t = LIB_LETTER_TEAMS) {
