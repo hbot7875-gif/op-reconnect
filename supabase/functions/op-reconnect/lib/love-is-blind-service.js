@@ -121,6 +121,8 @@ export function createLibService(store, clock = () => Date.now()) {
       enabled: true,
       serverNow: new Date(now).toISOString(),
       phase,
+      // Result approved: a read-only record (no chats, picks or check-ins).
+      archived: phase === 'final',
       countdown: countdownOf(cfg, now),
       pickOpen: teamPickOpen(cfg, now),
       popup: cfg.popup,

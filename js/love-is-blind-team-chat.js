@@ -58,7 +58,9 @@ export function mountTeamChat(host, view, { onRead, members = null, focusId = nu
   let mq = null // the open @ query { start, q }
   let focus = focusId ? Number(focusId) : null
   const topic = view.teamChat?.topic
-  const sub = topic && realtimeAvailable() ? subscribeChannel(`lib:${topic}`, () => refresh()) : null
+  // Archived event: the chat is a record. One read, no doorbell, no polling.
+  const archived = !!view.archived
+  const sub = !archived && topic && realtimeAvailable() ? subscribeChannel(`lib:${topic}`, () => refresh()) : null
 
   host.innerHTML = `
     <div class="th-chathead th-chathead--${esc(myTeam.id)}"><b>${esc(myTeam.mark)} ${esc(myTeam.short)}</b><span>Team chat · only your side can read this</span></div>
@@ -66,7 +68,8 @@ export function mountTeamChat(host, view, { onRead, members = null, focusId = nu
       <div class="th-pin" hidden></div>
       <ol class="lib-feed th-feed" role="log" aria-live="polite" aria-relevant="additions" tabindex="0"></ol>
       <button type="button" class="lib-newpill" hidden></button>
-      <form class="lib-compose" autocomplete="off">
+      ${archived ? '<p class="lib-archived-note">Archived · read only</p>' : ''}
+      <form class="lib-compose" autocomplete="off"${archived ? ' hidden' : ''}>
         <div class="lib-replying" hidden></div>
         <ul class="th-mpick" role="listbox" aria-label="Mention a teammate" hidden></ul>
         <div class="lib-compose-row">
@@ -238,6 +241,7 @@ export function mountTeamChat(host, view, { onRead, members = null, focusId = nu
   function schedulePoll() {
     clearTimeout(poll)
     if (destroyed) return
+    if (archived) return
     const ms = state?.open ? (sub?.isLive() ? POLL_LIVE_MS : POLL_DOWN_MS) : POLL_CLOSED_MS
     poll = setTimeout(async () => { if (!document.hidden) await refresh(); schedulePoll() }, ms)
   }

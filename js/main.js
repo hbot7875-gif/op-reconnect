@@ -54,6 +54,7 @@ import { renderLibDebate, teardownLibDebate } from './screen-lib-debate.js'
 import { renderLibBattle, teardownLibBattle } from './screen-lib-battle.js'
 import { checkForLibPopup } from './love-is-blind-city.js'
 import { checkForLibLetter } from './love-is-blind-letter.js'
+import { LIB_ARCHIVED, checkForLibThanks } from './love-is-blind-archive.js'
 import { teardownCompactHud, refreshCompactHud } from './compact-hud.js'
 import { rememberDistrictLink, takeDistrictLink, withoutDistrictLink, focusQuestPanel } from './share-deeplink.js'
 import { inviteFromSearch, rememberInvite as rememberQuestInvite, inviteToOpen, forgetInvite, withoutInvite } from './quest-invite-link.js'
@@ -221,7 +222,8 @@ subscribe((state) => {
   if (!state || !state.joined) return
   // Once per app open, wherever it opens (the City loads it anyway): so the
   // bell and its doorbell know this agent's side. Not repeated per refresh.
-  if (!libBellPrimed) { libBellPrimed = true; loadLib().catch(() => {}) }
+  // Archived (love-is-blind-archive.js): no event load on start at all.
+  if (!libBellPrimed && !LIB_ARCHIVED) { libBellPrimed = true; loadLib().catch(() => {}) }
   if (!engagementStarted) {
     engagementStarted = true
     const scr = getScreen()
@@ -268,7 +270,8 @@ subscribe((state) => {
   // first, ahead of the social identity notice and the Team GC
   // announcement; when it takes the overlay the other popups wait for the
   // next refresh (90 s), so nothing stacks and none gets in front of it.
-  if (!checkForLibLetter(state)) {
+  // Archived: the thank-you letter (once) takes the place of the event popups.
+  if (!(LIB_ARCHIVED ? checkForLibThanks(state) : checkForLibLetter(state))) {
     checkForBadgeUnlocks(state)
     checkForExamModeAnnounce(state)
     checkForBirthdayEraPopup(state)
@@ -282,10 +285,10 @@ subscribe((state) => {
     checkForMamaLivePopup(state)
     // Before usernames switch on (and until confirmed): the account notice.
     // Social identity first, then the Team GC announcement (lib-team-gc-popup.js).
-    checkForSocialNotice(state, { onClosed: () => checkForTeamGcAnnounce(getState()) })
-    checkForTeamGcAnnounce(state)
+    checkForSocialNotice(state, { onClosed: () => { if (!LIB_ARCHIVED) checkForTeamGcAnnounce(getState()) } })
+    if (!LIB_ARCHIVED) checkForTeamGcAnnounce(state)
     checkForGcInvite(state)
-    checkForLibPopup(state)
+    if (!LIB_ARCHIVED) checkForLibPopup(state)
   }
   checkForVotingAlerts(state.voting?.alerts)
   // Weekly collection XP just paid (collectible-rewards.ts): one small toast.

@@ -6,7 +6,7 @@ import type { SupabaseDB } from './config.ts'
 import { throttle } from './auth.ts'
 import { resolveEquippedBadges } from './badge-profile.ts'
 import { createLibService } from './love-is-blind-service.js'
-import { LIB_CONFIG_KEY } from './love-is-blind-rules.js'
+import { LIB_CONFIG_KEY, libConfig, libArchived } from './love-is-blind-rules.js'
 import { CLOSER_SQL_OR } from './love-is-blind-closer.js'
 import { cachedJson } from './cache.ts'
 import { isPlaylistMaker } from './playlist-vault.ts'
@@ -618,15 +618,28 @@ function makeStore(sb: SupabaseDB) {
 
 const svc = (sb: SupabaseDB) => createLibService(makeStore(sb))
 
+// Archive (result approved): the event is read-only. Reads keep working
+// (results, debate history, Team GCs, Your Invites); every player write
+// below answers event_archived. Reports stay open, so a message can still
+// be flagged for the admins.
+const ARCHIVED = { success: false, error: 'event_archived' }
+async function isArchived(sb: SupabaseDB) {
+  try { return libArchived(libConfig(await makeStore(sb).config())) } catch { return false }
+}
+// deno-lint-ignore no-explicit-any
+const whileOpen = (fn: (sb: SupabaseDB, p: any) => any) => async (sb: SupabaseDB, p: any) => (await isArchived(sb)) ? ARCHIVED : fn(sb, p)
+// The debate was one evening: no viewer check-ins once tracking has ended.
+const DEBATE_OVER_AT = Date.parse(libConfig(null).trackingEndsAt)
+
 export const getLibEvent = (sb: SupabaseDB, p: Record<string, unknown>) => svc(sb).getEvent(p)
-export const libStartChoice = (sb: SupabaseDB, p: Record<string, unknown>) => svc(sb).startChoice(p)
-export const libChooseTeam = (sb: SupabaseDB, p: Record<string, unknown>) => svc(sb).chooseTeam(p)
-export const libSetChoeaedol = (sb: SupabaseDB, p: Record<string, unknown>) => svc(sb).setChoeaedol(p)
+export const libStartChoice = whileOpen((sb: SupabaseDB, p: Record<string, unknown>) => svc(sb).startChoice(p))
+export const libChooseTeam = whileOpen((sb: SupabaseDB, p: Record<string, unknown>) => svc(sb).chooseTeam(p))
+export const libSetChoeaedol = whileOpen((sb: SupabaseDB, p: Record<string, unknown>) => svc(sb).setChoeaedol(p))
 export const libFriendSearch = (sb: SupabaseDB, p: Record<string, unknown>) => svc(sb).friendSearch(p)
-export const libSetPhoto = (sb: SupabaseDB, p: Record<string, unknown>) => svc(sb).setPhoto(p)
-export const libFriendMark = (sb: SupabaseDB, p: Record<string, unknown>) => svc(sb).friendMark(p)
+export const libSetPhoto = whileOpen((sb: SupabaseDB, p: Record<string, unknown>) => svc(sb).setPhoto(p))
+export const libFriendMark = whileOpen((sb: SupabaseDB, p: Record<string, unknown>) => svc(sb).friendMark(p))
 export const getGdaMe = (sb: SupabaseDB, p: Record<string, unknown>) => svc(sb).gdaMe(p)
-export const libSetRefCode = (sb: SupabaseDB, p: Record<string, unknown>) => svc(sb).setRefCode(p)
+export const libSetRefCode = whileOpen((sb: SupabaseDB, p: Record<string, unknown>) => svc(sb).setRefCode(p))
 /** Public event page: schedule and how many agents are on each side. */
 export async function getLibPublic(sb: SupabaseDB) {
   const store = makeStore(sb)
@@ -655,24 +668,24 @@ function markDebateViewer(sb: SupabaseDB, agentNo: string) {
 }
 export async function getLibChat(sb: SupabaseDB, p: Record<string, unknown>) {
   const r: any = await svc(sb).chatFeed(p)
-  if (r?.success) markDebateViewer(sb, String(p?.agentNo || '').trim().toUpperCase())
+  if (r?.success && Date.now() < DEBATE_OVER_AT) markDebateViewer(sb, String(p?.agentNo || '').trim().toUpperCase())
   return r
 }
-export const sendLibChat = (sb: SupabaseDB, p: Record<string, unknown>) => svc(sb).chatSend(p)
-export const reactLibChat = (sb: SupabaseDB, p: Record<string, unknown>) => svc(sb).chatReact(p)
+export const sendLibChat = whileOpen((sb: SupabaseDB, p: Record<string, unknown>) => svc(sb).chatSend(p))
+export const reactLibChat = whileOpen((sb: SupabaseDB, p: Record<string, unknown>) => svc(sb).chatReact(p))
 export const reportLibChat = (sb: SupabaseDB, p: Record<string, unknown>) => svc(sb).chatReport(p)
-export const libPickWord = (sb: SupabaseDB, p: Record<string, unknown>) => svc(sb).wordPick(p)
-export const libAutoAssign = (sb: SupabaseDB, p: Record<string, unknown>) => svc(sb).autoAssign(p)
+export const libPickWord = whileOpen((sb: SupabaseDB, p: Record<string, unknown>) => svc(sb).wordPick(p))
+export const libAutoAssign = whileOpen((sb: SupabaseDB, p: Record<string, unknown>) => svc(sb).autoAssign(p))
 export const getLibParty = (sb: SupabaseDB) => svc(sb).getParty()
 export const getLibRanks = (sb: SupabaseDB, p: any) => svc(sb).ranks(p)
 export const getLibTeam = (sb: SupabaseDB, p: any) => svc(sb).roster(p)
-export const libSetSocials = (sb: SupabaseDB, p: any) => svc(sb).setSocials(p)
+export const libSetSocials = whileOpen((sb: SupabaseDB, p: any) => svc(sb).setSocials(p))
 export const getLibTeamHub = (sb: SupabaseDB, p: any) => svc(sb).teamHub(p)
 export const getLibInvites = (sb: SupabaseDB, p: any) => svc(sb).inviteDetails(p)
 export const getLibTeamChat = (sb: SupabaseDB, p: any) => svc(sb).teamChatFeed(p)
 export const getLibTeamUnread = (sb: SupabaseDB, p: any) => svc(sb).teamUnreadCount(p)
-export const sendLibTeamChat = (sb: SupabaseDB, p: any) => svc(sb).teamChatSend(p)
-export const reactLibTeamChat = (sb: SupabaseDB, p: any) => svc(sb).teamChatReact(p)
+export const sendLibTeamChat = whileOpen((sb: SupabaseDB, p: any) => svc(sb).teamChatSend(p))
+export const reactLibTeamChat = whileOpen((sb: SupabaseDB, p: any) => svc(sb).teamChatReact(p))
 export const reportLibTeamChat = (sb: SupabaseDB, p: any) => svc(sb).teamChatReport(p)
 export const adminLibVetoWord = (sb: SupabaseDB, p: Record<string, unknown>) => svc(sb).adminVetoWord(p)
 export const cronLibTally = (sb: SupabaseDB) => svc(sb).runTally()
@@ -680,9 +693,9 @@ export const adminLibRunTally = (sb: SupabaseDB) => svc(sb).runTally({ force: tr
 export const adminLibChat = (sb: SupabaseDB, p: Record<string, unknown>) => svc(sb).adminChat(p)
 export const adminLibModerate = (sb: SupabaseDB, p: Record<string, unknown>) => svc(sb).adminModerate(p)
 export const adminLibMute = (sb: SupabaseDB, p: Record<string, unknown>) => svc(sb).adminMute(p)
-export const addLibPlaylist = (sb: SupabaseDB, p: any) => svc(sb).addMakerPlaylist(p)
+export const addLibPlaylist = whileOpen((sb: SupabaseDB, p: any) => svc(sb).addMakerPlaylist(p))
 export const lookupLibPlaylist = (sb: SupabaseDB, p: any) => svc(sb).lookupMakerPlaylist(p)
-export const removeLibPlaylist = (sb: SupabaseDB, p: any) => svc(sb).removeMakerPlaylist(p)
+export const removeLibPlaylist = whileOpen((sb: SupabaseDB, p: any) => svc(sb).removeMakerPlaylist(p))
 export const adminLibPlaylists = (sb: SupabaseDB) => svc(sb).adminMakerPlaylists()
 export const adminLibRemovePlaylist = (sb: SupabaseDB, p: Record<string, unknown>) => svc(sb).adminRemoveMakerPlaylist(p)
 export const adminLibRoom = (sb: SupabaseDB, p: Record<string, unknown>) => svc(sb).adminRoom(p)
@@ -700,6 +713,7 @@ export const adminLibInvite = (sb: SupabaseDB, p: Record<string, unknown>) => sv
  *  match; never throws (an invite problem never fails a sign-up). */
 export async function attributeLibInvite(sb: SupabaseDB, agentNo: string, code: unknown) {
   if (!code) return null
+  if (await isArchived(sb)) return { attributed: false, reason: 'event_archived' }
   try { return await svc(sb).attributeInvite(agentNo, code) } catch (e) { console.error('lib invite:', (e as Error).message); return { attributed: false, reason: 'error' } }
 }
 
@@ -711,6 +725,8 @@ export const LIB_VENUE_PRESENCE_EVENT = 'love-is-blind-venue'
 export async function pingLibPresence(sb: SupabaseDB, p: any) {
   const agentNo = String(p?.agentNo || '').trim().toUpperCase()
   if (!agentNo) return { success: false, error: 'Agent number required' }
+  // Archived: no more check-ins (the venue is a record now).
+  if (await isArchived(sb)) return { success: true, here: 0, archived: true }
   const { data, error } = await sb.rpc('rc_recelebrate_presence_ping', {
     p_event: LIB_VENUE_PRESENCE_EVENT, p_agent: agentNo, p_watching: '',
   })

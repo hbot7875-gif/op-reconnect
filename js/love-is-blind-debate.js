@@ -78,7 +78,9 @@ export function mountDebateRoom(host, view, { round: startRound, fill = false } 
   let menuFor = null // message id whose React / Reply / Report menu is open
   let pendingPaint = false
   const qShut = new Set() // rounds whose question the agent folded away
-  const sub = room?.topic && realtimeAvailable() ? subscribeChannel(`lib:${room.topic}`, () => refresh()) : null
+  // Archived event: the rounds are a record. One read, no doorbell, no polling.
+  const archived = !!view.archived
+  const sub = !archived && room?.topic && realtimeAvailable() ? subscribeChannel(`lib:${room.topic}`, () => refresh()) : null
 
   host.innerHTML = `
     <div class="lib-room" aria-label="Debate room">
@@ -88,7 +90,8 @@ export function mountDebateRoom(host, view, { round: startRound, fill = false } 
       <div class="lib-race"></div>
       <ol class="lib-feed" role="log" aria-live="polite" aria-relevant="additions" tabindex="0"></ol>
       <button type="button" class="lib-newpill" hidden></button>
-      <form class="lib-compose" autocomplete="off">
+      ${archived ? '<p class="lib-archived-note">Archived · read only</p>' : ''}
+      <form class="lib-compose" autocomplete="off"${archived ? ' hidden' : ''}>
         <div class="lib-replying" hidden></div>
         <div class="lib-compose-row">
           <textarea name="body" rows="1" maxlength="${CHAT_MAX}" enterkeyhint="send" placeholder="Make your case…" aria-label="Your message"></textarea>
@@ -238,6 +241,7 @@ export function mountDebateRoom(host, view, { round: startRound, fill = false } 
   function schedulePoll() {
     clearTimeout(poll)
     if (destroyed) return
+    if (archived) return
     const liveRoom = state?.status === 'live'
     poll = setTimeout(async () => { if (!document.hidden) await refresh(); schedulePoll() }, liveRoom ? (sub?.isLive() ? POLL_LIVE_MS : POLL_DOWN_MS) : 60_000)
   }

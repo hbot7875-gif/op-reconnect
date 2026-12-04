@@ -458,7 +458,7 @@ function maybeCelebrate(mood) {
 // venue's own one-minute tick (no timer of its own); a hidden tab stops
 // checking in and drops out of the count after ~150 s.
 function pingHere() {
-  if (!root?.isConnected || document.hidden) return
+  if (!root?.isConnected || document.hidden || libView()?.archived) return
   herePingAt = Date.now()
   libCall('pingLibPresence', {}).then((r) => {
     if (!r?.success || !root?.isConnected) return
@@ -546,7 +546,7 @@ export function renderLibVenue(scene) {
     // Mission start / end or a debate round opening, by the clock: redraw the hall.
     if (root.dataset.mood !== venueMood(cur, now) || root.querySelector('.lv-hall-wrap').classList.contains('is-debate') !== debateLive(cur, now)) paintHall(cur)
     // Hidden tab: no refetch (coming back shows the latest via the next tick).
-    if (++n % 60 === 0 && !document.hidden) {
+    if (++n % 60 === 0 && !document.hidden && !cur.archived) {
       loadLib().then((nv) => { if (nv === cur) paintHall(nv) }, () => {})
       pingHere()
     }

@@ -14,6 +14,7 @@ import { openLibVenue, agoShort } from './love-is-blind-venue.js'
 import { openLibChooser } from './love-is-blind-chooser.js'
 import { checkForLibReveal, resultHeadline } from './love-is-blind-reveal.js'
 import { splitDuration } from '../supabase/functions/op-reconnect/lib/love-is-blind-rules.js'
+import { LIB_ARCHIVED } from './love-is-blind-archive.js'
 
 const SEEN = 'rc_lib_popup_seen:'
 const istDay = (ms) => new Date(ms + 5.5 * 3600_000).toISOString().slice(0, 10)
@@ -150,6 +151,7 @@ export async function checkForLibPopup(state) {
 
 // The City repaints its card when the view changes (a pick, a reload).
 onLibChange(() => {
+  if (LIB_ARCHIVED) return // no card or map venue to keep in step
   const old = document.querySelector('.lib-city')
   if (old) { const next = libCityCard(); if (next) old.replaceWith(next) }
   // First load (or the event switched on/off): redraw the City so the map

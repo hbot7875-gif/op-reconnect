@@ -46,6 +46,7 @@ import { openVmaMission } from './vma.js'
 import { votingEventCard } from './voting-view.js'
 import { mamaLiveCityCard } from './mama-live-city.js'
 import { libCityCard, startLibCityClock, libMapVenue } from './love-is-blind-city.js'
+import { LIB_ARCHIVED, libArchiveButton } from './love-is-blind-archive.js'
 import { startCityClock } from './voting-city-clock.js'
 import { redZoneSheet, defuseResultSheet, defenderCommsSheet, getCommsSeen } from './bomb-sheet.js'
 import { paceLine } from './red-zone-details.js'
@@ -88,7 +89,8 @@ export function renderWorld(container, state) {
   // MAMA 2026 live voting (admin-set Upcoming / Live): the same compact
   // card shape as the voting entry below; it opens Mnet Plus.
   // LOVE IS BLIND? (Dec 3): the featured event card, first on the City.
-  const libCard = libCityCard()
+  // Archived: the card is gone (the archive is in the City ••• menu).
+  const libCard = LIB_ARCHIVED ? null : libCityCard()
   if (libCard) { wrap.appendChild(libCard); startLibCityClock() }
   const mamaCard = mamaLiveCityCard(state.mamaLive)
   if (mamaCard) wrap.appendChild(mamaCard)
@@ -386,7 +388,9 @@ function commandTools(state) {
     if (archive) archive.onclick = () => { hideOverlay(); openArirangRecelebrate() }
     const close = el('button', 'btn btn-ghost', 'Close')
     close.onclick = hideOverlay
-    sheet.append(share, find, suggest, ...(archive ? [archive] : []), close)
+    // IS LOVE BLIND? (Dec 3), archived: venue, result, debate rounds, Team GCs.
+    const libArchive = LIB_ARCHIVED ? libArchiveButton(hideOverlay) : null
+    sheet.append(share, find, suggest, ...(archive ? [archive] : []), ...(libArchive ? [libArchive] : []), close)
     showOverlay(sheet)
   }
   return button
@@ -499,7 +503,7 @@ function cityPlan(state) {
       arirangPartyIsCounting(),
     ] : [null, false, null, false, false]),
     { ...backupMapOpts(state), onRunArmy: () => openRunArmy(), runArmyNew: runArmyIsNew(), onGda: (origin) => goGda(origin),
-      ...(libMapVenue() ? { lib: libMapVenue() } : {}),
+      ...(!LIB_ARCHIVED && libMapVenue() ? { lib: libMapVenue() } : {}),
       ...(dj ? { onDjBooth: () => openPlaylistMaker() } : {}), ...(jiminRoom ? { birthdayIcon: '🌙', birthdayLabel: 'Jimin Day Party', birthdayAtTop: true } : {}),
       // MAMA 2026: on the map exactly while the server sends its summary
       // (recruiting → voting → verification → 48h of final result), then

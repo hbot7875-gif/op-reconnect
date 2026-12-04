@@ -306,6 +306,10 @@ export function teamPickOpen(cfg, now = Date.now()) {
 
 /** Where the day is: pre (before release) → tracking → finalizing (window
  *  over, waiting for late feeds and the owner) → final (owner approved). */
+/** The event is archived once its result is approved: everything stays
+ *  readable (results, debate history, Team GCs), nothing more is written. */
+export const libArchived = (cfg) => !!cfg?.resultApprovedAt
+
 export function eventPhase(cfg, now = Date.now()) {
   if (cfg.resultApprovedAt && now >= ms(cfg.trackingEndsAt)) return 'final'
   if (now < ms(cfg.releaseAt)) return 'pre'
