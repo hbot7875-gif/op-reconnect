@@ -9504,3 +9504,26 @@ select.rc-multi-native {
 /* Boot loader: shown after a slow load, with a Retry. */
 .loading-slow { margin: 14px 0 0; font-size: 13px; opacity: .8; text-align: center; }
 .loading-retry { margin-left: 6px; padding: 6px 14px; border-radius: 999px; border: 1px solid currentColor; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+
+/* Love Is Blind Special Era (daily Era Card): the per-mode goal line. */
+.era-tracks .lib-goal { margin: 12px 0 4px; font-family: var(--mono); font-size: 11.5px; color: var(--muted); }
+.era-tracks .lib-goal b { color: var(--text); }
+/* Jin Day + Love Is Blind popup: two soft tinted rows, no borders/glow.
+   Jin = pastel pink (his colour), Love Is Blind = muted lavender. */
+.special-eras-popup .sep-heading { text-align: center; margin: 4px 0 16px; letter-spacing: 1px; }
+.special-eras-popup .sep-era { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 14px; margin-bottom: 10px; }
+.special-eras-popup .sep-era.is-jin { --sep: #f4b6cc; background: rgba(244,182,204,.085); }
+.special-eras-popup .sep-era.is-lib { --sep: #bfb0e6; background: rgba(191,176,230,.085); }
+.special-eras-popup .sep-covers { flex: none; position: relative; width: 56px; height: 56px; }
+.special-eras-popup .sep-covers img { display: block; width: 56px; height: 56px; border-radius: 8px; object-fit: cover; background: rgba(255,255,255,.06); }
+.special-eras-popup .sep-covers.is-pair { width: 74px; }
+.special-eras-popup .sep-covers.is-pair img { position: absolute; top: 0; width: 50px; height: 50px; }
+.special-eras-popup .sep-covers.is-pair img:first-child { left: 0; top: 6px; }
+.special-eras-popup .sep-covers.is-pair img:last-child { left: 24px; box-shadow: -4px 0 10px rgba(0,0,0,.35); }
+.special-eras-popup .sep-copy { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.special-eras-popup .sep-copy b { color: var(--sep); font-family: var(--disp); font-size: 14px; font-weight: 700; line-height: 1.2; }
+.special-eras-popup .sep-copy span { color: var(--muted); font-size: 12.5px; line-height: 1.35; }
+.special-eras-popup .sep-copy em { align-self: flex-start; margin-top: 5px; padding: 3px 9px; border-radius: 999px; font-style: normal;
+  font-family: var(--mono); font-size: 10.5px; letter-spacing: .3px; color: var(--sep);
+  background: color-mix(in srgb, var(--sep) 14%, transparent); }
+.special-eras-popup .btn-primary { display: block; width: 100%; margin-top: 8px; }

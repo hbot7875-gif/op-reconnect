@@ -26,6 +26,10 @@ export const ERA_SYMBOLS = {
   golden: '<path class="d" d="M7 4h10l4 5.5L12 20 3 9.5Z"/><path d="M3 9.5h18"/><path d="M12 20 8.5 9.5 10 4M12 20l3.5-10.5L14 4"/>',
   // paired crescents: an understated muse / reflected-self mark
   muse: '<path class="d" d="M14.8 3.8A8.3 8.3 0 1 0 20.2 17a7 7 0 0 1-5.4-13.2Z"/><path d="M14.8 3.8A8.3 8.3 0 1 0 20.2 17a7 7 0 0 1-5.4-13.2Z"/><path d="M15.7 8.2c-1.8 1.2-2.6 3-2.3 5.3.2 1.6 1 2.9 2.3 3.8"/>',
+  // ringed planet with a small four-point star: Jin's Moon / echo
+  jin: '<circle class="d" cx="11" cy="13" r="5.5"/><circle cx="11" cy="13" r="5.5"/><path d="M3.2 16.4c-1.4-1.6 2.4-4.1 7.9-5.6s10.2-1.4 10.4.7c.1 1.1-1.4 2.3-3.9 3.4"/><path d="M18.5 3v4M16.5 5h4"/>',
+  // a heart behind a soft blindfold band
+  lib: '<path class="d" d="M12 20s-7.5-4.6-7.5-10.4A4.1 4.1 0 0 1 12 7.2a4.1 4.1 0 0 1 7.5 2.4C19.5 15.4 12 20 12 20Z"/><path d="M12 20s-7.5-4.6-7.5-10.4A4.1 4.1 0 0 1 12 7.2a4.1 4.1 0 0 1 7.5 2.4C19.5 15.4 12 20 12 20Z"/><path d="M2.5 11.2c3.2-1.4 6.3-1.6 9.5-1.6s6.3.2 9.5 1.6"/>',
 }
 
 // Unknown or future eras get a neutral disc rather than nothing.
@@ -35,6 +39,8 @@ export function eraSymbol(id) {
   const aliases = {
     'jk-golden-birthday-2026': 'golden',
     'jimin-muse-birthday-2026': 'muse',
+    'jin-echo-happy-birthday-2026': 'jin',
+    'lib-special': 'lib',
   }
   return `<svg viewBox="0 0 24 24" focusable="false" aria-hidden="true">${ERA_SYMBOLS[aliases[id] || id] || FALLBACK}</svg>`
 }

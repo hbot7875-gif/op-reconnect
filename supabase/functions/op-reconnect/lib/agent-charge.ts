@@ -20,6 +20,10 @@ import { countedArtistPlays } from './text.ts'
 import { ERA_CATALOG, allocateEraMatches, eraCatalogTrackDone, eraTrackTitle } from './era-timeline.ts'
 import { allocateTrackHits } from './era-match.js'
 import { logFeedEvent } from './feed.ts'
+import {
+  LIB_SPECIAL_ERA_ID, LIB_SPECIAL_END, LIB_SPECIAL_HOURS, LIB_SPECIAL_START, LIB_SPECIAL_XP,
+  isLibSpecialDay, libSpecialDayKey, libSpecialTarget, libStreamsInBucket,
+} from './lib-special-era.ts'
 import { BIRTHDAY_ERA_EVENTS, BIRTHDAY_LIGHTS_PER_TRACK, activeWeeklyBirthdayEras, birthdayTrackEntries, isWeeklyBirthdayEraId, isBirthdayEventDate, isBirthdayGiftClaimDate } from './birthday-eras.ts'
 
 export const HOURS_PER_CHARGE_CELL = 2
@@ -113,6 +117,10 @@ export interface EraCardView {
   // badge configured. Distinct from `done`/`total`, which track the base
   // 13/13 card.
   encoreProgress?: { done: number; total: number } | null
+  // Daily Special Era cards (Love Is Blind): done/total are today's streams
+  // against the agent's mode target; status 'used' = rewarded today.
+  daily?: boolean
+  mode?: string
 }
 
 export interface GoldenCornerView {
@@ -165,23 +173,27 @@ export type SerendipityRoomView = GoldenCornerView & {
  * all-time display. Completing every track inserts a ready inventory card;
  * charge is added only when the agent deliberately uses that card. A used
  * row remains for the week so the same streams cannot mint it repeatedly. */
-async function computeWeeklyEraCards(
-  supabase: SupabaseDB, content: GameContent, agentNo: string,
+export async function computeWeeklyEraCards(
+  supabase: SupabaseDB, content: GameContent, agentNo: string, mode?: string | null,
 ): Promise<{ eraCards: EraCardView[]; newlyLitEraIds: string[] }> {
   const currentKstDate = todayKst()
   const weekKey = kstWeekKey(currentKstDate)
   const weeklyEras = [...ERA_CATALOG, ...activeWeeklyBirthdayEras(currentKstDate)]
+  const libDayKey = libSpecialDayKey(currentKstDate)
 
-  const { data: rowsForWeek } = await supabase.from('rc_agent_lit_eras')
-    .select('era_id, lit_at, used_at').eq('agent_no', agentNo).eq('week_key', weekKey)
-  const stored = new Map((rowsForWeek || []).map((r: any) => [r.era_id, r]))
+  // One read for every claim row this view needs: this week's weekly cards,
+  // each birthday keepsake (week_key event:<date>) and today's Love Is Blind
+  // claim (week_key day:<date>). Previously one query plus one per birthday.
+  const claimKeys = [...new Set([weekKey, libDayKey, ...BIRTHDAY_ERA_EVENTS.map((event) => `event:${event.date}`)])]
+  const { data: claimRows } = await supabase.from('rc_agent_lit_eras')
+    .select('era_id, week_key, lit_at, used_at').eq('agent_no', agentNo).in('week_key', claimKeys)
+  const stored = new Map((claimRows || []).filter((r: any) => r.week_key === weekKey).map((r: any) => [r.era_id, r]))
   const birthdayRows = new Map<string, any>()
   for (const event of BIRTHDAY_ERA_EVENTS) {
-    const { data } = await supabase.from('rc_agent_lit_eras')
-      .select('era_id, lit_at, used_at').eq('agent_no', agentNo)
-      .eq('era_id', event.id).eq('week_key', `event:${event.date}`).maybeSingle()
+    const data = (claimRows || []).find((r: any) => r.era_id === event.id && r.week_key === `event:${event.date}`)
     if (data) birthdayRows.set(event.id, data)
   }
+  const libClaimRow = (claimRows || []).find((r: any) => r.era_id === LIB_SPECIAL_ERA_ID && r.week_key === libDayKey)
 
   // Monday of this KST week through today — the week's own activity only.
   const { data: rows } = await supabase.from('rc_daily_activity')
@@ -190,8 +202,10 @@ async function computeWeeklyEraCards(
   const overrides = trackArtistOverrides(content)
   const totals = new Map<string, number>()
   const birthdayTotalsByDate = new Map<string, Map<string, number>>()
+  let libStreamsToday = 0
   for (const row of rows || []) {
     const bucket = row.track_counts || {}
+    if (row.kst_date === currentKstDate) libStreamsToday = libStreamsInBucket(bucket)
     for (const key of Object.keys(bucket)) {
       const counted = countedArtistPlays(bucket[key]?.a, allow, key, overrides)
       if (counted) {
@@ -327,6 +341,44 @@ async function computeWeeklyEraCards(
         ? `+${event.rewardHours}h ARMY Bomb charge`
         : `${event.member} Birthday Badge · +${event.rewardHours}h ARMY Bomb charge`,
       encoreProgress,
+    })
+  }
+
+  // Love Is Blind Special Era: today's streams (already in `rows`) against
+  // the agent's mode target. rc_claim_lib_special_day is the real guard: one
+  // reward per agent per KST day, whatever the mode is now or later.
+  if (mode !== undefined && isLibSpecialDay(currentKstDate)) {
+    const target = libSpecialTarget(mode)
+    let libClaimed = !!libClaimRow
+    if (!libClaimed && libStreamsToday >= target) {
+      const { data, error } = await supabase.rpc('rc_claim_lib_special_day', {
+        p_agent_no: agentNo,
+        p_kst_date: currentKstDate,
+        p_start: LIB_SPECIAL_START,
+        p_end: LIB_SPECIAL_END,
+        p_xp: LIB_SPECIAL_XP,
+        p_hours: LIB_SPECIAL_HOURS,
+      })
+      if (error) console.error('Love Is Blind Special Era claim failed:', error.message)
+      libClaimed = !error && data === true
+      if (libClaimed) newlyLitEraIds.push(LIB_SPECIAL_ERA_ID)
+    }
+    const specials = eraCards.filter((card) => card.isSpecial).length
+    eraCards.splice(specials, 0, {
+      id: LIB_SPECIAL_ERA_ID,
+      name: 'Love Is Blind',
+      icon: '🙈',
+      description: 'Special Era · a new goal every day at 00:00 KST.',
+      albums: ['Love Is Blind'],
+      done: libClaimed ? target : Math.min(libStreamsToday, target),
+      total: target,
+      remaining: libClaimed ? 0 : Math.max(0, target - libStreamsToday),
+      status: libClaimed ? 'used' : 'dark',
+      tracks: [{ title: 'Love Is Blind', done: libClaimed }],
+      isSpecial: true,
+      daily: true,
+      mode: String(mode || 'easy'),
+      reward: `+${LIB_SPECIAL_XP} XP · full ARMY Bomb charge`,
     })
   }
   return { eraCards, newlyLitEraIds }
@@ -650,7 +702,7 @@ export async function getAgentChargeView(supabase: SupabaseDB, content: GameCont
   // Two reads of different tables, neither depending on the other.
   const [row, { data: player }] = await Promise.all([
     getOrCreateRow(supabase, agentNo),
-    supabase.from('rc_players').select('charge_cells, streak_freeze_charges').eq('agent_no', agentNo).maybeSingle(),
+    supabase.from('rc_players').select('charge_cells, streak_freeze_charges, mode').eq('agent_no', agentNo).maybeSingle(),
   ])
   let cells = player?.charge_cells || 0
   let freezes = player?.streak_freeze_charges || 0
@@ -694,7 +746,7 @@ export async function getAgentChargeView(supabase: SupabaseDB, content: GameCont
   // that row), Golden Corner reads its own tables. Start them now and
   // await them after the blackout logic, which itself stays sequential.
   const laterReads = Promise.all([
-    computeWeeklyEraCards(supabase, content, agentNo),
+    computeWeeklyEraCards(supabase, content, agentNo, player?.mode ?? null),
     lifetimeChargeCellsEarned(supabase, agentNo),
     bombFeedHealth(supabase, agentNo),
     computeGoldenCorner(supabase, content, agentNo),

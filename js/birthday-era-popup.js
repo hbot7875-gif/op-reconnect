@@ -32,9 +32,61 @@ export function birthdayPopupCopy(card) {
 }
 
 export function birthdayCompleteMessage(card) {
+  if (card?.daily) return `${card.name} done today · +20 XP and a full ARMY Bomb charge added.`
   if (card?.roomGift) return 'Birthday Era Complete · +10H ARMY Bomb charge added.'
   const badge = card?.member ? `the ${card.member} Birthday Badge` : 'the birthday badge'
   return `Birthday Era Complete · You unlocked ${badge} and earned +10H charge.`
+}
+
+/** Jin Day + Love Is Blind Special Era (Dec 4-10 2026 KST): one shared
+ *  popup in the site owner's words, shown once per agent. The Jin part only
+ *  while the Jin Birthday card is live and not done yet; the Love Is Blind
+ *  part while that daily card is sent. null when neither applies. */
+export const SPECIAL_ERAS_POPUP_ID = 'jin-day-lib-special-2026'
+export function specialErasPopup(state) {
+  const cards = state?.agentCharge?.eraCards
+  if (!Array.isArray(cards)) return null
+  const jin = cards.find((card) => card?.id === 'jin-echo-happy-birthday-2026' && card.status === 'dark') || null
+  const lib = cards.find((card) => card?.id === 'lib-special' && card.daily) || null
+  if (!jin && !lib) return null
+  const sections = []
+  if (jin) sections.push({
+    key: 'jin',
+    title: 'Jin Birthday Era',
+    body: 'Celebrate Jin with his music.',
+    reward: '+10H ARMY Bomb charge',
+    covers: [SPECIAL_ERA_COVERS.echo, SPECIAL_ERA_COVERS.happy],
+  })
+  if (lib) sections.push({
+    key: 'lib',
+    title: 'Love Is Blind — Special Era',
+    body: 'Complete your daily goal for the next 7 days.',
+    reward: '+20 XP · Full ARMY Bomb charge',
+    covers: [SPECIAL_ERA_COVERS.prankstar],
+  })
+  return { jin, lib, heading: jin ? 'HAPPY JIN DAY! 🎂' : 'SPECIAL ERA ♡', sections, action: 'CHECK ERA CARDS' }
+}
+
+const escHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
+
+/** One compact tinted row of the special-eras popup: covers, name, one
+ *  line, and the reward as a chip. A missing cover just leaves its slot. */
+export function specialEraSectionHtml(section) {
+  const covers = section.covers.map((c) =>
+    `<img src="${escHtml(c.src)}" alt="${escHtml(c.name)} cover" width="56" height="56" decoding="async" onerror="this.remove()">`).join('')
+  return `<section class="sep-era is-${escHtml(section.key)}">
+    <div class="sep-covers${section.covers.length > 1 ? ' is-pair' : ''}">${covers}</div>
+    <div class="sep-copy"><b>${escHtml(section.title)}</b><span>${escHtml(section.body)}</span><em>${escHtml(section.reward)}</em></div>
+  </section>`
+}
+
+// Official album artwork (Apple Music's artwork CDN, same images the stores
+// show). Size is part of the path: 160px covers the 56px slot at 2-3x.
+const mz = (path) => `https://is1-ssl.mzstatic.com/image/thumb/${path}/160x160bb.jpg`
+export const SPECIAL_ERA_COVERS = {
+  echo: { name: 'Echo', src: mz('Music221/v4/90/35/34/90353434-7681-fbf0-e425-8f0252f401d7/198704436611_Cover.jpg') },
+  happy: { name: 'Happy', src: mz('Music221/v4/c5/21/a1/c521a133-2a4d-05da-205f-19093c53cd55/198704169175_Cover.jpg') },
+  prankstar: { name: 'Prankstar', src: mz('Music211/v4/5b/7d/f8/5b7df8d8-091e-748c-f992-5994f9650738/FrontCoverImage_1.jpg') },
 }
 
 /** What the Jimin Day Gift holds, in display order. Before the claim it is

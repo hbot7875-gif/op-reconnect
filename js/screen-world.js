@@ -59,7 +59,7 @@ import { warmShareArtwork } from './share-scene-image.js'
 import { powerEraCards } from './era-card-display.js'
 import { eraSymbol } from './era-symbols.js'
 import { serendipityRoomArt } from './serendipity-room-scene.js'
-import { birthdayPopupCard, birthdayPopupCopy, birthdayPopupSeen, markBirthdayPopupSeen, birthdayGiftContents } from './birthday-era-popup.js'
+import { birthdayPopupCard, birthdayPopupCopy, birthdayPopupSeen, markBirthdayPopupSeen, birthdayGiftContents, specialErasPopup, specialEraSectionHtml, SPECIAL_ERAS_POPUP_ID } from './birthday-era-popup.js'
 import { getAgentNo } from './session.js'
 import { playlistMakerKnown, isPlaylistMaker, openPlaylistMaker } from './maker-shortcut.js'
 
@@ -306,7 +306,8 @@ function weeklyEraCards(state) {
   for (const e of cards) {
     const chip = el('button', `era-chip era-${e.status}${newly.has(e.id) ? ' just-lit' : ''}`)
     chip.type = 'button'
-    const status = e.status === 'lit' ? 'Ready · +10h'
+    const status = e.daily ? (e.status === 'used' ? 'Done today ✓' : `${e.done}/${e.total} today`)
+      : e.status === 'lit' ? 'Ready · +10h'
       : e.status === 'used' ? 'Used this week'
       : e.status === 'keepsake' ? 'Collected · 09.01'
       : `${e.done}/${e.total} · ${e.remaining} left`
@@ -1238,17 +1239,26 @@ function eraTimelineStrip(timeline) {
   return wrap
 }
 
+const LIB_MODE_LABELS = { exam: 'School/Exam', easy: 'Easy', steady: 'Steady', medium: 'Medium', hard: 'Hard' }
+
 function eraTracksSheet(e, personal = false) {
   const sheet = el('div', 'sheet era-tracks')
   sheet.appendChild(el('div', 'eyebrow', `${e.icon} ${esc(e.name)}`))
   if (e.description) sheet.appendChild(el('p', 'muted', esc(e.description)))
-  if (e.albums?.length) {
+  if (e.albums?.length && !e.daily) {
     sheet.appendChild(el('div', 'et-albums', `From: ${esc(e.albums.join(', '))}`))
   }
   sheet.appendChild(el('div', 'goal-line', `
-    <div class="pbar" style="flex:1" role="progressbar" aria-label="${esc(e.name)} tracks streamed" aria-valuemin="0" aria-valuemax="${e.total}" aria-valuenow="${Math.min(e.done, e.total)}"><div class="pfill${e.done >= e.total && e.total > 0 ? ' done' : ''}" style="width:${e.total ? Math.round((e.done / e.total) * 100) : 0}%"></div></div>
-    <span class="count">${e.done} / ${e.total} streamed</span>`))
-  sheet.appendChild(el('div', 'dim', personal
+    <div class="pbar" style="flex:1" role="progressbar" aria-label="${esc(e.name)} ${e.daily ? 'streams today' : 'tracks streamed'}" aria-valuemin="0" aria-valuemax="${e.total}" aria-valuenow="${Math.min(e.done, e.total)}"><div class="pfill${e.done >= e.total && e.total > 0 ? ' done' : ''}" style="width:${e.total ? Math.round((e.done / e.total) * 100) : 0}%"></div></div>
+    <span class="count">${e.done} / ${e.total} ${e.daily ? 'streams today' : 'streamed'}</span>`))
+  if (e.daily) {
+    sheet.appendChild(el('div', 'lib-goal', `Your mode: <b>${esc(LIB_MODE_LABELS[e.mode] || 'Easy')}</b> · ${e.total} ${esc(e.name)} streams a day`))
+  }
+  sheet.appendChild(el('div', 'dim', personal && e.daily
+    ? (e.status === 'used'
+      ? 'Done for today — +20 XP and a full ARMY Bomb charge added. A new goal opens at 00:00 KST.'
+      : `Stream ${esc(e.name)} today to reach your goal. Reward: +20 XP and a full ARMY Bomb charge. Resets at 00:00 KST.`)
+    : personal
     ? (e.isSpecial && e.roomGift
       ? (e.status === 'keepsake'
         ? 'Birthday card complete — your +10H charge is secured. Your streams also helped restore the shared room.'
@@ -1283,6 +1293,7 @@ function eraTracksSheet(e, personal = false) {
 export function checkForBirthdayEraPopup(state) {
   const agentNo = getAgentNo()
   if (!agentNo || !state?.joined) return
+  if (checkForSpecialErasPopup(state, agentNo)) return
   const card = birthdayPopupCard(state)
   if (!card) return
   let storage
@@ -1308,6 +1319,36 @@ export function checkForBirthdayEraPopup(state) {
   showOverlay(sheet)
 }
 
+
+/** Jin Day + Love Is Blind Special Era: one popup in place of the generic
+ *  birthday one (so nobody gets two). Same once-per-agent storage and
+ *  free-overlay rules. Returns true while it owns this event. */
+function checkForSpecialErasPopup(state, agentNo) {
+  const popup = specialErasPopup(state)
+  if (!popup) return false
+  let storage
+  try { storage = localStorage } catch (_) { return true }
+  if (birthdayPopupSeen(storage, agentNo, SPECIAL_ERAS_POPUP_ID)) return true
+  const overlay = document.getElementById('overlay')
+  if (overlay && !overlay.hidden) return true
+  markBirthdayPopupSeen(storage, agentNo, SPECIAL_ERAS_POPUP_ID)
+  if (popup.jin) markBirthdayPopupSeen(storage, agentNo, popup.jin.id)
+
+  const sheet = el('div', 'sheet special-eras-popup')
+  sheet.appendChild(el('h3', 'sep-heading', esc(popup.heading)))
+  for (const section of popup.sections) sheet.insertAdjacentHTML('beforeend', specialEraSectionHtml(section))
+  const check = el('button', 'btn btn-primary', esc(popup.action))
+  check.onclick = () => {
+    hideOverlay()
+    goWorld()
+    setTimeout(() => document.querySelector('.command-era-strip')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 250)
+  }
+  const later = el('button', 'btn btn-ghost', 'Not now')
+  later.onclick = hideOverlay
+  sheet.append(check, later)
+  showOverlay(sheet)
+  return true
+}
 
 /* ── The one thing the player is here to do ─────────────────────────────── */
 

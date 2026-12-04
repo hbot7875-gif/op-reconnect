@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { BIRTHDAY_ERA_EVENTS, activeWeeklyBirthdayEras, isWeeklyBirthdayEraId } from './birthday-eras.ts'
+import { BIRTHDAY_ERA_EVENTS, activeWeeklyBirthdayEras, isWeeklyBirthdayEraId, isBirthdayEventDate, birthdayTrackEntries } from './birthday-eras.ts'
 
 assert.equal(activeWeeklyBirthdayEras('2026-09-01').length, 0,
   'the reusable weekly card must not compete with the one-day keepsake')
@@ -37,4 +37,26 @@ assert.ok(muse.tracks.includes('Serendipity (Full Length Edition)'))
 assert.equal(muse.tracks.filter((title) => title === 'Closer Than This').length, 1,
   'Closer Than This is already on MUSE and must not become a duplicate slot')
 
-console.log('birthday-eras: 22 tests passed')
+const jin = BIRTHDAY_ERA_EVENTS.find((event) => event.id === 'jin-echo-happy-birthday-2026')
+assert.ok(jin, 'Jin’s birthday event should be configured')
+assert.equal(jin.badgeTemplateId, 'event_jin_birthday_2026')
+assert.equal(jin.rewardHours, 10)
+assert.equal(jin.roomGift, undefined, 'no shared room: the card pays badge + 10h like GOLDEN')
+assert.equal(isBirthdayEventDate(jin, '2026-12-03'), false)
+assert.equal(isBirthdayEventDate(jin, '2026-12-04'), true)
+assert.equal(isBirthdayEventDate(jin, '2026-12-05'), true, 'extended through Dec 5 KST')
+assert.equal(isBirthdayEventDate(jin, '2026-12-06'), false)
+assert.equal(jin.tracks.length, 17)
+// The keys the daily rollup actually wrote for these songs on Dec 2-3 2026.
+const liveKeys = ['dont say you love me', 'nothing without your love', 'loser', 'rope it', 'with the clouds',
+  'to me today', 'background', 'running wild', 'ill be there', 'another level', 'falling', 'i will come to you',
+  'heart on the window', 'yours', 'moon', 'abyss', 'super tuna']
+assert.deepEqual(birthdayTrackEntries(jin).map((entry) => entry.canonicalKey), liveKeys)
+assert.ok(!birthdayTrackEntries(jin).some((entry) => entry.keys.includes('yours instrumental')))
+assert.deepEqual(activeWeeklyBirthdayEras('2026-12-06').map((era) => era.id), ['golden', 'muse'])
+assert.deepEqual(activeWeeklyBirthdayEras('2026-12-07').map((era) => era.id), ['golden', 'muse', 'jin'],
+  'ECHO · HAPPY becomes a weekly Era Card from Monday Dec 7')
+assert.equal(jin.weeklyEra.name, 'ECHO · HAPPY')
+assert.equal(isWeeklyBirthdayEraId('jin-echo-happy-birthday-2026', '2026-12-07'), false)
+
+console.log('birthday-eras: 37 tests passed')

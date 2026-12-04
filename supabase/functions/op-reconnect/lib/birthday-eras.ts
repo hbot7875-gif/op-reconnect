@@ -53,6 +53,15 @@ export function birthdayTrackEntries(event: BirthdayEraEvent) {
 
 export const BIRTHDAY_LIGHTS_PER_TRACK = 2
 
+// Echo (2025) + Happy (2024) + four singles, in the site owner's order.
+const JIN_TRACKS = [
+  "Don't Say You Love Me", 'Nothing Without Your Love', 'Loser (feat. YENA)', 'Rope It',
+  'With the Clouds', 'To Me, Today', 'Background',
+  'Running Wild', "I'll Be There", 'Another Level', 'Falling', 'I will come to you',
+  'Heart on the Window (with WENDY)',
+  'Yours', 'Moon', 'Abyss', 'Super Tuna',
+]
+
 /**
  * Birthday Era Cards are intentionally data-driven. A future member birthday
  * needs one entry here (plus its badge artwork/template), not another copy of
@@ -139,6 +148,33 @@ export const BIRTHDAY_ERA_EVENTS: BirthdayEraEvent[] = [
         'Serendipity (Full Length Edition)',
       ],
       startsOn: '2026-10-19',
+    },
+  },
+  {
+    id: 'jin-echo-happy-birthday-2026',
+    date: '2026-12-04',
+    // Released late on Jin Day; extended one KST day (site owner's call,
+    // 2026-12-04). Dec 4 plays still count from the start.
+    dateEnd: '2026-12-05',
+    member: 'Jin',
+    cardName: 'Jin Birthday',
+    icon: '🐹',
+    description: 'Jin · December 4, 2026 birthday keepsake.',
+    albums: ['Echo', 'Happy', 'Yours', 'Moon', 'Abyss', 'Super Tuna'],
+    // Titles checked against live rc_daily_activity keys (Dec 2-3 2026):
+    // normKeyFull drops the trailing (feat./with) and apostrophes, so these
+    // read as e.g. "loser", "heart on the window", "dont say you love me".
+    tracks: JIN_TRACKS,
+    badgeTemplateId: 'event_jin_birthday_2026',
+    rewardHours: 10,
+    weeklyEra: {
+      id: 'jin',
+      name: 'ECHO · HAPPY',
+      icon: '🐹',
+      description: 'Jin’s Echo and Happy era.',
+      albums: ['Echo', 'Happy'],
+      tracks: JIN_TRACKS,
+      startsOn: '2026-12-07',
     },
   },
 ]

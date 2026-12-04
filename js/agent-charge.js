@@ -191,7 +191,9 @@ function paint(body, ac, focusEraId = null) {
     const item = el('div', `ac-era-card era-${card.status}${card.id === focusEraId ? ' is-focused' : ''}`)
     item.innerHTML = `
       <span class="aec-icon">${card.icon}</span>
-      <span class="aec-copy"><b>${esc(card.name)}</b><small>${card.status === 'lit' ? 'LIT · READY'
+      <span class="aec-copy"><b>${esc(card.name)}</b><small>${card.daily
+        ? (card.status === 'used' ? 'DONE TODAY · RESETS 00:00 KST' : `${card.done}/${card.total} STREAMS TODAY`)
+        : card.status === 'lit' ? 'LIT · READY'
         : card.status === 'used' ? 'USED · RESETS MONDAY'
         : card.status === 'keepsake' ? 'COLLECTED · PERMANENT'
         : `${card.done}/${card.total} TRACKS · ${card.remaining} LEFT`}</small></span>
