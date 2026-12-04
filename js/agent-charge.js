@@ -192,14 +192,14 @@ function paint(body, ac, focusEraId = null) {
     item.innerHTML = `
       <span class="aec-icon">${card.icon}</span>
       <span class="aec-copy"><b>${esc(card.name)}</b><small>${card.daily
-        ? (card.status === 'used' ? 'DONE TODAY · RESETS 00:00 KST' : `${card.done}/${card.total} STREAMS TODAY`)
+        ? (card.status === 'used' ? 'USED TODAY · RESETS 00:00 KST' : card.status === 'lit' ? 'READY · USE BEFORE 00:00 KST' : `${card.done}/${card.total} STREAMS TODAY`)
         : card.status === 'lit' ? 'LIT · READY'
         : card.status === 'used' ? 'USED · RESETS MONDAY'
         : card.status === 'keepsake' ? 'COLLECTED · PERMANENT'
         : `${card.done}/${card.total} TRACKS · ${card.remaining} LEFT`}</small></span>
     `
     if (card.status === 'lit') {
-      const use = el('button', 'aec-use', 'USE +10H')
+      const use = el('button', 'aec-use', card.daily ? 'USE · +20 XP' : 'USE +10H')
       use.type = 'button'
       use.onclick = async () => {
         use.disabled = true
@@ -219,10 +219,10 @@ function paint(body, ac, focusEraId = null) {
           stage.style.setProperty('--fuel', Math.max(0, Math.min(1, nextHours / 48)).toFixed(3))
           stage.querySelector('.ac-hours').textContent = fmtHours(nextHours)
           stage.querySelector('.ac-label').textContent = 'charged'
-          stage.querySelector('.ac-reward').textContent = '+10 HOURS'
+          stage.querySelector('.ac-reward').textContent = card.daily ? 'FULL CHARGE' : '+10 HOURS'
           item.classList.remove('era-lit', 'is-spending')
           item.classList.add('era-used')
-          item.querySelector('small').textContent = 'USED · RESETS MONDAY'
+          item.querySelector('small').textContent = card.daily ? 'USED TODAY · RESETS 00:00 KST' : 'USED · RESETS MONDAY'
           use.remove()
 
           const state = getState()
@@ -240,7 +240,7 @@ function paint(body, ac, focusEraId = null) {
 
         if (reducedMotion()) {
           landEra()
-          toast(`${card.name} powered the Bomb · +10h`)
+          toast(card.daily ? `${card.name} used · full charge + 20 XP` : `${card.name} powered the Bomb · +10h`)
           await loadAndPaint(body)
           return
         }
@@ -248,7 +248,7 @@ function paint(body, ac, focusEraId = null) {
         stage.classList.add('is-era-feeding')
         await wait(760)
         landEra()
-        toast(`${card.name} powered the Bomb · +10h`)
+        toast(card.daily ? `${card.name} used · full charge + 20 XP` : `${card.name} powered the Bomb · +10h`)
         await wait(720)
         await loadAndPaint(body)
       }

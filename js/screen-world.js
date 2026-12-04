@@ -298,7 +298,7 @@ function weeklyEraCards(state) {
   wrap.innerHTML = `
     <div class="era-strip-head">
       <span class="era-strip-label">Era Cards</span>
-      <span class="era-ready-count">${ready} ready · +10h each</span>
+      <span class="era-ready-count">${ready} ready${cards.some((e) => e.daily && e.status === 'lit') ? '' : ' · +10h each'}</span>
     </div>`
   // A wrapping grid, not a carousel: every card is visible at once. Each
   // card carries only its name and its state.
@@ -306,7 +306,7 @@ function weeklyEraCards(state) {
   for (const e of cards) {
     const chip = el('button', `era-chip era-${e.status}${newly.has(e.id) ? ' just-lit' : ''}`)
     chip.type = 'button'
-    const status = e.daily ? (e.status === 'used' ? 'Done today ✓' : `${e.done}/${e.total} today`)
+    const status = e.daily ? (e.status === 'used' ? 'Used today ✓' : e.status === 'lit' ? 'Ready · use today' : `${e.done}/${e.total} today`)
       : e.status === 'lit' ? 'Ready · +10h'
       : e.status === 'used' ? 'Used this week'
       : e.status === 'keepsake' ? 'Collected · 09.01'
@@ -1256,8 +1256,10 @@ function eraTracksSheet(e, personal = false) {
   }
   sheet.appendChild(el('div', 'dim', personal && e.daily
     ? (e.status === 'used'
-      ? 'Done for today — +20 XP and a full ARMY Bomb charge added. A new goal opens at 00:00 KST.'
-      : `Stream ${esc(e.name)} today to reach your goal. Reward: +20 XP and a full ARMY Bomb charge. Resets at 00:00 KST.`)
+      ? 'Used today — +20 XP and a full ARMY Bomb charge added. A new goal opens at 00:00 KST.'
+      : e.status === 'lit'
+      ? 'Goal reached — use this card today for +20 XP and a full ARMY Bomb charge. Unused, it expires at 00:00 KST.'
+      : `Stream ${esc(e.name)} today to reach your goal, then use the card for +20 XP and a full ARMY Bomb charge. Resets at 00:00 KST.`)
     : personal
     ? (e.isSpecial && e.roomGift
       ? (e.status === 'keepsake'
