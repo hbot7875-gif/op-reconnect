@@ -1701,7 +1701,7 @@ body.lv-immersive .lv-pv { z-index: 45; bottom: calc(12px + env(safe-area-inset-
    muted lavender + dusty pink (the venue's colours). Layout and texture are shared. */
 .sheet.lib-thanks { --lt-head: var(--ll-wine); --lt-accent: var(--ll-wine); --lt-rule: 80, 60, 40; --lt-btn: var(--ll-ink); }
 .sheet.lib-thanks--venue { --ll-paper: #f6e8ea; --ll-ink: #3a3141; --ll-ink-2: #6c5f71; --ll-lav: #8b77a6;
-  --lt-head: #806b9c; --lt-accent: #a35f78; --lt-rule: 128, 96, 132; --lt-btn: #7a6895; }
+  --lt-head: #806b9c; --lt-accent: #a35f78; --lt-total: #8a4560; --lt-rule: 128, 96, 132; --lt-btn: #7a6895; }
 .sheet.lib-thanks { position: relative; border-radius: 4px; max-height: calc(100dvh - 24px); overflow-y: auto; }
 /* No corner X: Close and See the archive are the way out. */
 .lib-thanks .sheet-x-bar { display: none; }
@@ -1719,7 +1719,10 @@ body.lv-immersive .lv-pv { z-index: 45; bottom: calc(12px + env(safe-area-inset-
 .lt-table tbody th { text-align: left; font: 500 13px/1.25 var(--lib-sans); color: var(--ll-ink-2); }
 .lt-table td { text-align: right; font: 500 13.5px/1.2 var(--lib-mono); color: var(--ll-ink); }
 .lt-table td:last-child { font-weight: 700; }
-.lt-row--total th, .lt-row--total td { padding-bottom: 9px; border-bottom: 1px solid rgba(var(--lt-rule), .34); color: var(--lt-accent); font-weight: 700; }
+.lt-row--total th, .lt-row--total td { padding-bottom: 9px; border-bottom: 1px solid rgba(var(--lt-rule), .34); color: var(--lt-total, var(--lt-accent)); font-weight: 700; }
+/* The headline number: the all-ARMY total. */
+.lt-row--total td:last-child { font-size: 15.5px; letter-spacing: -.03em; }
+@media (max-width: 360px) { .lt-row--total td:last-child { font-size: 14px; } }
 .lt-sign { margin: 12px 4px 0 0; text-align: right; font: 400 21px/1.2 var(--ll-hand); color: var(--lt-accent); transform: rotate(-2deg); }
 .lt-acts { display: flex; gap: 8px; justify-content: center; margin-top: 16px; }
 .lt-btn { min-height: 40px; padding: 9px 18px; border-radius: 999px; border: 1px solid var(--lt-btn); background: var(--lt-btn); color: var(--ll-paper);

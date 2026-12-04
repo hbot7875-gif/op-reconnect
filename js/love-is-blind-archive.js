@@ -24,7 +24,7 @@ const mark = (agentNo) => { try { localStorage.setItem(KEY + agentNo, '1') } cat
 
 /** The letter itself (also used by the preview page). */
 /** 'classic' (cream + burgundy) or 'venue' (blush + lavender / dusty pink). */
-export const LETTER_PALETTE = 'classic'
+export const LETTER_PALETTE = 'venue'
 
 export function libThanksSheet({ onArchive, palette = LETTER_PALETTE } = {}) {
   const sheet = el('div', `sheet lib-thanks${palette === 'venue' ? ' lib-thanks--venue' : ''}`)
