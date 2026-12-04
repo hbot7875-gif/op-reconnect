@@ -24,7 +24,7 @@ test('letter rows: streams per song per side + all ARMY; total = the four songs'
 })
 
 test('provisional until approved, then final', () => {
-  assert.equal(thanksStatus({ final: false }), 'Final recount pending')
+  assert.equal(thanksStatus({ final: false }), '')
   assert.equal(thanksStatus({ final: true }), 'Final count')
   assert.match(thanksTableHtml({ rows: thanksRows(tally) }), /Total streams<\/th><td>13<\/td><td>12<\/td><td>27<\/td>/)
 })

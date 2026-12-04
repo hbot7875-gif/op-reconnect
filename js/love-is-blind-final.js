@@ -14,8 +14,9 @@ export const LIB_LETTER_TEAMS = Object.freeze({
 const fmt = (n) => Number(n || 0).toLocaleString('en-US')
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 
-/** The line under the heading: provisional until the result is approved. */
-export const thanksStatus = (d) => (d?.final ? 'Final count' : 'Final recount pending')
+/** The line under the heading: "Final count" once the result is approved;
+ *  nothing before then. */
+export const thanksStatus = (d) => (d?.final ? 'Final count' : '')
 
 /** Pure: the letter's table markup from getLibThanks's rows. */
 export function thanksTableHtml(d, t = LIB_LETTER_TEAMS) {

@@ -48,7 +48,7 @@ export function libThanksSheet(data, { onArchive, palette = LETTER_PALETTE } = {
       <p class="lt-dear" id="lt-dear">Dear ARMY,</p>
       <p class="lt-line">Thank you for joining our Love Is Blind streaming party! ♡</p>
       <h2 class="lt-head">LOOK WHAT WE ACHIEVED TOGETHER</h2>
-      <p class="lt-status${data?.final ? ' is-final' : ''}">${thanksStatus(data)}</p>
+      ${thanksStatus(data) ? `<p class="lt-status is-final">${thanksStatus(data)}</p>` : ''}
       ${thanksTableHtml(data)}
       <p class="lt-sign">With love, HT ♡</p>
       <div class="lt-acts">
@@ -79,6 +79,13 @@ let tries = 0
  *  Agents who have seen it never get it again. */
 export function checkForLibThanks(state, now = Date.now()) {
   const agentNo = getAgentNo()
+  // ?letter in the address shows it again (e.g. for an agent who has seen it).
+  let again = false
+  try { again = new URLSearchParams(location.search).has('letter') } catch { /* no address */ }
+  if (again && agentNo && state?.joined && !pending && getScreen()?.name === 'world') {
+    try { const u = new URL(location.href); u.searchParams.delete('letter'); history.replaceState(history.state, '', u) } catch { /* keep the address */ }
+    try { localStorage.removeItem(KEY + agentNo) } catch { /* no storage */ }
+  }
   if (!LIB_ARCHIVED || pending || tries >= 2 || !agentNo || !state?.joined || now >= SHOW_UNTIL || seen(agentNo)) return false
   if (getScreen()?.name !== 'world') return false
   const busy = () => { const o = document.getElementById('overlay'); return !!o && !o.hidden }
