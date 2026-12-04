@@ -52,7 +52,7 @@ export function specialErasPopup(state) {
   const sections = []
   if (jin) sections.push({
     key: 'jin',
-    title: 'Jin Birthday Era',
+    title: 'Jin Birthday Era Card',
     body: 'Celebrate Jin with his music.',
     reward: '+10H ARMY Bomb charge',
     covers: [SPECIAL_ERA_COVERS.echo, SPECIAL_ERA_COVERS.happy],

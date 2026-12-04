@@ -108,7 +108,7 @@ test('the combined popup uses the owner\'s words and replaces the generic birthd
   const both = specialErasPopup({ agentCharge: { eraCards: [jinCard, libCard] } })
   assert.equal(both.heading, 'HAPPY JIN DAY! 🎂')
   assert.deepEqual(both.sections.map((s) => [s.key, s.title, s.body, s.reward]), [
-    ['jin', 'Jin Birthday Era', 'Celebrate Jin with his music.', '+10H ARMY Bomb charge'],
+    ['jin', 'Jin Birthday Era Card', 'Celebrate Jin with his music.', '+10H ARMY Bomb charge'],
     ['lib', 'Love Is Blind — Special Era', 'Complete your daily goal for the next 7 days.', '+20 XP · Full ARMY Bomb charge'],
   ])
   assert.deepEqual(both.sections.map((s) => s.covers.map((c) => c.name)), [['Echo', 'Happy'], ['Prankstar']])
