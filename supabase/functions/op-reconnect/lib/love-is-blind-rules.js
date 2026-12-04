@@ -285,6 +285,7 @@ export function libConfig(raw) {
       minLibPlays: int(v.invite?.minLibPlays, d.invite.minLibPlays, 0, 100),
     },
     resultApprovedAt: ISO_OK(v.resultApprovedAt) ? new Date(v.resultApprovedAt).toISOString() : null,
+    archivedAt: ISO_OK(v.archivedAt) ? new Date(v.archivedAt).toISOString() : null,
     ambition: d.ambition,
     theme: libTheme(v.theme),
     photos: libPhotos(v.photos),
@@ -306,9 +307,31 @@ export function teamPickOpen(cfg, now = Date.now()) {
 
 /** Where the day is: pre (before release) → tracking → finalizing (window
  *  over, waiting for late feeds and the owner) → final (owner approved). */
-/** The event is archived once its result is approved: everything stays
- *  readable (results, debate history, Team GCs), nothing more is written. */
-export const libArchived = (cfg) => !!cfg?.resultApprovedAt
+/** The event is archived (archivedAt set by the owner, or the result
+ *  approved): everything stays readable (results, debate history, Team
+ *  GCs), no player writes anything more. Counting is separate: the tally
+ *  keeps running until the result is approved. */
+export const libArchived = (cfg) => !!(cfg?.archivedAt || cfg?.resultApprovedAt)
+
+const SONG_ROWS = Object.freeze([['lib', 'Love Is Blind'], ['wildflower', 'Wild Flower'], ['haegeum', 'Haegeum'], ['killin', "Killin' It Girl"]])
+/** The thank-you letter's table from the tally rows (rc_lib_tally): counted
+ *  STREAMS per song (never points), per side and for all ARMY (with or
+ *  without a side). First row is the total of the four songs. */
+export function thanksRows(tally) {
+  const sum = { love: {}, people: {}, all: {} }
+  for (const [id] of SONG_ROWS) for (const k of Object.keys(sum)) sum[k][id] = 0
+  for (const t of tally || []) {
+    const counts = { lib: count(t.lib), wildflower: count(t.by_track?.wildflower), haegeum: count(t.by_track?.haegeum), killin: count(t.by_track?.killin) }
+    for (const [id] of SONG_ROWS) {
+      sum.all[id] += counts[id]
+      if (t.team === 'love' || t.team === 'people') sum[t.team][id] += counts[id]
+    }
+  }
+  const songs = SONG_ROWS.map(([id, label]) => ({ id, label, love: sum.love[id], people: sum.people[id], all: sum.all[id] }))
+  const total = { id: 'total', label: 'Total streams', love: 0, people: 0, all: 0 }
+  for (const r of songs) { total.love += r.love; total.people += r.people; total.all += r.all }
+  return [total, ...songs]
+}
 
 export function eventPhase(cfg, now = Date.now()) {
   if (cfg.resultApprovedAt && now >= ms(cfg.trackingEndsAt)) return 'final'

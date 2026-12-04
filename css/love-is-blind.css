@@ -1711,6 +1711,8 @@ body.lv-immersive .lv-pv { z-index: 45; bottom: calc(12px + env(safe-area-inset-
 .lt-dear { margin: 12px 0 4px; text-align: left; font: 400 23px/1.3 var(--ll-hand); color: var(--ll-ink); }
 .lt-line { margin: 0 0 14px; text-align: left; font: 500 16.5px/1.35 var(--lib-serif); color: var(--ll-ink-2); }
 .lt-head { margin: 0 0 8px; font: 600 11px/1.4 var(--lib-sans); letter-spacing: .18em; color: var(--lt-head); }
+.lt-status { margin: -4px 0 8px; font: 500 10.5px/1.35 var(--lib-sans); letter-spacing: .03em; color: var(--ll-ink-2); }
+.lt-status.is-final { color: var(--lt-head); font-weight: 600; letter-spacing: .12em; text-transform: uppercase; }
 .lt-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums; }
 .lt-table th, .lt-table td { padding: 7px 2px; border-bottom: 1px solid rgba(var(--lt-rule), .16); }
 .lt-table thead th { vertical-align: bottom; font: 400 15px/1 var(--lib-serif); color: var(--ll-ink); }

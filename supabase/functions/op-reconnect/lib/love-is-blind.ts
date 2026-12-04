@@ -6,7 +6,7 @@ import type { SupabaseDB } from './config.ts'
 import { throttle } from './auth.ts'
 import { resolveEquippedBadges } from './badge-profile.ts'
 import { createLibService } from './love-is-blind-service.js'
-import { LIB_CONFIG_KEY, libConfig, libArchived } from './love-is-blind-rules.js'
+import { LIB_CONFIG_KEY, libConfig, libArchived, thanksRows } from './love-is-blind-rules.js'
 import { CLOSER_SQL_OR } from './love-is-blind-closer.js'
 import { cachedJson } from './cache.ts'
 import { isPlaylistMaker } from './playlist-vault.ts'
@@ -652,6 +652,21 @@ export async function getLibPublic(sb: SupabaseDB) {
   const result = r.result ? { approvedAt: r.result.approvedAt, winner: r.result.winner, scores: r.result.scores, rounds: r.result.rounds, streaming: { combined: r.result.streaming?.combined || null } } : null
   return { success: true, enabled: true, serverNow: r.serverNow, phase: r.phase, countdown: r.countdown, pickOpen: r.pickOpen, config: r.config, teams: null, streaming: st, result }
 }
+// The thank-you letter's counts (the archive's cover): streams per song per
+// side and for all ARMY, straight from the running tally, so they follow
+// every 5-minute recount until the result is approved, then stay frozen
+// (the tally stops at approval). `final` says which. Team totals only: no
+// agent appears. One shared copy a minute for everyone.
+export async function getLibThanks(sb: SupabaseDB) {
+  const v = await cachedJson(sb, 'lib_thanks', 60_000, async () => {
+    const store = makeStore(sb)
+    const [raw, tally, sync] = await Promise.all([store.config(), store.allTally(), store.sync()])
+    const cfg = libConfig(raw)
+    return { final: !!cfg.resultApprovedAt, countedAt: cfg.resultApprovedAt || sync?.last_ok_at || null, rows: thanksRows(tally) }
+  })
+  return { success: true, ...v }
+}
+
 // Debate viewers: reading the debate feed checks the agent in under its own
 // presence id (the venue's check-in table, watching left empty, so no Watch
 // Party credit). At most once a minute per agent per function instance, and

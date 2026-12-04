@@ -14,7 +14,7 @@
 
 import {
   libConfig, LIB_DEFAULTS, LIB_TEAMS, teamById, CHOICE_SECONDS, choiceInTime, teamPickOpen,
-  eventPhase, countdownOf, roundsAt, newInviteCode, cleanInviteCode, invitePoints,
+  eventPhase, libArchived, countdownOf, roundsAt, newInviteCode, cleanInviteCode, invitePoints,
   checkChoeaedolName, checkRefCode, normSearch, SEARCH_MIN, SEARCH_LIMIT, CHOICE_GRACE_MS } from './love-is-blind-rules.js'
 import { createLibLive } from './love-is-blind-live.js'
 import { createLibResults } from './love-is-blind-results.js'
@@ -122,7 +122,7 @@ export function createLibService(store, clock = () => Date.now()) {
       serverNow: new Date(now).toISOString(),
       phase,
       // Result approved: a read-only record (no chats, picks or check-ins).
-      archived: phase === 'final',
+      archived: libArchived(cfg),
       countdown: countdownOf(cfg, now),
       pickOpen: teamPickOpen(cfg, now),
       popup: cfg.popup,
@@ -427,6 +427,7 @@ export function createLibService(store, clock = () => Date.now()) {
     const value = {}
     for (const k of ADMIN_KEYS) value[k] = clean[k]
     if (saved.resultApprovedAt) value.resultApprovedAt = saved.resultApprovedAt
+    if (saved.archivedAt) value.archivedAt = saved.archivedAt
     await store.saveConfig(value)
     if (value.playlists?.length) await quietly(() => party.logPlaylists())
     await store.audit('admin', 'config_changed', { keys: Object.keys(patch).filter((k) => ADMIN_KEYS.includes(k)) })

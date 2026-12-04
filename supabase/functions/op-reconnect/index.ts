@@ -85,7 +85,7 @@ import { settleCollectionXp } from './lib/collectible-settle.ts'
 import { getWarLeaderboard, markWarUnlockSeen, markWarUnlockAction } from './lib/war-of-cards.ts'
 import {
   getLibEvent, getLibPublic, libStartChoice, libChooseTeam, libSetChoeaedol, libSetRefCode, libSetPhoto, libFriendSearch, libFriendMark, adminLibOverview, adminLibConfig, adminLibInvite,
-  getLibChat, sendLibChat, reactLibChat, reportLibChat, getGdaMe, libPickWord, libAutoAssign, getLibParty, getLibRanks, getLibTeam, libSetSocials, getLibTeamHub, getLibInvites, pingLibPresence, getLibTeamUnread, getLibTeamChat, sendLibTeamChat, reactLibTeamChat, reportLibTeamChat, adminLibVetoWord, adminLibResults, adminLibApprove, adminLibWithdraw, cronLibTally, adminLibRunTally, adminLibChat, adminLibModerate, adminLibMute, adminLibRoom, adminLibStreaming, addLibPlaylist, removeLibPlaylist, lookupLibPlaylist, adminLibPlaylists, adminLibRemovePlaylist,
+  getLibChat, getLibThanks, sendLibChat, reactLibChat, reportLibChat, getGdaMe, libPickWord, libAutoAssign, getLibParty, getLibRanks, getLibTeam, libSetSocials, getLibTeamHub, getLibInvites, pingLibPresence, getLibTeamUnread, getLibTeamChat, sendLibTeamChat, reactLibTeamChat, reportLibTeamChat, adminLibVetoWord, adminLibResults, adminLibApprove, adminLibWithdraw, cronLibTally, adminLibRunTally, adminLibChat, adminLibModerate, adminLibMute, adminLibRoom, adminLibStreaming, addLibPlaylist, removeLibPlaylist, lookupLibPlaylist, adminLibPlaylists, adminLibRemovePlaylist,
 } from './lib/love-is-blind.ts'
 import { submitHelpRequest, getMyHelpRequests, helpInbox, helpReply } from './lib/help.ts'
 import { getDistrictContributions } from './lib/district-contributions.ts'
@@ -347,6 +347,7 @@ const ROUTES: Record<string, Route> = {
   getLibTeamHub: { auth: 'agent', handler: (sb, p) => getLibTeamHub(sb, p) },
   getLibInvites: { auth: 'agent', handler: (sb, p) => getLibInvites(sb, p) },
   pingLibPresence: { auth: 'agent', handler: (sb, p) => pingLibPresence(sb, p) },
+  getLibThanks: { auth: 'agent', handler: (sb) => getLibThanks(sb) },
   getLibTeamUnread: { auth: 'agent', handler: (sb, p) => getLibTeamUnread(sb, p) },
   addLibPlaylist: { auth: 'agent', handler: (sb, p) => addLibPlaylist(sb, p) },
   removeLibPlaylist: { auth: 'agent', handler: (sb, p) => removeLibPlaylist(sb, p) },
