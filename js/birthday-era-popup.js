@@ -59,7 +59,7 @@ export function specialErasPopup(state) {
   })
   if (lib) sections.push({
     key: 'lib',
-    title: 'Love Is Blind — Special Era',
+    title: 'Love Is Blind — Special Era Card',
     body: 'Complete your daily goal for the next 7 days.',
     reward: '+20 XP · Full ARMY Bomb charge',
     covers: [SPECIAL_ERA_COVERS.prankstar],
