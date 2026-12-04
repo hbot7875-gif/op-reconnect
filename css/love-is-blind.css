@@ -1727,6 +1727,8 @@ body.lv-immersive .lv-pv { z-index: 45; bottom: calc(12px + env(safe-area-inset-
 /* The headline number: the all-ARMY total. */
 .lt-row--total td:last-child { font-size: 15.5px; letter-spacing: -.03em; }
 @media (max-width: 360px) { .lt-row--total td:last-child { font-size: 14px; } }
+.lt-table .lt-row--agents th, .lt-table .lt-row--agents td { padding-top: 9px; border-top: 1px solid rgba(var(--lt-rule), .34); border-bottom: 0; }
+.lt-table .lt-row--agents td { color: var(--lt-head, var(--ll-ink)); font-weight: 700; }
 .lt-sign { margin: 12px 4px 0 0; text-align: right; font: 400 21px/1.2 var(--ll-hand); color: var(--lt-accent); transform: rotate(-2deg); }
 .lt-acts { display: flex; gap: 8px; justify-content: center; margin-top: 16px; }
 .lt-btn { min-height: 40px; padding: 9px 18px; border-radius: 999px; border: 1px solid var(--lt-btn); background: var(--lt-btn); color: var(--ll-paper);

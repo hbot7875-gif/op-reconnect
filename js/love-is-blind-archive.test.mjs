@@ -6,6 +6,7 @@ import { LIB_ARCHIVED, thanksTableHtml, thanksStatus } from './love-is-blind-fin
 import { libArchived, libConfig, thanksRows } from '../supabase/functions/op-reconnect/lib/love-is-blind-rules.js'
 
 const tally = [
+  { team: 'love', lib: 0, by_track: { lib: 0, wildflower: 0, haegeum: 0, killin: 0 } },
   { team: 'love', lib: 10, points: 999, by_track: { lib: 10, wildflower: 2, haegeum: 1, killin: 0 } },
   { team: 'people', lib: 4, points: 999, by_track: { lib: 4, wildflower: 0, haegeum: 3, killin: 5 } },
   { team: null, lib: 1, points: 999, by_track: { lib: 1, wildflower: 1, haegeum: 0, killin: 0 } },
@@ -14,8 +15,11 @@ const tally = [
 test('the archive is on', () => { assert.equal(LIB_ARCHIVED, true) })
 
 test('letter rows: streams per song per side + all ARMY; total = the four songs', () => {
-  const [total, ...songs] = thanksRows(tally)
-  assert.deepEqual(songs.map((r) => r.id), ['lib', 'wildflower', 'haegeum', 'killin'])
+  const rows = thanksRows(tally)
+  const [total, ...songs] = rows.slice(0, -1)
+  assert.deepEqual(rows.map((r) => r.id), ['total', 'lib', 'wildflower', 'haegeum', 'killin', 'agents'])
+  // head count: agents with at least one stream (the zero-stream member doesn't count)
+  assert.deepEqual(rows.at(-1), { id: 'agents', label: 'ARMYs who streamed', love: 1, people: 1, all: 3 })
   assert.deepEqual(songs[0], { id: 'lib', label: 'Love Is Blind', love: 10, people: 4, all: 15 })
   assert.deepEqual(songs[3], { id: 'killin', label: "Killin' It Girl", love: 0, people: 5, all: 5 })
   assert.deepEqual(total, { id: 'total', label: 'Total streams', love: 13, people: 12, all: 27 })

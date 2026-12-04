@@ -316,7 +316,8 @@ export const libArchived = (cfg) => !!(cfg?.archivedAt || cfg?.resultApprovedAt)
 const SONG_ROWS = Object.freeze([['lib', 'Love Is Blind'], ['wildflower', 'Wild Flower'], ['haegeum', 'Haegeum'], ['killin', "Killin' It Girl"]])
 /** The thank-you letter's table from the tally rows (rc_lib_tally): counted
  *  STREAMS per song (never points), per side and for all ARMY (with or
- *  without a side). First row is the total of the four songs. */
+ *  without a side). First row is the total of the four songs; last row is
+ *  the number of agents who streamed (a head count, not streams). */
 export function thanksRows(tally) {
   const sum = { love: {}, people: {}, all: {} }
   for (const [id] of SONG_ROWS) for (const k of Object.keys(sum)) sum[k][id] = 0
@@ -330,7 +331,16 @@ export function thanksRows(tally) {
   const songs = SONG_ROWS.map(([id, label]) => ({ id, label, love: sum.love[id], people: sum.people[id], all: sum.all[id] }))
   const total = { id: 'total', label: 'Total streams', love: 0, people: 0, all: 0 }
   for (const r of songs) { total.love += r.love; total.people += r.people; total.all += r.all }
-  return [total, ...songs]
+  // Last row: how many agents streamed at least one of the four songs (a
+  // head count, not streams; agents without a side count in All ARMY only).
+  const agents = { id: 'agents', label: 'ARMYs who streamed', love: 0, people: 0, all: 0 }
+  for (const t of tally || []) {
+    const n = count(t.lib) + count(t.by_track?.wildflower) + count(t.by_track?.haegeum) + count(t.by_track?.killin)
+    if (n <= 0) continue
+    agents.all++
+    if (t.team === 'love' || t.team === 'people') agents[t.team]++
+  }
+  return [total, ...songs, agents]
 }
 
 export function eventPhase(cfg, now = Date.now()) {
