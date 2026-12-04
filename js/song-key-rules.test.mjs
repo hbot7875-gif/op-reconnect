@@ -63,6 +63,12 @@ const CORPUS = [
   '? (Interlude)',
   '?',
   '(Online Love)',
+  'Blood Sweat & Tears (Japanese Version)',
+  'mic drop (japanese version)',
+  'Spring Day (Japanese Ver.)',
+  'Jump -Japanese Ver.- (Japanese Ver.)',
+  'FAKE LOVE (Japanese Version / Remix)',
+  'Japanese Apricot Flower Taryeong',
   '️',
   '',
   '   ',
@@ -87,7 +93,20 @@ test('a song titled with symbols alone gets a key instead of being skipped', () 
   assert.notEqual(beNormKeyFull('? (Interlude)'), beNormKeyFull('Interlude : Showtime'))
   assert.equal(beNormKeyFull('️'), '')
   // Titles that already had a key keep exactly the same one.
-  for (const s of CORPUS) if (beNormalizeKey(beStripVersionSuffix(s))) assert.equal(beNormKeyFull(s), beNormalizeKey(beStripVersionSuffix(s)), s)
+  for (const s of CORPUS) if (beNormalizeKey(beStripVersionSuffix(s)) && !/\(japanese ver/i.test(s)) assert.equal(beNormKeyFull(s), beNormalizeKey(beStripVersionSuffix(s)), s)
+})
+
+test('a "(Japanese Version)" play keys like the Japanese song, never the Korean one', () => {
+  // FACE YOURSELF / MOTS7 Journey slots stayed empty because this spelling
+  // keyed as the Korean original (2026-12-04).
+  assert.equal(beNormKeyFull('Blood Sweat & Tears (Japanese Version)'), beNormKeyFull('Blood Sweat & Tears - Japanese ver.'))
+  assert.notEqual(beNormKeyFull('Blood Sweat & Tears (Japanese Version)'), beNormKeyFull('Blood Sweat & Tears'))
+  assert.equal(beNormKeyFull('mic drop (japanese version)'), 'mic drop japanese ver')
+  assert.equal(beNormKeyFull('Spring Day (Japanese Ver.)'), 'spring day japanese ver')
+  assert.equal(beNormKeyFull('Jump -Japanese Ver.- (Japanese Ver.)'), 'jump japanese ver', 'never doubled')
+  // Only a bracket that says just that; a remix keeps today's key.
+  assert.equal(beNormKeyFull('FAKE LOVE (Japanese Version / Remix)'), 'fake love')
+  assert.equal(beNormKeyFull('Japanese Apricot Flower Taryeong'), 'japanese apricot flower taryeong')
 })
 
 test('the mismatches that were losing goal songs now resolve together', () => {

@@ -47,12 +47,27 @@ export function stripVersionSuffix(s) {
   return result
 }
 
+// The Japanese re-recordings are separate songs. Spotify names some of them
+// "Blood Sweat & Tears (Japanese Version)", others "DNA - Japanese ver.", and
+// stripping the bracket used to turn the first spelling into the KOREAN
+// song's key ("blood sweat tears"): the Japanese album slot never filled and
+// the Korean goal got the play instead (FACE YOURSELF, MOTS7 Journey,
+// 2026-12-04). A bracket that says only "Japanese Version" / "Japanese Ver."
+// now keys like the dash spelling ("blood sweat tears japanese ver").
+// Anything else in that bracket ("Japanese Version / Remix") is left alone.
+const JAPANESE_VERSION_BRACKET = /[([（【]\s*japanese\s+ver(?:sion|s?\.)?\s*[)\]）】]/i
+function japaneseVersionBracket(s, base) {
+  const tail = String(s || '').trim().slice(String(base || '').length)
+  return JAPANESE_VERSION_BRACKET.test(tail)
+}
+
 /** Canonical bucket key for a raw track name. A title of symbols alone
  *  ("= (Equal Sign)", "? (Interlude)") keys on those symbols; a title that
  *  is only a bracket falls back to its words — see text.ts. */
 export function normKeyFull(s) {
   const base = stripVersionSuffix(s)
   const key = normalizeKey(base)
+  if (key && japaneseVersionBracket(s, base) && !/\bjapanese ver(sion)?\b/.test(key)) return `${key} japanese ver`
   if (key || !s) return key
   const symbols = String(base || '').normalize('NFKC').replace(/[\s​-‍⁠︀-️]/gu, '')
   return symbols || normalizeKey(s)
