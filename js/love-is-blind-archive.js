@@ -23,8 +23,11 @@ const seen = (agentNo) => { try { return !!localStorage.getItem(KEY + agentNo) }
 const mark = (agentNo) => { try { localStorage.setItem(KEY + agentNo, '1') } catch { /* shown once this session anyway */ } }
 
 /** The letter itself (also used by the preview page). */
-export function libThanksSheet({ onArchive } = {}) {
-  const sheet = el('div', 'sheet lib-thanks')
+/** 'classic' (cream + burgundy) or 'venue' (blush + lavender / dusty pink). */
+export const LETTER_PALETTE = 'classic'
+
+export function libThanksSheet({ onArchive, palette = LETTER_PALETTE } = {}) {
+  const sheet = el('div', `sheet lib-thanks${palette === 'venue' ? ' lib-thanks--venue' : ''}`)
   sheet.setAttribute('aria-labelledby', 'lt-dear')
   sheet.innerHTML = `
     <div class="lt-paper">
