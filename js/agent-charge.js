@@ -199,7 +199,7 @@ function paint(body, ac, focusEraId = null) {
         : `${card.done}/${card.total} TRACKS · ${card.remaining} LEFT`}</small></span>
     `
     if (card.status === 'lit') {
-      const use = el('button', 'aec-use', card.daily ? 'USE · +20 XP' : 'USE +10H')
+      const use = el('button', 'aec-use', card.daily ? 'USE · FULL CHARGE' : 'USE +10H')
       use.type = 'button'
       use.onclick = async () => {
         use.disabled = true
@@ -240,7 +240,7 @@ function paint(body, ac, focusEraId = null) {
 
         if (reducedMotion()) {
           landEra()
-          toast(card.daily ? `${card.name} used · full charge + 20 XP` : `${card.name} powered the Bomb · +10h`)
+          toast(card.daily ? `${card.name} used · full ARMY Bomb charge` : `${card.name} powered the Bomb · +10h`)
           await loadAndPaint(body)
           return
         }
@@ -248,7 +248,7 @@ function paint(body, ac, focusEraId = null) {
         stage.classList.add('is-era-feeding')
         await wait(760)
         landEra()
-        toast(card.daily ? `${card.name} used · full charge + 20 XP` : `${card.name} powered the Bomb · +10h`)
+        toast(card.daily ? `${card.name} used · full ARMY Bomb charge` : `${card.name} powered the Bomb · +10h`)
         await wait(720)
         await loadAndPaint(body)
       }

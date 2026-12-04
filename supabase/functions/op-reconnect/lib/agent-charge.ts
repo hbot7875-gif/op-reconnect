@@ -21,7 +21,7 @@ import { ERA_CATALOG, allocateEraMatches, eraCatalogTrackDone, eraTrackTitle } f
 import { allocateTrackHits } from './era-match.js'
 import { logFeedEvent } from './feed.ts'
 import {
-  LIB_SPECIAL_ERA_ID, LIB_SPECIAL_END, LIB_SPECIAL_HOURS, LIB_SPECIAL_START, LIB_SPECIAL_XP,
+  LIB_SPECIAL_ERA_ID, LIB_SPECIAL_XP_MARKER, LIB_SPECIAL_END, LIB_SPECIAL_HOURS, LIB_SPECIAL_START, LIB_SPECIAL_XP,
   isLibSpecialDay, libSpecialDayKey, libSpecialTarget, libStreamsInBucket,
 } from './lib-special-era.ts'
 import { BIRTHDAY_ERA_EVENTS, BIRTHDAY_LIGHTS_PER_TRACK, activeWeeklyBirthdayEras, birthdayTrackEntries, isWeeklyBirthdayEraId, isBirthdayEventDate, isBirthdayGiftClaimDate } from './birthday-eras.ts'
@@ -194,6 +194,7 @@ export async function computeWeeklyEraCards(
     if (data) birthdayRows.set(event.id, data)
   }
   const libClaimRow = (claimRows || []).find((r: any) => r.era_id === LIB_SPECIAL_ERA_ID && r.week_key === libDayKey)
+  const libXpRow = (claimRows || []).find((r: any) => r.era_id === LIB_SPECIAL_XP_MARKER && r.week_key === libDayKey)
 
   // Monday of this KST week through today — the week's own activity only.
   const { data: rows } = await supabase.from('rc_daily_activity')
@@ -345,14 +346,28 @@ export async function computeWeeklyEraCards(
   }
 
   // Love Is Blind Special Era: today's streams (already in `rows`) against
-  // the agent's mode target. Reaching it only makes the card ready ('lit');
-  // nothing is paid until the agent taps Use (useLitEra -> useLibSpecialEra)
-  // the same KST day. An unused ready card simply expires at 00:00 KST: the
-  // next day's count starts again from 0.
+  // the agent's mode target. Reaching it credits +20 XP at once (one marker
+  // row per agent per KST day, then the ledger's own per-day dedup key) and
+  // makes the card ready ('lit'). The full charge is paid only when the
+  // agent taps Use (useLitEra -> useLibSpecialEra) the same KST day; an
+  // unused ready card expires at 00:00 KST, when the count starts from 0.
   if (mode !== undefined && isLibSpecialDay(currentKstDate)) {
     const target = libSpecialTarget(mode)
     const libClaimed = !!libClaimRow
-    const libReady = !libClaimed && libStreamsToday >= target
+    const goalMet = libStreamsToday >= target
+    if (goalMet && !libXpRow) {
+      const { data: marker, error: markerError } = await supabase.from('rc_agent_lit_eras')
+        .insert({ agent_no: agentNo, era_id: LIB_SPECIAL_XP_MARKER, week_key: libDayKey, used_at: new Date().toISOString() })
+        .select('era_id').maybeSingle()
+      if (!markerError && marker) {
+        await supabase.from('rc_xp_ledger').upsert({
+          agent_no: agentNo, amount: LIB_SPECIAL_XP, source: 'lib_special_era',
+          dedup_key: `lib-special:${agentNo}:${currentKstDate}`, meta: { kstDate: currentKstDate },
+        }, { onConflict: 'dedup_key', ignoreDuplicates: true })
+        if (!libClaimed) newlyLitEraIds.push(LIB_SPECIAL_ERA_ID)
+      }
+    }
+    const libReady = !libClaimed && goalMet
     const specials = eraCards.filter((card) => card.isSpecial).length
     eraCards.splice(specials, 0, {
       id: LIB_SPECIAL_ERA_ID,
@@ -808,9 +823,11 @@ export async function getAgentChargeView(supabase: SupabaseDB, content: GameCont
 /** Consume one ready weekly Era Card for emergency power. The database RPC
  * marks it used and extends charge in one transaction, preventing double
  * spends from two taps or devices. */
-/** Use today's ready Love Is Blind Special Era Card. The server recounts
- *  today's streams against the agent's current mode before paying, and
- *  rc_claim_lib_special_day pays at most once per agent per KST day. */
+/** Use today's ready Love Is Blind Special Era Card: the full charge. The
+ *  server recounts today's streams against the agent's current mode first,
+ *  and rc_claim_lib_special_day pays at most once per agent per KST day. Its
+ *  +XP insert shares the per-day dedup key with the automatic credit, so it
+ *  never pays the 20 XP a second time. */
 async function useLibSpecialEra(supabase: SupabaseDB, agentNo: string) {
   const today = todayKst()
   if (!isLibSpecialDay(today)) return { success: false, error: 'era_card_not_ready' }
@@ -826,7 +843,7 @@ async function useLibSpecialEra(supabase: SupabaseDB, agentNo: string) {
   if (error) return { success: false, error: error.message }
   if (data !== true) return { success: false, error: 'era_card_not_ready' }
   const { data: charge } = await supabase.from('rc_agent_charge').select('charged_until').eq('agent_no', agentNo).maybeSingle()
-  return { success: true, eraId: LIB_SPECIAL_ERA_ID, xpAdded: LIB_SPECIAL_XP, fullCharge: true, chargedUntil: charge?.charged_until || null }
+  return { success: true, eraId: LIB_SPECIAL_ERA_ID, fullCharge: true, chargedUntil: charge?.charged_until || null }
 }
 
 export async function useLitEra(supabase: SupabaseDB, content: GameContent, agentNo: string, eraId: string) {

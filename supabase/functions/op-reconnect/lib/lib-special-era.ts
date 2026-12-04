@@ -8,6 +8,9 @@
 // and pays through rc_claim_lib_special_day, which is the duplicate guard.
 
 export const LIB_SPECIAL_ERA_ID = 'lib-special'
+// rc_agent_lit_eras row (week_key day:<date>) marking today's automatic
+// +20 XP as credited, so a poll never writes it twice.
+export const LIB_SPECIAL_XP_MARKER = 'lib-special-xp'
 export const LIB_SPECIAL_START = '2026-12-04'
 export const LIB_SPECIAL_END = '2026-12-10'
 export const LIB_SPECIAL_XP = 20

@@ -32,7 +32,7 @@ export function birthdayPopupCopy(card) {
 }
 
 export function birthdayCompleteMessage(card) {
-  if (card?.daily) return `${card.name} done today · +20 XP and a full ARMY Bomb charge added.`
+  if (card?.daily) return `${card.name} goal reached · +20 XP added. Use the card today for a full ARMY Bomb charge.`
   if (card?.roomGift) return 'Birthday Era Complete · +10H ARMY Bomb charge added.'
   const badge = card?.member ? `the ${card.member} Birthday Badge` : 'the birthday badge'
   return `Birthday Era Complete · You unlocked ${badge} and earned +10H charge.`

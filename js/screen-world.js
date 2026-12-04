@@ -1258,8 +1258,8 @@ function eraTracksSheet(e, personal = false) {
     ? (e.status === 'used'
       ? 'Used today — +20 XP and a full ARMY Bomb charge added. A new goal opens at 00:00 KST.'
       : e.status === 'lit'
-      ? 'Goal reached — use this card today for +20 XP and a full ARMY Bomb charge. Unused, it expires at 00:00 KST.'
-      : `Stream ${esc(e.name)} today to reach your goal, then use the card for +20 XP and a full ARMY Bomb charge. Resets at 00:00 KST.`)
+      ? 'Goal reached — +20 XP added. Use this card today for a full ARMY Bomb charge. Unused, it expires at 00:00 KST.'
+      : `Stream ${esc(e.name)} today to reach your goal: +20 XP right away, then use the card for a full ARMY Bomb charge. Resets at 00:00 KST.`)
     : personal
     ? (e.isSpecial && e.roomGift
       ? (e.status === 'keepsake'

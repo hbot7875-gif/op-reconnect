@@ -24,7 +24,17 @@ function fakeDb(tables, rpcResult = () => true) {
         rows() { return (tables[table] || []).filter((r) => filters.every((f) => f(r))) },
         maybeSingle() { return Promise.resolve({ data: builder.rows()[0] || null }) },
         then(resolve) { resolve({ data: builder.rows() }) },
-        insert(row) { (tables[table] ||= []).push(row); return { select: () => ({ maybeSingle: () => Promise.resolve({ data: row, error: null }) }) } },
+        insert(row) {
+          const rows = (tables[table] ||= [])
+          const dup = table === 'rc_agent_lit_eras' && rows.some((r) => r.agent_no === row.agent_no && r.era_id === row.era_id && r.week_key === row.week_key)
+          if (!dup) rows.push(row)
+          return { select: () => ({ maybeSingle: () => Promise.resolve(dup ? { data: null, error: { code: '23505' } } : { data: row, error: null }) }) }
+        },
+        upsert(row, opts) {
+          const rows = (tables[table] ||= [])
+          if (!rows.some((r) => r[opts.onConflict] === row[opts.onConflict])) rows.push(row)
+          return Promise.resolve({ data: null, error: null })
+        },
       }
       return builder
     },
@@ -45,7 +55,8 @@ const at = (iso, fn) => async () => {
 }
 
 test('Jin Day: card + Love Is Blind daily, claim rows read in ONE query', at('2026-12-04T09:00:00Z', async () => {
-  const db = fakeDb({ rc_daily_activity: [day('2026-12-04', 45, 17)], rc_agent_lit_eras: [] })
+  const tables = { rc_daily_activity: [day('2026-12-04', 45, 18)], rc_agent_lit_eras: [], rc_xp_ledger: [] }
+  const db = fakeDb(tables)
   const { eraCards, newlyLitEraIds } = await computeWeeklyEraCards(db, content, 'A1', 'hard')
   assert.equal(db.reads.filter((t) => t === 'rc_agent_lit_eras').length, 1, 'weekly + birthday + daily claim rows: one read')
   assert.deepEqual(eraCards.slice(0, 2).map((c) => c.id), ['jin-echo-happy-birthday-2026', 'lib-special'])
@@ -54,8 +65,16 @@ test('Jin Day: card + Love Is Blind daily, claim rows read in ONE query', at('20
   assert.equal(birthday.args.p_reward_hours, 10)
   assert.equal(birthday.args.p_event_date_end, '2026-12-05')
   assert.equal(db.calls.some((c) => c.name === 'rc_claim_lib_special_day'), false,
-    'reaching the goal pays nothing by itself: the agent must use the card')
-  assert.deepEqual(newlyLitEraIds.filter((id) => id !== 'golden'), ['jin-echo-happy-birthday-2026'])
+    'reaching the goal pays no charge by itself: the agent must use the card')
+  assert.deepEqual(tables.rc_xp_ledger.map((r) => [r.amount, r.dedup_key]), [[20, 'lib-special:A1:2026-12-04']],
+    '+20 XP is credited automatically when the goal is reached')
+  assert.deepEqual(newlyLitEraIds.filter((id) => id !== 'golden'), ['jin-echo-happy-birthday-2026', 'lib-special'])
+  // Next polls the same day: no second XP write, no second toast.
+  const again = await computeWeeklyEraCards(db, content, 'A1', 'exam')
+  assert.equal(tables.rc_xp_ledger.length, 1)
+  assert.equal(tables.rc_agent_lit_eras.filter((r) => r.era_id === 'lib-special-xp').length, 1)
+  assert.equal(again.newlyLitEraIds.includes('lib-special'), false)
+  assert.equal(again.eraCards.find((c) => c.id === 'lib-special').status, 'lit')
   const card = eraCards.find((c) => c.id === 'lib-special')
   assert.equal(card.status, 'lit', 'goal reached: ready to use today')
   assert.equal(card.daily, true)
@@ -120,7 +139,7 @@ test('the combined popup uses the owner\'s words and replaces the generic birthd
   assert.equal(libOnly.heading, 'SPECIAL ERA ♡')
   assert.equal(specialErasPopup({ agentCharge: { eraCards: [] } }), null)
   assert.equal(birthdayPopupCard({ agentCharge: { eraCards: [libCard] } }), null, 'the daily card is not a birthday card')
-  assert.equal(birthdayCompleteMessage({ daily: true, name: 'Love Is Blind' }), 'Love Is Blind done today · +20 XP and a full ARMY Bomb charge added.')
+  assert.equal(birthdayCompleteMessage({ daily: true, name: 'Love Is Blind' }), 'Love Is Blind goal reached · +20 XP added. Use the card today for a full ARMY Bomb charge.')
   assert.equal(birthdayCompleteMessage({ member: 'Jin' }), 'Birthday Era Complete · You unlocked the Jin Birthday Badge and earned +10H charge.')
 })
 
@@ -134,7 +153,7 @@ test('Use pays once, only after the goal, only today', at('2026-12-04T09:00:00Z'
   const db = fakeDb(tables, (name) => { if (name !== 'rc_claim_lib_special_day' || paid) return false; paid = true; return true })
   const first = await useLitEra(db, content, 'A1', 'lib-special')
   assert.equal(first.success, true)
-  assert.equal(first.xpAdded, 20)
+  assert.equal(first.fullCharge, true)
   assert.deepEqual(db.calls.find((c) => c.name === 'rc_claim_lib_special_day').args,
     { p_agent_no: 'A1', p_kst_date: '2026-12-04', p_start: '2026-12-04', p_end: '2026-12-10', p_xp: 20, p_hours: 48 })
   const again = await useLitEra(db, content, 'A1', 'lib-special')
