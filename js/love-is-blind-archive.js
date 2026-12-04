@@ -33,7 +33,6 @@ export function libThanksSheet({ onArchive } = {}) {
       <p class="lt-line">Thank you for joining our Love Is Blind streaming party! ♡</p>
       <h2 class="lt-head">LOOK WHAT WE ACHIEVED TOGETHER</h2>
       ${thanksTableHtml()}
-      <p class="lt-fine">Verified streams in the first-day window. All ARMY includes ARMY who streamed without picking a side.</p>
       <p class="lt-sign">With love, HT ♡</p>
       <div class="lt-acts">
         <button type="button" class="lt-btn lt-btn--ghost" data-lt="close">Close</button>
