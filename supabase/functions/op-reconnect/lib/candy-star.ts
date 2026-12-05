@@ -44,7 +44,7 @@ import {
   hasHeavyFocusConflict, isAllowedCustomCombo, mergeGoalAlbums,
   isOptionalTransitionTrack, preferFreshTracks, trackIdentityTokens, goalAlbumGaps,
 } from './candy-star-planner.js'
-import { publicSharedTracks } from './reconnect-shared-tracks.js'
+import { reconnectGuide } from './candy-reconnect-guide.js'
 import { libEventGoals } from './candy-event-goals.js'
 import { LIB_CONFIG_KEY } from './love-is-blind-rules.js'
 
@@ -520,26 +520,6 @@ const ALPACA_QUICK_PLAYS = 4
 const ALPACA_QUICK_MINUTES = 180
 const ALPACA_MAX_TOTAL_PLAYS = 120
 
-/** Short, player-safe description of a ReConnect goal for playlist makers.
- *  Puzzle prompts/answers deliberately stay out of this payload; only shared
- *  streaming requirements can affect how somebody builds a playlist. */
-function reconnectGuide(goal: any) {
-  const cfg = goal.config || {}
-  const shared = cfg.sharedTrack || null
-  return {
-    id: goal.id,
-    label: goal.label,
-    variant: goal.variant,
-    requiredAgents: Number(cfg.requiredAgents) || null,
-    sharedTrack: shared ? {
-      label: String(shared.label || goal.label),
-      target: Number(shared.target) || null,
-    } : null,
-    // Several pooled tracks: how many, and their names unless the quest
-    // hides them — a playlist maker must not be the one who spoils it.
-    sharedTracks: publicSharedTracks(cfg),
-  }
-}
 
 // Match goal labels/aliases to the catalog once on the server. The client
 // then gets a reliable Use-in-builder button even when a display label and

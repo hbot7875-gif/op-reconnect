@@ -140,9 +140,20 @@ function candyGoalGuideMarkup() {
 
 function candyReconnectGuideText(goal) {
   const agents = goal.requiredAgents ? `${goal.requiredAgents} agents` : 'Team mission';
+  if (goal.eraCards) {
+    const n = goal.eraCards.perMember;
+    return `${agents} · complete ${n} different Era Card${n === 1 ? '' : 's'} each`;
+  }
   if (goal.sharedTrack) {
     const target = goal.sharedTrack.target ? ` · ${goal.sharedTrack.target} streams together` : '';
-    return `${agents} · ${goal.sharedTrack.label}${target}`;
+    // A second step after the shared song: War of Cards games or ciphers.
+    const games = goal.warOfCards?.gamesEach;
+    const then = games
+      ? ` · then ${games} War of Cards game${games === 1 ? '' : 's'} each`
+      : goal.ciphers
+        ? ` · then crack ${goal.ciphers} cipher${goal.ciphers === 1 ? '' : 's'} together`
+        : '';
+    return `${agents} · ${goal.sharedTrack.label}${target}${then}`;
   }
   if (goal.checklist) {
     return `${agents} · each person streams all ${goal.checklist.tracks?.length || 0} tracks solo`;
