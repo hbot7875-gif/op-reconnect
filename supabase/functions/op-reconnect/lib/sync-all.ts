@@ -14,8 +14,10 @@
 import type { SupabaseDB } from './config.ts'
 import { sweepStorageDeletions } from './proof-retention.ts'
 import { sweepHelpScreenshots } from './help.ts'
-import { loadContent, limits } from './config.ts'
+import { loadContent, limits, trackArtistOverrides } from './config.ts'
+import { todayKst } from './kst.ts'
 import { ensureDailyRollups } from './derive.ts'
+import { settleSweepDays } from './side-missions.ts'
 import type { GoalXpScope } from './derive.ts'
 import { fetchStreamRows, resolvedAgentStreamSource } from './streams.ts'
 import type { AgentSourceRow, StreamFetchResult } from './streams.ts'
@@ -303,6 +305,7 @@ async function syncPlayers(supabase: SupabaseDB, part: { slice: number; slices: 
 
   let synced = 0
   const errors: { agentNo: string; error: string }[] = []
+  const sweepSettled: { agentNo: string; date: string; outcome: string; taken: number }[] = []
 
   for (let i = 0; i < players.length; i += BATCH_SIZE) {
     const batch = players.slice(i, i + BATCH_SIZE)
@@ -314,8 +317,21 @@ async function syncPlayers(supabase: SupabaseDB, part: { slice: number; slices: 
           ? Number(player.boost_multiplier) || 1
           : 1
         const goalXpScope = scopeByNo.get(player.agent_no) || null
-        await ensureDailyRollups(supabase, agent, player, content, personalBoostMult, goalXpScope)
+        const rows = await ensureDailyRollups(supabase, agent, player, content, personalBoostMult, goalXpScope)
         synced++
+        // Signal Sweep missed-day deductions settle here and only here: the
+        // rows are already in memory, so this adds no reads, and app opens
+        // never settle anything. A failure is logged and retried next hour.
+        try {
+          const settled = await settleSweepDays(supabase, content.config, player.agent_no, rows as any, todayKst(),
+            content.config.bts_artists || [], trackArtistOverrides(content))
+          for (const r of settled) {
+            if (r.outcome.startsWith('error:')) errors.push({ agentNo: player.agent_no, error: `sweep ${r.date} ${r.outcome}` })
+            else sweepSettled.push({ agentNo: player.agent_no, ...r })
+          }
+        } catch (e) {
+          errors.push({ agentNo: player.agent_no, error: `sweep settle: ${e instanceof Error ? e.message : String(e)}` })
+        }
       } catch (e) {
         errors.push({ agentNo: player.agent_no, error: e instanceof Error ? e.message : String(e) })
       }
@@ -326,5 +342,5 @@ async function syncPlayers(supabase: SupabaseDB, part: { slice: number; slices: 
   // Capped, not truncated silently — a scheduled job's log is the only
   // place anyone will ever see this, so the first failures (usually the
   // same handful of broken sources) matter more than an exhaustive list.
-  return { success: true, total: players.length, synced, failed: errors.length, errors: errors.slice(0, 20), skippedRetired: retired.size, slice: part }
+  return { success: true, total: players.length, synced, failed: errors.length, errors: errors.slice(0, 20), skippedRetired: retired.size, slice: part, sweepSettled }
 }

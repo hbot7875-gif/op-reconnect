@@ -510,3 +510,38 @@ test('property: nothing ingest stores is a copy in the eyes of counting (randomi
     assert.equal(bad, 0, `trial ${trial}: ${bad} stored rows are copies`)
   }
 })
+
+// ── Signal Sweep: late plays that complete a settled missed day ──────────
+async function sweepFixture({ settled, lateTrack }) {
+  const f = await reopenedFixture()
+  const row = f.db.tables.rc_daily_activity[0]
+  row.track_counts = { 'wild flower': { n: 1 }, haegeum: { n: 1 }, 'killin it girl': { n: 1 } }
+  row.raw_streams = 3
+  row.sweep_settled = settled
+  const at = (h) => f.fromTs + h * 3600
+  const p = (h, name) => ({ agent_no: 'AGENT900', track_name: name, artist_name: 'BTS', album_name: null, listened_at: at(h), source: 'webhook', source_client: null })
+  f.db.tables.rc_scrobbles = [p(8, 'Wild Flower'), p(9, 'Haegeum'), p(10, "Killin' It Girl"), p(23, lateTrack)]
+  const calls = []
+  f.db.rpc = async (name, args) => { calls.push([name, args]); return { data: 0, error: null } }
+  return { ...f, calls }
+}
+
+test('Signal Sweep: late SWIM completing a settled missed day asks for the refund once', async () => {
+  const { ensureDailyRollups } = await import('./derive.ts')
+  const { db, agent, player, content, day, calls } = await sweepFixture({ settled: true, lateTrack: 'SWIM' })
+  await ensureDailyRollups(db, agent, player, content)
+  assert.deepEqual(calls.filter((c) => c[0] === 'rc_refund_sweep_day'), [['rc_refund_sweep_day', { p_agent_no: 'AGENT900', p_kst_date: day }]])
+  // Nothing new on the next sync: no second request (and the SQL refunds once anyway).
+  await ensureDailyRollups(db, agent, player, content)
+  assert.equal(calls.filter((c) => c[0] === 'rc_refund_sweep_day').length, 1)
+})
+
+test('Signal Sweep: no refund when the late play does not complete the day, or the day was never settled', async () => {
+  const { ensureDailyRollups } = await import('./derive.ts')
+  const a = await sweepFixture({ settled: true, lateTrack: 'Butter' })
+  await ensureDailyRollups(a.db, a.agent, a.player, a.content)
+  assert.equal(a.calls.filter((c) => c[0] === 'rc_refund_sweep_day').length, 0)
+  const b = await sweepFixture({ settled: false, lateTrack: 'SWIM' })
+  await ensureDailyRollups(b.db, b.agent, b.player, b.content)
+  assert.equal(b.calls.filter((c) => c[0] === 'rc_refund_sweep_day').length, 0)
+})

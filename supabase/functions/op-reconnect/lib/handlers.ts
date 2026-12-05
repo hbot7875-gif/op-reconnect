@@ -7,7 +7,7 @@ import { socialPhase, noticeCurrent } from './social-identity-rules.js'
 import type { GameContent, SupabaseDB, DistrictRow } from './config.ts'
 import { loadContent, rankFor, xpRules, restorationDays, streamsPerXpFor, PERSONAL_COUNT_CAP, trackArtistOverrides } from './config.ts'
 import { ensureDailyRollups, computeStreak, awardStreakBadges, totalXp, spendableXp, goalXpCountForDate } from './derive.ts'
-import { awardDailySideMissionXp, awardWeeklySideMissionXp, buildSideMissions } from './side-missions.ts'
+import { awardDailySideMissionXp, awardWeeklySideMissionXp, buildSideMissions, sweepDeductionConfig, sweepDeductionView } from './side-missions.ts'
 import { albumForState } from './album.ts'
 import { runAmiTesterForState } from './run-ami.ts'
 import { normalizeMamaLive } from './mama-live-rules.js'
@@ -206,7 +206,12 @@ async function buildState(supabase: SupabaseDB, content: GameContent, agent: any
   // `allowlist` is this function's own bts_artists list (above); Signal
   // Sweep's SWIM track is artist-guarded against it — see side-missions.ts's
   // countTrack. The other three tracks ignore both arguments entirely.
-  const sideMissions = buildSideMissions(rollups, today, allowlist, trackArtistOverrides(content))
+  // The missed-day deduction shown in Signal Sweep follows today's locked
+  // mode (the rollup row's, as settlement will) — config and rows already
+  // in hand, no extra read.
+  const sweepDeduction = sweepDeductionView(sweepDeductionConfig(content.config),
+    (rollups.find((r: any) => String(r.kst_date) === today) as any)?.mode || player.mode, today)
+  const sideMissions = buildSideMissions(rollups, today, allowlist, trackArtistOverrides(content), sweepDeduction)
   await awardDailySideMissionXp(supabase, player.agent_no, today, sideMissions)
   await awardWeeklySideMissionXp(supabase, player.agent_no, sideMissions)
   // The Album (album.ts): finishing today's Signal Sweep also brings one

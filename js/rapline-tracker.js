@@ -23,24 +23,11 @@
 import { el, esc, showOverlay, hideOverlay } from './state.js'
 import { call } from './api.js'
 import { RAPLINE_STALE_DAYS } from '../supabase/functions/op-reconnect/lib/rapline-rules.js'
+import { COVERS } from './spotify-covers.js'
 
 const REFRESH_MS = 10 * 60 * 1000
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const DAY_MS = 86_400_000
-
-// Spotify's own cover thumbnails (oEmbed thumbnail_url), 64px and 300px
-// variants of the same image. A cover that fails to load falls back to a
-// lettered tile; nothing else depends on it.
-const COVERS = {
-  '1AZjCZSGEjlxUufFQwSszF': 'fa60e8a8d5ca09efc6098175',
-  '4bjN59DRXFRxBE1g5ne6B1': 'fa9247b68471b82d2125651e',
-  '2GzwtXPlI0gZEOS6xFOZ2j': 'a4b6673a8dd10d67163dbfc1',
-  '27xkOIER6uDLKALIelHylZ': '89228504f700641956e29f5d',
-  '4g5eopb54XIaV2ciooY3St': 'ba4fa604f046ff824331f4f4',
-  '2HRgqmZQC0MC7GeNuDIXHN': '741fd4807f442af3f7359316',
-  '7tI8dRuH2Yc6RuoTjxo4dU': 'f02c451189a709b9a952aaec',
-  '0SftJDguUa1F5SsQwwkLw4': '8e504c5aedaae49a73ed4963',
-}
 
 let cache = { tracker: null, failed: false, at: 0, pending: null }
 

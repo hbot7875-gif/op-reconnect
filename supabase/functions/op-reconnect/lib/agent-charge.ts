@@ -691,9 +691,12 @@ async function bombFeedHealth(supabase: SupabaseDB, agentNo: string): Promise<{ 
  *  wallet of 19 — precisely the contradiction this display exists to remove.
  *  A counter that lives on the player, not on rows that get deleted, cannot
  *  drift from the wallet either way. */
-async function lifetimeChargeCellsEarned(supabase: SupabaseDB, agentNo: string): Promise<number> {
-  const { data } = await supabase.from('rc_players').select('lifetime_charge_cells').eq('agent_no', agentNo).maybeSingle()
-  return data?.lifetime_charge_cells || 0
+async function lifetimeChargeCellsEarned(supabase: SupabaseDB, agentNo: string): Promise<{ earned: number; deducted: number }> {
+  // sweep_cells_deducted: Signal Sweep missed-day deductions net of refunds
+  // (rc_settle_sweep_day / rc_refund_sweep_day). They leave the wallet too,
+  // but were never fed to the Bomb, so "fed so far" leaves them out.
+  const { data } = await supabase.from('rc_players').select('lifetime_charge_cells, sweep_cells_deducted').eq('agent_no', agentNo).maybeSingle()
+  return { earned: data?.lifetime_charge_cells || 0, deducted: data?.sweep_cells_deducted || 0 }
 }
 
 /**
@@ -797,7 +800,8 @@ export async function getAgentChargeView(supabase: SupabaseDB, content: GameCont
     await supabase.from('rc_agent_charge').update({ blackout_started_at: null, soft_reset_at: null, full_reset_at: null }).eq('agent_no', agentNo)
   }
 
-  const [weekly, earned, feedHealth, goldenCorner, serendipityRoom] = await laterReads
+  const [weekly, lifetime, feedHealth, goldenCorner, serendipityRoom] = await laterReads
+  const earned = lifetime.earned
   const deletionWarning = feedHealth && feedHealth.daysSinceFeed >= 7 && feedHealth.daysLeft > 0
     ? { daysInactive: feedHealth.daysSinceFeed, daysLeft: feedHealth.daysLeft }
     : null
@@ -808,7 +812,7 @@ export async function getAgentChargeView(supabase: SupabaseDB, content: GameCont
     autoFeed: row.auto_feed,
     chargeCells: cells,
     chargeCellsEarned: earned,
-    chargeCellsSpent: Math.max(0, earned - cells),
+    chargeCellsSpent: Math.max(0, earned - cells - lifetime.deducted),
     litEras: weekly.eraCards.filter((e) => e.status === 'lit').map((e) => e.id),
     eraCards: weekly.eraCards,
     newlyLitEraIds: weekly.newlyLitEraIds,

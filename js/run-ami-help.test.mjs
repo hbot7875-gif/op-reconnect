@@ -86,7 +86,9 @@ test('players are told how to collect covers wherever they meet them', () => {
   // Signal Sweep, where covers are earned, names the reward and today's cover.
   const world = read('./screen-world.js')
   assert.match(world, /wrap\.appendChild\(sideMissionsPanel\(state\.sideMissions, state\.album\)\)/)
-  assert.match(world, /<span>Album<\/span><i>\$\{era \? esc\(era\.name\) : `Complete all \$\{total\} today`\}<\/i><b>\+1 cover<\/b>/)
+  // The Signal Sweep panel itself lives in signal-sweep.js.
+  const sweep = read('./signal-sweep.js')
+  assert.match(sweep, /<span>Album<\/span><i>\$\{era \? esc\(era\.name\) : `Complete all \$\{total\} today`\}<\/i><b>\+1 cover<\/b>/)
   assert.match(world, /announceNewCover\(state\.album\)/)
   // Run ARMY's lock and the Album both say how covers arrive.
   const zone = read('./run-army.js')

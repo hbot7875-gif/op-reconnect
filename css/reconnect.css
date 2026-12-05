@@ -9181,6 +9181,21 @@ select.rc-multi-native {
 .world-screen .side-mission-reset { margin: 10px 0 0; font-family: var(--body); font-size: 12px; letter-spacing: 0;
   text-transform: none; color: var(--v-ink-3); }
 
+/* Signal Sweep covers: each track's album cover in a small circle. A muted
+   ring until the track has a play today, a gold ring once it has one. The
+   cover itself is barely dimmed; the ring carries the state. */
+.side-mission-track { grid-template-columns: 34px minmax(0,1fr) auto; gap: 10px; }
+.side-track-art { width: 30px; height: 30px; margin: 2px; display: grid; place-items: center; overflow: hidden;
+  border-radius: 50%; box-shadow: 0 0 0 1.5px var(--v-line-2); background: var(--v-surface-3);
+  color: var(--v-ink-2); font-size: 12px; font-weight: 700; }
+.side-track-art img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: .9; }
+.side-mission-track.is-done .side-track-art { box-shadow: 0 0 0 2px var(--v-gold), 0 0 8px rgba(242,197,108,.28); }
+.side-mission-track.is-done .side-track-art img { opacity: 1; }
+.side-track-bar, .world-screen .side-track-bar { left: 44px; }
+/* Missed-day deduction: stated plainly, muted, never red or gold */
+.world-screen .side-reward-row.is-cost b { color: var(--v-ink-2); font-weight: 600; }
+.world-screen .side-reward-row.is-protected i { color: var(--v-gold); }
+
 /* Rap Line to 1B: informational Spotify totals near the top of City. One
    compact card (cover, title, abbreviated total, 2px bar, latest gain);
    exact figures, history and the completed milestones live in its sheets.
@@ -9532,3 +9547,25 @@ select.rc-multi-native {
   font-family: var(--mono); font-size: 10.5px; letter-spacing: .3px; color: var(--sep);
   background: color-mix(in srgb, var(--sep) 14%, transparent); }
 .special-eras-popup .btn-primary { display: block; width: 100%; margin-top: 8px; }
+
+/* Signal Sweep update announcement (sweep-announce.js): compact, the four
+   covers in gold rings, mode amounts as a quiet list. No warning colours. */
+.sweep-announce { max-width: 400px; text-align: center; }
+.sweep-announce-covers { display: flex; justify-content: center; gap: 9px; margin: 2px 0 10px; }
+.sweep-announce-covers .side-track-art { width: 40px; height: 40px; margin: 0; font-size: 16px;
+  box-shadow: 0 0 0 2px var(--v-gold), 0 0 10px rgba(242,197,108,.3); }
+.sweep-announce-covers .side-track-art img { opacity: 1; }
+.sweep-announce h3:focus { outline: none; }
+.sweep-announce h3 { margin: 0 0 6px; font-family: var(--body); font-size: 18px; font-weight: 700; letter-spacing: .06em; color: var(--v-ink-1); }
+.sweep-announce p { margin: 0 0 8px; font-size: 13.5px; line-height: 1.4; color: var(--v-ink-2); }
+.sweep-announce p b { color: var(--v-ink-1); }
+.sweep-announce .sweep-announce-lede { color: var(--v-gold); font-weight: 600; }
+.sweep-announce-modes { list-style: none; margin: 2px auto 10px; padding: 2px 12px; max-width: 280px; text-align: left;
+  border: 1px solid var(--v-line-1); border-radius: 12px; background: var(--v-surface-1); }
+.sweep-announce-modes li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; font-size: 13.5px;
+  color: var(--v-ink-2); border-bottom: 1px solid var(--v-line-1); }
+.sweep-announce-modes li:last-child { border-bottom: 0; }
+.sweep-announce-modes li b { color: var(--v-ink-1); font-weight: 600; font-variant-numeric: tabular-nums; }
+.sweep-announce-modes li.is-mine span, .sweep-announce-modes li.is-mine b { color: var(--v-gold); }
+.sweep-announce .sweep-announce-close { color: var(--v-ink-1); margin-bottom: 10px; }
+.sweep-announce .sweep-announce-ok { width: 100%; }

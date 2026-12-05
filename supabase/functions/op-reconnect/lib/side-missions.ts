@@ -126,6 +126,112 @@ function countTrack(
 
 export type SideMissionView = ReturnType<typeof buildSideMissions>
 
+/** True when every Signal Sweep track has at least one counted play in this
+ *  day's bucket — the same counting buildSideMissions shows the player. */
+export function sweepDayComplete(
+  bucket: DayBucket,
+  allow: string[],
+  overrides: Record<string, string[]>,
+): boolean {
+  return TRACKS.every((track) => countTrack(bucket || {}, track, allow, overrides) >= DAILY_REQUIRED)
+}
+
+// ── Missed-day Charge Cell deduction ─────────────────────────────────────
+// A KST day on which any of the four tracks has no play costs Charge Cells
+// by the mode stored on that day's rollup row (locked the first time the day
+// is written, the same rule XP uses). It settles only 48 hours after the day
+// ends, and only once the row is closed, so late plays from Musicat, stats.fm,
+// ListenBrainz and the scrobblers have landed first. The database function
+// rc_settle_sweep_day is the arbiter: one row per agent per day, the join day
+// and leave days exempt, never below zero. A recount that later completes a
+// settled day refunds it once (rc_refund_sweep_day, from derive.ts).
+//
+// rc_config key `sweep_deduction` can override any field without a deploy.
+export const SWEEP_DEDUCTION_DEFAULTS = {
+  // First KST day that can be charged: Dec 7 2026 00:00 KST = Dec 6 8:30 PM IST.
+  startDate: '2026-12-07',
+  amounts: { exam: 1, easy: 1, steady: 3, medium: 5, hard: 6 } as Record<string, number>,
+}
+/** Whole days after a KST date before it may settle: the day ends at D+1
+ *  00:00 KST, and 48 hours later is D+3 00:00 KST. The SQL function holds
+ *  the same floor, so a config mistake can never settle early. */
+export const SWEEP_SETTLE_AFTER_DAYS = 3
+/** How far back an unsettled day is still picked up (a day reopened by late
+ *  plays waits for its recount). Older days are left alone, never charged. */
+export const SWEEP_SETTLE_LOOKBACK_DAYS = 9
+
+export type SweepDeductionConfig = { startDate: string; amounts: Record<string, number> }
+
+export function sweepDeductionConfig(config: Record<string, any> | undefined): SweepDeductionConfig {
+  const o = config?.sweep_deduction || {}
+  const startDate = /^\d{4}-\d{2}-\d{2}$/.test(String(o.startDate || '')) ? String(o.startDate) : SWEEP_DEDUCTION_DEFAULTS.startDate
+  const amounts: Record<string, number> = { ...SWEEP_DEDUCTION_DEFAULTS.amounts }
+  for (const [mode, n] of Object.entries(o.amounts || {})) {
+    const v = Math.floor(Number(n))
+    if (Number.isFinite(v) && v >= 0) amounts[mode] = v
+  }
+  return { startDate, amounts }
+}
+
+/** What Signal Sweep shows: the deduction for today's mode and whether the
+ *  rule is already live today. Pure; reads nothing. */
+export function sweepDeductionView(cfg: SweepDeductionConfig, mode: string | null | undefined, today: string) {
+  const m = mode && cfg.amounts[mode] !== undefined ? mode : 'easy'
+  return { mode: m, cells: cfg.amounts[m] ?? 1, amounts: { ...cfg.amounts }, startDate: cfg.startDate, live: today >= cfg.startDate }
+}
+
+type SettleRow = { kst_date: string; track_counts: DayBucket; finalized?: boolean; sweep_settled?: boolean; updated_at?: string | null }
+
+/** The days this agent's rollups say are ready to settle as missed: inside
+ *  [max(start, today-LOOKBACK), today-SETTLE_AFTER], closed, not settled yet,
+ *  and not complete. Complete days need no write at all. Pure. */
+export function sweepDaysToSettle(
+  rows: SettleRow[],
+  today: string,
+  cfg: SweepDeductionConfig,
+  allow: string[],
+  overrides: Record<string, string[]>,
+): { date: string; updatedAt: string }[] {
+  const latest = addDaysStr(today, -SWEEP_SETTLE_AFTER_DAYS)
+  const earliestByLookback = addDaysStr(today, -SWEEP_SETTLE_LOOKBACK_DAYS)
+  const earliest = cfg.startDate > earliestByLookback ? cfg.startDate : earliestByLookback
+  const out: { date: string; updatedAt: string }[] = []
+  for (const row of rows) {
+    const date = String(row.kst_date)
+    if (date < earliest || date > latest) continue
+    if (!row.finalized || row.sweep_settled || !row.updated_at) continue
+    if (sweepDayComplete(row.track_counts || {}, allow, overrides)) continue
+    out.push({ date, updatedAt: String(row.updated_at) })
+  }
+  return out.sort((a, b) => a.date.localeCompare(b.date))
+}
+
+/** Called by the hourly fleet sync with the rollup rows it already holds, so
+ *  this adds no reads: one RPC per missed, unsettled day (about 40 a day
+ *  network-wide). Never throws into the sync. */
+export async function settleSweepDays(
+  supabase: SupabaseDB,
+  config: Record<string, any> | undefined,
+  agentNo: string,
+  rows: SettleRow[],
+  today: string,
+  allow: string[],
+  overrides: Record<string, string[]>,
+): Promise<{ date: string; outcome: string; taken: number }[]> {
+  const cfg = sweepDeductionConfig(config)
+  const results: { date: string; outcome: string; taken: number }[] = []
+  for (const day of sweepDaysToSettle(rows, today, cfg, allow, overrides)) {
+    const { data, error } = await supabase.rpc('rc_settle_sweep_day', {
+      p_agent_no: agentNo, p_kst_date: day.date, p_seen_updated_at: day.updatedAt,
+      p_start: cfg.startDate, p_amounts: cfg.amounts,
+    })
+    if (error) { results.push({ date: day.date, outcome: `error:${error.message}`, taken: 0 }); continue }
+    const r: any = Array.isArray(data) ? data[0] : data
+    results.push({ date: day.date, outcome: String(r?.outcome || 'unknown'), taken: Number(r?.taken) || 0 })
+  }
+  return results
+}
+
 export function buildSideMissions(
   rows: { kst_date: string; track_counts: DayBucket }[],
   today: string,
@@ -134,6 +240,7 @@ export function buildSideMissions(
   // catches a missed caller.
   allow: string[],
   overrides: Record<string, string[]>,
+  deduction: ReturnType<typeof sweepDeductionView> | null = null,
 ) {
   const weekStart = kstWeekKey(today)
   const weekDates = kstDatesBetween(weekStart, addDaysStr(weekStart, 6))
@@ -171,6 +278,7 @@ export function buildSideMissions(
     todayDone: todayDoneCount === tracks.length,
     weekDone: tracks.every((track) => track.weeklyDone),
     tracks,
+    deduction,
   }
 }
 

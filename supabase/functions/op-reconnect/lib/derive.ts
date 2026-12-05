@@ -14,6 +14,7 @@ import type { FrozenGoals } from './districts.ts'
 import { logFeedEvent } from './feed.ts'
 import { isReopenedDay, mergeClosedDay, eligibleAddedPlays, lateXpLedgerRow, activationDayBaselineBump } from './late-plays.ts'
 import type { DistrictWindow } from './late-plays.ts'
+import { sweepDayComplete } from './side-missions.ts'
 
 export interface DailyRow {
   agent_no: string
@@ -312,6 +313,13 @@ export async function ensureDailyRollups(
     if (!won || won.length === 0) continue
     const row: DailyRow = { ...existing, raw_streams: merged.raw, track_counts: merged.bucket, finalized: true }
     if (date >= windowStart) byDate.set(date, row)
+    // Signal Sweep: a day already settled as missed that these late plays
+    // now complete gets its Charge Cells back, once (the database marks the
+    // refund). Only reopened days reach this path, so it costs nothing on an
+    // ordinary sync.
+    if (merged.added.size && (existing as any).sweep_settled && sweepDayComplete(merged.bucket, allowlist, overrides)) {
+      await supabase.rpc('rc_refund_sweep_day', { p_agent_no: player.agent_no, p_kst_date: date })
+    }
     if (!merged.added.size) continue
     if (!districts) {
       const { data } = await supabase.from('rc_player_districts')
