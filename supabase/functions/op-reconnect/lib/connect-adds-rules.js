@@ -1,6 +1,9 @@
 // ARMY Connect bell (pure, shared by the server and the app).
 export const CONNECT_ADDS_DAYS = 14
 export const CONNECT_ADDS_MAX = 5
+/** New usernames: shared in the last 3 days, at most 20 listed. */
+export const CONNECT_NEW_DAYS = 3
+export const CONNECT_NEW_MAX = 20
 
 /** Server: the recent adds, newest first, as codenames only. */
 export function connectAddsView(marks, players) {
@@ -21,4 +24,26 @@ export function connectAddsLine(unseen) {
   const first = unseen[0].name
   const rest = unseen.length - 1
   return `${first}${rest ? ` and ${rest} other${rest === 1 ? '' : 's'}` : ''} added your username`
+}
+
+/** Server: the bell payload. Adds (or null) plus the newly shared usernames,
+ *  never this agent's own, codenames only. null when there is nothing. */
+export function connectBell(adds, newcomers, agentNo) {
+  const me = String(agentNo || '').toUpperCase()
+  const newUsers = (newcomers || []).filter((r) => String(r.agent_no || '').toUpperCase() !== me).slice(0, CONNECT_NEW_MAX).map((r) => ({ name: r.name, at: r.at }))
+  if (!adds && !newUsers.length) return null
+  return { latestAt: adds?.latestAt || null, recent: adds?.recent || [], newUsers, newLatestAt: newUsers[0]?.at || null }
+}
+
+/** App: newly shared usernames this agent hasn't seen yet. */
+export function unseenNewUsernames(bell, seenAt) {
+  const seen = Date.parse(seenAt || '') || 0
+  return (bell?.newUsers || []).filter((r) => Date.parse(r.at) > seen)
+}
+
+/** App: one grouped line, e.g. "Lilac Moon and 2 other ARMYs shared their usernames". */
+export function newUsernamesLine(list) {
+  if (!list?.length) return ''
+  const rest = list.length - 1
+  return rest ? `${list[0].name} and ${rest} other ARMY${rest === 1 ? '' : 's'} shared their usernames` : `${list[0].name} shared their username`
 }

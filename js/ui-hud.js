@@ -20,7 +20,7 @@ import { hasUnseenGroupChests, markGroupChestsSeen, unclaimedGroupChests } from 
 import { call } from './api.js'
 import { el, esc, toast, setState, showOverlay, hideOverlay } from './state.js'
 import { getScreen, goWorld, goResources, goSettings, goCandyStar, goRanking, goDistrict, goMoon, goLibBattle, goGda } from './router.js'
-import { unseenConnectAdds, connectAddsLine } from '../supabase/functions/op-reconnect/lib/connect-adds-rules.js'
+import { unseenConnectAdds, connectAddsLine, unseenNewUsernames, newUsernamesLine } from '../supabase/functions/op-reconnect/lib/connect-adds-rules.js'
 import { libTeamUnread, libTeamUnreadCapped, libTeamMentions } from './lib-team-unread.js'
 import { libView } from './love-is-blind-data.js'
 import { teamById } from '../supabase/functions/op-reconnect/lib/love-is-blind-rules.js'
@@ -244,7 +244,8 @@ export function renderHud(container, state) {
   const helpSignal = (state?.help?.replyUnread || 0) + (state?.help?.inboxOpen || 0)
   // Is Love Blind? Team GC: one grouped count, own side only (lib-team-unread.js).
   const libTeamGc = libTeamUnread()
-  const connectSignal = connectAddsUnseen(state).length
+  // Each add counts; new usernames count once, however many.
+  const connectSignal = connectAddsUnseen(state).length + (connectNewUnseen(state).length ? 1 : 0)
   const signalCount = invites.length + reconnectAlerts.length + unreadTotal + backupSignal + chestSignal + (teamChat?.unread || 0) + libTeamGc + helpSignal + connectSignal + (state.savedInviteAlert ? 1 : 0)
   // The sticky ReConnect banner was removed everywhere (2026-11-08): the
   // quest card carries the status, and unread Team Chat messages count on
@@ -411,9 +412,20 @@ function connectAddsUnseen(state) {
   try { seenAt = localStorage.getItem(CONNECT_SEEN + getAgentNo()) } catch { /* no storage */ }
   return unseenConnectAdds(state?.connectAdds, seenAt)
 }
+// ARMY Connect: ARMYs who newly shared a username (one grouped row).
+const CONNECT_NEW_SEEN = 'rc_connect_new_seen:'
+function connectNewUnseen(state) {
+  let seenAt = null
+  try { seenAt = localStorage.getItem(CONNECT_NEW_SEEN + getAgentNo()) } catch { /* no storage */ }
+  return unseenNewUsernames(state?.connectAdds, seenAt)
+}
 function markConnectAddsSeen(state) {
   const at = state?.connectAdds?.latestAt
-  if (at) try { localStorage.setItem(CONNECT_SEEN + getAgentNo(), at) } catch { /* no storage */ }
+  const newAt = state?.connectAdds?.newLatestAt
+  try {
+    if (at) localStorage.setItem(CONNECT_SEEN + getAgentNo(), at)
+    if (newAt) localStorage.setItem(CONNECT_NEW_SEEN + getAgentNo(), newAt)
+  } catch { /* no storage */ }
 }
 
 function reconnectTeamChat(state) {
@@ -445,6 +457,7 @@ function invitesSheet(state) {
   const helpReplies = state?.help?.replyUnread || 0
   const helpOpen = state?.help?.inboxOpen || 0
   const connectNew = connectAddsUnseen(state)
+  const connectJoined = connectNewUnseen(state)
   // A saved invite whose team (or another team there) has a spot now.
   const savedAlert = state.savedInviteAlert || null
   if (savedAlert) {
@@ -472,16 +485,17 @@ function invitesSheet(state) {
     block.appendChild(actions)
     sheet.appendChild(block)
   }
-  if (!savedAlert && !invites.length && !alerts.length && !unreadSignals.length && !backupNew && !chestsNew && !teamChat && !libTeamGc && !helpReplies && !helpOpen && !connectNew.length) {
+  if (!savedAlert && !invites.length && !alerts.length && !unreadSignals.length && !backupNew && !chestsNew && !teamChat && !libTeamGc && !helpReplies && !helpOpen && !connectNew.length && !connectJoined.length) {
     sheet.appendChild(el('p', 'muted', "No messages, invites or partner alerts. If another agent signals you, it shows up here."))
   }
 
   // ARMY Connect: someone added this agent's username.
-  if (connectNew.length) {
+  if (connectNew.length || connectJoined.length) {
     const block = el('div', 'bd-block')
     block.innerHTML = `
       <div class="bd-block-head">💌 ARMY Connect</div>
-      <p class="muted invite-body">${esc(connectAddsLine(connectNew))} on ARMY Connect.</p>
+      ${connectNew.length ? `<p class="muted invite-body">${esc(connectAddsLine(connectNew))} on ARMY Connect.</p>` : ''}
+      ${connectJoined.length ? `<p class="muted invite-body">${esc(newUsernamesLine(connectJoined))}. Add them on ARMY Connect.</p>` : ''}
     `
     const actions = el('div', 'invite-actions')
     const open = el('button', 'btn btn-primary', 'Open ARMY Connect')
