@@ -31,6 +31,7 @@ import { logFeedEvent, getCityFeed, markOnline, getOnlineNow } from './feed.ts'
 import { logEngagementEvent } from './engagement.ts'
 import { awardBadge, resolveEquippedBadges } from './badge-profile.ts'
 import { helpStateFor } from './help.ts'
+import { connectAddsFor } from './connect-adds.ts'
 import { districtBadgeProgress } from './badge-rules.js'
 import { getBackupOverlay, districtBackupPassChance } from './backup-pass.ts'
 import { getVmaBanner } from './vma-voting.ts'
@@ -563,6 +564,8 @@ async function buildState(supabase: SupabaseDB, content: GameContent, agent: any
   // Help portal: unread team replies (bell), and AGENT000's open requests.
   // Started alongside the batch below and awaited after it.
   const helpPending = timed('help', helpStateFor(supabase, player.agent_no).catch(() => ({ replyUnread: 0, inboxOpen: 0 })))
+  // ARMY Connect: who added this agent's username (bell). Alongside help.
+  const connectAddsPending = timed('connectAdds', connectAddsFor(supabase, player.agent_no).catch(() => null))
   // Social identity notice: only while the notice period / live phase is on
   // and this agent hasn't confirmed it yet (agent.social_notice_at comes with
   // getAgent's existing read). One small read for those agents only.
@@ -633,6 +636,7 @@ async function buildState(supabase: SupabaseDB, content: GameContent, agent: any
     timed('badgeCatalog', supabase.from('rc_badge_catalog').select('id').eq('active', true)),
   ])
   const help = await helpPending
+  const connectAdds = await connectAddsPending
   const equippedBadgeArtwork = equippedMap.get(player.agent_no) || null
   // One extra read only when someone is actually helping — the codename is
   // what makes the bell read as a person rather than a status change.
@@ -778,6 +782,7 @@ async function buildState(supabase: SupabaseDB, content: GameContent, agent: any
     warQuestPass,
     warUnlockDue,
     help,
+    connectAdds,
     today: {
       kstDate: today,
       countedStreams: counted,

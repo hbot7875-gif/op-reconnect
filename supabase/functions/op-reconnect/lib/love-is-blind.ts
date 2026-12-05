@@ -634,12 +634,14 @@ const DEBATE_OVER_AT = Date.parse(libConfig(null).trackingEndsAt)
 export const getLibEvent = (sb: SupabaseDB, p: Record<string, unknown>) => svc(sb).getEvent(p)
 export const libStartChoice = whileOpen((sb: SupabaseDB, p: Record<string, unknown>) => svc(sb).startChoice(p))
 export const libChooseTeam = whileOpen((sb: SupabaseDB, p: Record<string, unknown>) => svc(sb).chooseTeam(p))
-export const libSetChoeaedol = whileOpen((sb: SupabaseDB, p: Record<string, unknown>) => svc(sb).setChoeaedol(p))
+// ARMY Connect (username, referral code, Add) is not part of the event:
+// it stays open after the archive.
+export const libSetChoeaedol = (sb: SupabaseDB, p: Record<string, unknown>) => svc(sb).setChoeaedol(p)
 export const libFriendSearch = (sb: SupabaseDB, p: Record<string, unknown>) => svc(sb).friendSearch(p)
 export const libSetPhoto = whileOpen((sb: SupabaseDB, p: Record<string, unknown>) => svc(sb).setPhoto(p))
-export const libFriendMark = whileOpen((sb: SupabaseDB, p: Record<string, unknown>) => svc(sb).friendMark(p))
+export const libFriendMark = (sb: SupabaseDB, p: Record<string, unknown>) => svc(sb).friendMark(p)
 export const getGdaMe = (sb: SupabaseDB, p: Record<string, unknown>) => svc(sb).gdaMe(p)
-export const libSetRefCode = whileOpen((sb: SupabaseDB, p: Record<string, unknown>) => svc(sb).setRefCode(p))
+export const libSetRefCode = (sb: SupabaseDB, p: Record<string, unknown>) => svc(sb).setRefCode(p)
 /** Public event page: schedule and how many agents are on each side. */
 export async function getLibPublic(sb: SupabaseDB) {
   const store = makeStore(sb)
