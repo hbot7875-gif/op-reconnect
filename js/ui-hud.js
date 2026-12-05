@@ -20,7 +20,8 @@ import { hasUnseenGroupChests, markGroupChestsSeen, unclaimedGroupChests } from 
 import { call } from './api.js'
 import { el, esc, toast, setState, showOverlay, hideOverlay } from './state.js'
 import { getScreen, goWorld, goResources, goSettings, goCandyStar, goRanking, goDistrict, goMoon, goLibBattle, goGda } from './router.js'
-import { unseenConnectAdds, connectAddsLine, unseenNewUsernames, newUsernamesLine } from '../supabase/functions/op-reconnect/lib/connect-adds-rules.js'
+import { gdaVoteState, leftShort } from './gda-vote.js'
+import { unseenConnectAdds, connectAddsLine, unseenNewUsernames, newUsernamesLine, connectRemind, connectRemindLine } from '../supabase/functions/op-reconnect/lib/connect-adds-rules.js'
 import { libTeamUnread, libTeamUnreadCapped, libTeamMentions } from './lib-team-unread.js'
 import { libView } from './love-is-blind-data.js'
 import { teamById } from '../supabase/functions/op-reconnect/lib/love-is-blind-rules.js'
@@ -245,7 +246,7 @@ export function renderHud(container, state) {
   // Is Love Blind? Team GC: one grouped count, own side only (lib-team-unread.js).
   const libTeamGc = libTeamUnread()
   // Each add counts; new usernames count once, however many.
-  const connectSignal = connectAddsUnseen(state).length + (connectNewUnseen(state).length ? 1 : 0)
+  const connectSignal = connectAddsUnseen(state).length + (connectNewUnseen(state).length ? 1 : 0) + (connectReminder(state) ? 1 : 0)
   const signalCount = invites.length + reconnectAlerts.length + unreadTotal + backupSignal + chestSignal + (teamChat?.unread || 0) + libTeamGc + helpSignal + connectSignal + (state.savedInviteAlert ? 1 : 0)
   // The sticky ReConnect banner was removed everywhere (2026-11-08): the
   // quest card carries the status, and unread Team Chat messages count on
@@ -419,6 +420,17 @@ function connectNewUnseen(state) {
   try { seenAt = localStorage.getItem(CONNECT_NEW_SEEN + getAgentNo()) } catch { /* no storage */ }
   return unseenNewUsernames(state?.connectAdds, seenAt)
 }
+// ARMY Connect: no username shared yet — a reminder before / during GDA
+// voting, once per phase (closing it puts it away until voting opens).
+const CONNECT_REMIND = 'rc_connect_remind:'
+function connectReminder(state) {
+  let dismissed = null
+  try { dismissed = localStorage.getItem(CONNECT_REMIND + getAgentNo()) } catch { /* no storage */ }
+  return connectRemind(state?.connectAdds, gdaVoteState(Date.now()), dismissed)
+}
+function dismissConnectReminder(r) {
+  if (r) try { localStorage.setItem(CONNECT_REMIND + getAgentNo(), r.phase) } catch { /* no storage */ }
+}
 function markConnectAddsSeen(state) {
   const at = state?.connectAdds?.latestAt
   const newAt = state?.connectAdds?.newLatestAt
@@ -458,6 +470,7 @@ function invitesSheet(state) {
   const helpOpen = state?.help?.inboxOpen || 0
   const connectNew = connectAddsUnseen(state)
   const connectJoined = connectNewUnseen(state)
+  const connectRemindNow = connectReminder(state)
   // A saved invite whose team (or another team there) has a spot now.
   const savedAlert = state.savedInviteAlert || null
   if (savedAlert) {
@@ -485,23 +498,24 @@ function invitesSheet(state) {
     block.appendChild(actions)
     sheet.appendChild(block)
   }
-  if (!savedAlert && !invites.length && !alerts.length && !unreadSignals.length && !backupNew && !chestsNew && !teamChat && !libTeamGc && !helpReplies && !helpOpen && !connectNew.length && !connectJoined.length) {
+  if (!savedAlert && !invites.length && !alerts.length && !unreadSignals.length && !backupNew && !chestsNew && !teamChat && !libTeamGc && !helpReplies && !helpOpen && !connectNew.length && !connectJoined.length && !connectRemindNow) {
     sheet.appendChild(el('p', 'muted', "No messages, invites or partner alerts. If another agent signals you, it shows up here."))
   }
 
   // ARMY Connect: someone added this agent's username.
-  if (connectNew.length || connectJoined.length) {
+  if (connectNew.length || connectJoined.length || connectRemindNow) {
     const block = el('div', 'bd-block')
     block.innerHTML = `
       <div class="bd-block-head">💌 ARMY Connect</div>
       ${connectNew.length ? `<p class="muted invite-body">${esc(connectAddsLine(connectNew))} on ARMY Connect.</p>` : ''}
-      ${connectJoined.length ? `<p class="muted invite-body">${esc(newUsernamesLine(connectJoined))}. Add them on ARMY Connect.</p>` : ''}
+      ${connectJoined.length ? `<p class="muted invite-body">${esc(newUsernamesLine(connectJoined))}. ${connectRemindNow ? 'Add yours too!' : 'Add them on ARMY Connect.'}</p>` : ''}
+      ${connectRemindNow ? `<p class="muted invite-body">${esc(connectRemindLine(connectRemindNow.phase, leftShort(gdaVoteState(Date.now()).ms)))}</p>` : ''}
     `
     const actions = el('div', 'invite-actions')
-    const open = el('button', 'btn btn-primary', 'Open ARMY Connect')
-    open.onclick = () => { markConnectAddsSeen(state); hideOverlay(); goGda() }
-    const ok = el('button', 'btn btn-ghost', 'OK')
-    ok.onclick = () => { markConnectAddsSeen(state); hideOverlay(); setState(state) }
+    const open = el('button', 'btn btn-primary', connectRemindNow ? 'Add my username' : 'Open ARMY Connect')
+    open.onclick = () => { markConnectAddsSeen(state); dismissConnectReminder(connectRemindNow); hideOverlay(); goGda() }
+    const ok = el('button', 'btn btn-ghost', connectRemindNow ? 'Later' : 'OK')
+    ok.onclick = () => { markConnectAddsSeen(state); dismissConnectReminder(connectRemindNow); hideOverlay(); setState(state) }
     actions.append(open, ok)
     block.appendChild(actions)
     sheet.appendChild(block)

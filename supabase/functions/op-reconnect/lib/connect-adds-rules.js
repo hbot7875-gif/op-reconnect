@@ -28,11 +28,27 @@ export function connectAddsLine(unseen) {
 
 /** Server: the bell payload. Adds (or null) plus the newly shared usernames,
  *  never this agent's own, codenames only. null when there is nothing. */
-export function connectBell(adds, newcomers, agentNo) {
+export function connectBell(adds, newcomers, agentNo, sharing = true) {
   const me = String(agentNo || '').toUpperCase()
   const newUsers = (newcomers || []).filter((r) => String(r.agent_no || '').toUpperCase() !== me).slice(0, CONNECT_NEW_MAX).map((r) => ({ name: r.name, at: r.at }))
-  if (!adds && !newUsers.length) return null
-  return { latestAt: adds?.latestAt || null, recent: adds?.recent || [], newUsers, newLatestAt: newUsers[0]?.at || null }
+  if (!adds && !newUsers.length && sharing) return null
+  return { sharing: !!sharing, latestAt: adds?.latestAt || null, recent: adds?.recent || [], newUsers, newLatestAt: newUsers[0]?.at || null }
+}
+
+/** App: remind an agent who doesn't share a CHOEAEDOL username, from now
+ *  until GDA voting ends. Once per phase ('before' voting, then once more
+ *  when it 'open's): dismissed = the phase they last closed it in. */
+export function connectRemind(bell, voteState, dismissed) {
+  if (!bell || bell.sharing !== false) return null
+  if (voteState?.phase !== 'before' && voteState?.phase !== 'open') return null
+  if (dismissed === voteState.phase) return null
+  return { phase: voteState.phase }
+}
+
+/** App: the reminder line. leftText e.g. "2d 8h". */
+export function connectRemindLine(phase, leftText) {
+  const when = phase === 'before' ? `GDA voting starts in ${leftText}!` : 'GDA voting is on now!'
+  return `${when} Add your CHOEAEDOL username, get more friends and exchange hearts.`
 }
 
 /** App: newly shared usernames this agent hasn't seen yet. */

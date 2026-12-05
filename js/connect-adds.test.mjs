@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { connectAddsView, unseenConnectAdds, connectAddsLine, connectBell, unseenNewUsernames, newUsernamesLine } from '../supabase/functions/op-reconnect/lib/connect-adds-rules.js'
+import { connectAddsView, unseenConnectAdds, connectAddsLine, connectBell, unseenNewUsernames, newUsernamesLine, connectRemind, connectRemindLine } from '../supabase/functions/op-reconnect/lib/connect-adds-rules.js'
 
 const marks = [
   { agent_no: 'AGENT0002', created_at: '2026-12-05T08:00:00Z' },
@@ -49,10 +49,25 @@ test('new usernames: never your own, codenames only, grouped line', () => {
   assert.equal(unseenNewUsernames(b, b.newLatestAt).length, 0)
   assert.equal(connectBell(null, [newcomers[0]], 'AGENT0001'), null)
   assert.equal(connectBell(null, [], 'AGENT0001'), null)
+  assert.deepEqual(connectBell(null, [], 'AGENT0001', false), { sharing: false, latestAt: null, recent: [], newUsers: [], newLatestAt: null })
 })
 
 test('adds and new usernames travel together', () => {
   const b = connectBell(connectAddsView(marks, players), newcomers, 'AGENT0001')
   assert.equal(b.recent.length, 3)
   assert.equal(b.newUsers.length, 2)
+})
+
+test('reminder: only for agents not sharing, before/during voting, once per phase', () => {
+  const off = connectBell(null, [], 'AGENT0001', false)
+  const on = connectBell(null, newcomers, 'AGENT0009', true)
+  const before = { phase: 'before', ms: 1 }
+  assert.deepEqual(connectRemind(off, before, null), { phase: 'before' })
+  assert.equal(connectRemind(off, before, 'before'), null)
+  assert.deepEqual(connectRemind(off, { phase: 'open' }, 'before'), { phase: 'open' })
+  assert.equal(connectRemind(off, { phase: 'ended' }, null), null)
+  assert.equal(connectRemind(on, before, null), null)
+  assert.equal(connectRemind(null, before, null), null)
+  assert.equal(connectRemindLine('before', '2d 8h'), 'GDA voting starts in 2d 8h! Add your CHOEAEDOL username, get more friends and exchange hearts.')
+  assert.match(connectRemindLine('open', ''), /^GDA voting is on now!/)
 })
