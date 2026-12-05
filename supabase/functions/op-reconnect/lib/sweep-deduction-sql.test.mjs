@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 
 const modulePath = process.env.PGLITE_MODULE
-const sql = readFileSync(new URL('../../../migrations/20261206120000_rc_sweep_deductions.sql', import.meta.url), 'utf8')
+const sql = readFileSync(new URL('../../../migrations/20261206130000_rc_sweep_deductions.sql', import.meta.url), 'utf8')
 const AMOUNTS = JSON.stringify({ exam: 1, easy: 1, steady: 3, medium: 5, hard: 6 })
 
 test('Signal Sweep deduction: exactly once, by the day\'s mode, never negative, exemptions, late-play refund', { skip: !modulePath }, async () => {
