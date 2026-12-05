@@ -3,7 +3,7 @@
 // happens at read time. Deleting a rollup row and re-calling getGameState
 // reproduces it exactly; the XP ledger's unique dedup keys absorb recomputes.
 
-import { normKeyFull, normalizeKey, countedArtistPlays } from './text.ts'
+import { normKeyFull, normalizeKey, countedArtistPlays, goalKeyEntry, splitGoalKey } from './text.ts'
 import { kstDateOf, todayKst, kstDayBounds, addDaysStr, kstDatesBetween } from './kst.ts'
 import { fetchStreamRows } from './streams.ts'
 import type { AgentSourceRow } from './streams.ts'
@@ -66,9 +66,9 @@ export function countedGoalStreams(
 
   let total = 0
   for (const key of keys) {
-    const entry = bucket[key]
+    const entry = goalKeyEntry(bucket, key)
     if (!entry) continue
-    const allowedN = countedArtistPlays(entry.a, allowlist, key, overrides)
+    const allowedN = countedArtistPlays(entry.a, allowlist, splitGoalKey(key).base, overrides)
     total += Math.min(allowedN, cap)
   }
   return total

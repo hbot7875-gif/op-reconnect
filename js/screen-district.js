@@ -22,7 +22,8 @@ import { itemSheet, itemsAt, itemsInPack, moveItem, CORNER_FULL_MSG } from './it
 import { CORNER_LIMIT } from '../supabase/functions/op-reconnect/lib/collectible-values.js'
 import { collectibleTile, collectionContext, isCollectible } from './collectible-tile.js'
 import { trackEngagementOnce } from './engagement.js'
-import { reconnectPlayerNext, sharedTracksPitch, questRuleNotes } from './reconnect-player-ui.js'
+import { reconnectPlayerNext, sharedTracksPitch, questRuleNotes, eraCardsPitch } from './reconnect-player-ui.js'
+import { eraCardsRoster } from './reconnect-era-roster.js'
 import { rcIcon } from './reconnect-icons.js'
 import { contributionsSection } from './district-contributions.js'
 import { lobbySeats, lobbySeatsHtml, spotsLeftLabel, seatNeeds, seatNeedsPhrase, newlyJoined, milestoneState, MILESTONES,
@@ -1096,7 +1097,9 @@ function paintMissionPanel(box, d, res) {
     ? Number(m.sharedTrack.progress || 0) / Math.max(1, Number(m.sharedTrack.target || 0))
     : m?.sharedTracks
       ? Number(m.sharedTracks.progress || 0) / Math.max(1, Number(m.sharedTracks.goal || 0))
-      : 0
+      : m?.eraCards
+        ? Number(m.eraCards.progress || 0) / Math.max(1, Number(m.eraCards.goal || 0))
+        : 0
   box.classList.toggle('is-near-complete', m?.status === 'open' && sharedProgressRatio >= 0.8)
   box.classList.toggle('is-complete', m?.status === 'complete')
 
@@ -1124,7 +1127,9 @@ function paintMissionPanel(box, d, res) {
         ? `Build a team of ${m.requiredAgents} agents. Each agent streams all ${m.checklist.total} tracks once.`
         : m.sharedTracks
           ? esc(sharedTracksPitch(m.sharedTracks))
-          : 'Complete this district ReConnect Quest together.'
+          : m.eraCards
+            ? `All ${m.requiredAgents} of you completed ${m.eraCards.perMember} different Era Cards.`
+            : 'Complete this district ReConnect Quest together.'
     box.appendChild(reconnectMissionBlock(d.reconnect?.label || 'ReConnect Quest', missionBody))
     box.appendChild(reconnectTeamBlock(`${esc(m.participants.filter((p) => p.status === 'joined').map((p) => p.isMe ? 'You' : p.codename).join(' + ') || 'Team complete')}`))
     const completeScoreline = el('section', 'reconnect-coop-progress reconnect-complete-progress')
@@ -1138,15 +1143,19 @@ function paintMissionPanel(box, d, res) {
       completeScores.appendChild(el('div', 'reconnect-score', `<b>${joinedCount}<i>/ ${joinedCount}</i></b><span>lists cleared</span>`))
     } else if (m.sharedTracks) {
       completeScores.appendChild(el('div', 'reconnect-score', `<b>${m.sharedTracks.cleared}<i>/ ${m.sharedTracks.total}</i></b><span>songs complete</span>`))
+    } else if (m.eraCards) {
+      completeScores.appendChild(el('div', 'reconnect-score', `<b>${m.eraCards.goal}<i>/ ${m.eraCards.goal}</i></b><span>Era Cards</span>`))
     }
     completeScoreline.appendChild(completeScores)
     if (m.sharedTracks) completeScoreline.appendChild(sharedSetlist(m.sharedTracks))
+    if (m.eraCards) completeScoreline.appendChild(eraCardsRoster(m))
     box.appendChild(completeScoreline)
     box.appendChild(reconnectNextBlock(res.recruit ? 'Quest complete — thanks for helping' : 'Quest complete — finish the district',
       m.sharedTrack && m.warOfCards ? `${esc(m.sharedTrack.label)} reached ${m.sharedTrack.target} combined plays and everyone played War of Cards${withWho}.`
         : m.sharedTrack ? `${esc(m.sharedTrack.label)} reached ${m.sharedTrack.target} combined plays${withWho}.`
         : m.checklist ? `Everyone cleared all ${m.checklist.total} tracks${withWho}.`
         : m.sharedTracks ? `All ${m.sharedTracks.total} ${esc(m.sharedTracks.noun || 'songs')} reached ${m.sharedTracks.target}${withWho}.`
+        : m.eraCards ? `Everyone completed ${m.eraCards.perMember} different Era Cards${withWho}.`
         : `You teamed up${withWho}.`))
     if (res.config.teamBoost) box.appendChild(teamBoostPicker(d))
     return
@@ -1158,6 +1167,7 @@ function paintMissionPanel(box, d, res) {
     const st = res.config.sharedTrack
     const cl = res.config.checklist
     const ms = res.config.sharedTracks
+    const ec = res.config.eraCards
     // A mixed-district team (config.seats, from crossDistrictSeats): say who
     // the team is made of, not just how big it is.
     const seats = res.config.seats
@@ -1172,6 +1182,8 @@ function paintMissionPanel(box, d, res) {
           ? `${seats ? teamPhrase : `Build a team of ${res.config.requiredAgents} agents`}. Each agent streams all ${cl.tracks.length} tracks once.`
           : ms
             ? `${teamPhrase}. ${esc(sharedTracksPitch(ms))}`
+          : ec
+            ? `${teamPhrase}. ${esc(eraCardsPitch(ec.perMember, res.config.requiredAgents))}`
           : `${teamPhrase}.`
     const preNotes = questRuleNotes(res.config)
     box.appendChild(reconnectMissionBlock(d.reconnect?.label || 'ReConnect Quest', missionBody + (preNotes ? ` ${esc(preNotes)}` : '')))
@@ -1189,6 +1201,8 @@ function paintMissionPanel(box, d, res) {
           ? `After everyone accepts, each team member streams every track on the list at least once — on their own, nothing pools between teammates.`
           : ms
             ? `After everyone accepts, stream the songs together: every teammate's plays add up per song, up to ${ms.target} each.${ms.hidden ? ` The list starts as ???: a song's name appears the first time any of you streams it${ms.tracks?.some((t) => t.quiz) ? ', and the one that isn’t on Spotify is a quiz you answer instead' : ''}.` : ''}`
+          : ec
+            ? `Each teammate completes ${ec.perMember} different Era Cards of their own — weekly, special or birthday cards all count. Only cards completed after that teammate joins count, each card once per agent. A card registers when its agent opens HT after finishing it.`
           : 'After everyone accepts, each team member streams at least one of their own active district goals.'}</p>`
     moreBody.appendChild(how)
     if (ms && res.variant !== 'invite') moreBody.appendChild(sharedSetlist(ms))
@@ -1266,6 +1280,8 @@ function paintMissionPanel(box, d, res) {
         ? `Build a team of ${m.requiredAgents} agents. Each agent streams all ${m.checklist.total} tracks once.`
         : m.sharedTracks
           ? `${need > 0 ? `Find ${findWho}. ` : ''}${esc(sharedTracksPitch(m.sharedTracks))}`
+        : m.eraCards
+          ? `${need > 0 ? `Find ${findWho}. ` : `Build a team of ${m.requiredAgents}. `}${esc(eraCardsPitch(m.eraCards.perMember, m.requiredAgents))}`
         : `Find ${need > 0 ? `${need} more ARMY${need === 1 ? '' : 's'}` : 'your team'} for ${esc(districtDisplayName(d))}.`
   box.classList.add('is-lobby')
   const ruleNotes = questRuleNotes(res.config)
@@ -1293,6 +1309,7 @@ function paintMissionPanel(box, d, res) {
     pendingNames: pending.map((p) => p.codename), expiredCount: expired.length,
     idleCount: idlers.length, isCreator: m.isCreator, cipher: m.cipher,
     sharedTrack: m.sharedTrack, checklist: m.checklist, sharedTracks: m.sharedTracks, myChecklistDone: myRow?.streams,
+    eraCards: m.eraCards, myEraCards: myRow?.streams,
     recruit: res.recruit ? { districtName: districtDisplayName(d) } : null,
     warOfCards: m.warOfCards, myWarPlayed: !!myRow?.warPlayed, bombActive: bombIsCharged(),
   })
@@ -1347,6 +1364,16 @@ function paintMissionPanel(box, d, res) {
     progressHost.appendChild(el('p', 'muted reconnect-together-note', ms.hidden
       ? `Every teammate's plays add up per song, up to ${ms.target} each. A ??? song shows its name the first time any of you streams it.`
       : `Every teammate's plays add up per song, up to ${ms.target} each.`))
+  } else if (res.variant === 'connect' && m.eraCards) {
+    const ec = m.eraCards
+    scoreline.appendChild(el('div', 'reconnect-score', `
+      <b>${ec.progress}<i>/ ${ec.goal}</i></b><span>Era Cards</span>
+    `))
+    const ecPct = Math.min(100, Math.round((ec.progress / Math.max(1, ec.goal)) * 100))
+    const ecBar = labeledBar('Era Cards together', `${ec.progress}/${ec.goal}`, ecPct, ec.progress >= ec.goal)
+    addMilestones(ecBar, ecPct, m.id)
+    progressHost.appendChild(ecBar)
+    progressHost.appendChild(eraCardsRoster(m))
   } else if (res.variant === 'connect' && m.checklist) {
     const total = m.checklist.total
     const myDone = Math.min(total, Number(myRow?.streams) || 0)
@@ -1387,7 +1414,8 @@ function paintMissionPanel(box, d, res) {
       canInvite, canCancel: !!m.isCreator, localName, helperFrom: seatInfo?.helperFrom || '',
       openNote: res.recruit ? 'Team invites' : 'spot',
       // Each teammate's own count since joining; invite quests count nothing.
-      countUnit: res.variant === 'invite' ? null : m.checklist ? 'tracks' : 'streams', countOf: m.checklist?.total ?? null })}</div>`
+      countUnit: res.variant === 'invite' ? null : m.eraCards ? 'cards' : m.checklist ? 'tracks' : 'streams',
+      countOf: m.eraCards?.perMember ?? m.checklist?.total ?? null })}</div>`
   for (const b of seatsHost.querySelectorAll('[data-seat-invite]')) {
     b.onclick = () => (openPicker ? openPicker() : openInviteDrawer({ d, res, mission: m, need, pending, onChanged: () => refresh() }))
   }
@@ -1510,6 +1538,7 @@ function paintMissionPanel(box, d, res) {
       : p.status === 'invited' ? 'Invite pending'
       : p.idle ? `Quiet ${p.quietDays >= 3 ? '3+' : p.quietDays} day${p.quietDays === 1 ? '' : 's'}${p.streams ? ` &middot; ${p.streams}${m.checklist ? `/${m.checklist.total} tracks` : ` stream${p.streams === 1 ? '' : 's'}`}` : ''}`
       : res.variant === 'invite' ? '✓ Ready'
+      : m.eraCards ? `Ready &middot; ${Math.min(p.streams ?? 0, m.eraCards.perMember)}/${m.eraCards.perMember} Era Cards`
       : m.checklist ? `Ready &middot; ${p.streams ?? 0}/${m.checklist.total} tracks`
       : `Ready &middot; ${p.streams ?? 0} stream${(p.streams ?? 0) === 1 ? '' : 's'}`
     // A checklist goal's roster can expand each row into that agent's own
@@ -1617,6 +1646,8 @@ function paintMissionPanel(box, d, res) {
           ? `You've been invited to team up here. Accept to join — then stream every one of the ${m.checklist.total} playlist tracks once on your own.`
           : m.sharedTracks
             ? `You've been invited to team up here. Accept to join, then: ${esc(sharedTracksPitch(m.sharedTracks))}`
+          : m.eraCards
+            ? `You've been invited to team up here. Accept to join, then complete ${m.eraCards.perMember} different Era Cards — only cards completed after you accept count.`
           : "You've been invited to team up here. Accept to join — once you do, stream toward your own goals here at least once.")
     box.appendChild(inviteNote)
     const accept = el('button', 'btn btn-primary', 'Accept')

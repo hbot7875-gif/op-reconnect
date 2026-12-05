@@ -34,7 +34,10 @@ export function questRuleNotes(config = {}) {
   if (config.sharedTracks?.tracks?.some((t) => t.quiz)) {
     notes.push("One of them isn't on Spotify — guess its name from the hint instead of streaming it.")
   }
-  if (!st && !config.checklist && !config.sharedTracks) {
+  if (config.eraCards) {
+    notes.push('Only cards completed after you join count, and each card counts once per agent. A card registers when you open HT after finishing it.')
+  }
+  if (!st && !config.checklist && !config.sharedTracks && !config.eraCards) {
     notes.push('Each teammate streams at least one of their own district goals after joining.'
       + (config.teamBoost ? ' Finishing unlocks a Team Boost for the team.' : ''))
   }
@@ -46,6 +49,13 @@ export function questRuleNotes(config = {}) {
   }
   if (config.openTo) notes.push(`Agents from ${config.openTo} can join your team too.`)
   return notes.join(' ')
+}
+
+/** Era Explorers (config.eraCards / mission.eraCards): the one-line ask. */
+export function eraCardsPitch(perMember, requiredAgents) {
+  const per = Number(perMember) || 0
+  const team = Number(requiredAgents) || 0
+  return `Each agent completes any ${per} different Era Card${per === 1 ? '' : 's'} during the quest${team ? `, ${per * team} in all` : ''}. Same or different cards, your choice.`
 }
 
 /** "surprise song" / "surprise songs" — the quest's own word for its list. */
@@ -64,6 +74,9 @@ export function reconnectPlayerNext(input = {}) {
   const checklist = input.checklist || null
   const sharedTracks = input.sharedTracks || null
   const myChecklistDone = Math.max(0, Number(input.myChecklistDone) || 0)
+  // Era Explorers: the mission's { perMember, progress, goal } and my count.
+  const eraCards = input.eraCards || null
+  const myEraCards = Math.max(0, Number(input.myEraCards) || 0)
   // Stage two of a War of Cards quest (reconnect-war-stage.js): the view
   // from the mission, whether I've played, and whether my Bomb is charged.
   const war = input.warOfCards || null
@@ -148,6 +161,17 @@ export function reconnectPlayerNext(input = {}) {
       }
     }
     return { title: 'Guess the last song', body: 'It isn’t on Spotify — read the hint and type your guess.' }
+  }
+  if (input.variant === 'connect' && eraCards) {
+    const per = Number(eraCards.perMember) || 0
+    if (myEraCards < per) {
+      const left = per - myEraCards
+      return {
+        title: `Complete ${left} more Era Card${left === 1 ? '' : 's'}`,
+        body: `You have ${myEraCards} of ${per}. Any card you haven't already counted in this quest works. Open HT after finishing one so it registers.`,
+      }
+    }
+    return { title: 'Waiting on the rest of the team', body: `Your ${per} cards are in — each teammate still needs their own ${per}.` }
   }
   if (input.variant === 'connect' && checklist && myChecklistDone < checklist.total) {
     const left = checklist.total - myChecklistDone

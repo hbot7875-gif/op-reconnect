@@ -17,8 +17,9 @@ export async function resolveReconnectStatus(
     const status = await getMissionStatus(supabase, agentNo, districtId, frozenReconnect)
     // A secret-songs quest is named for its clue ("Surprise Songs for
     // Brazil") — without the name the hidden list is unguessable. Other
-    // quests keep the generic title they have always shown.
-    if (frozenReconnect.config?.sharedTracks) {
+    // quests keep the generic title they have always shown. Era Explorers is
+    // named too, so the lobby says what kind of quest it is.
+    if (frozenReconnect.config?.sharedTracks || frozenReconnect.config?.eraCards) {
       const label = content.goals.find((g: any) => g.id === frozenReconnect.id)?.label
       return label ? { ...status, label } : status
     }

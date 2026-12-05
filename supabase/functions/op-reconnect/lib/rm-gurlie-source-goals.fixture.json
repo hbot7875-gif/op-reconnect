@@ -1,0 +1,531 @@
+[
+ {
+  "active": true,
+  "aliases": [],
+  "artist": null,
+  "config": {},
+  "district_id": "mono-angel-613-bell-tower",
+  "id": "angel-album-hope-on-the-street",
+  "kind": "album",
+  "label": "Hope On The Street",
+  "sort_order": 523,
+  "target": 3,
+  "tracks": [
+   {
+    "aliases": [],
+    "label": "on the street (solo version)"
+   },
+   {
+    "aliases": [
+     "i wonder"
+    ],
+    "label": "i wonder... (with Jung Kook of BTS)"
+   },
+   {
+    "aliases": [
+     "lock unlock"
+    ],
+    "label": "lock / unlock (with benny blanco & Nile Rodgers)"
+   },
+   {
+    "aliases": [
+     "i dont know"
+    ],
+    "label": "i don't know (with HUH YUNJIN of LE SSERAFIM)"
+   },
+   {
+    "aliases": [
+     "what if"
+    ],
+    "label": "what if... (dance mix)"
+   },
+   {
+    "aliases": [
+     "Neuron"
+    ],
+    "label": "NEURON (with Gaeko & YOON MIRAE)"
+   }
+  ],
+  "variant": null
+ },
+ {
+  "active": true,
+  "aliases": [],
+  "artist": "BTS",
+  "config": {},
+  "district_id": "mono-minimin-court",
+  "id": "minimin-love-maze",
+  "kind": "track",
+  "label": "Love Maze",
+  "sort_order": 460,
+  "target": 30,
+  "tracks": null,
+  "variant": null
+ },
+ {
+  "active": true,
+  "aliases": [],
+  "artist": "BTS",
+  "config": {},
+  "district_id": "mono-namu-grove",
+  "id": "namu-album-mots7-journey",
+  "kind": "album",
+  "label": "MAP OF THE SOUL : 7 ~ THE JOURNEY ~",
+  "sort_order": 404,
+  "target": 2,
+  "tracks": [
+   {
+    "aliases": [],
+    "label": "INTRO : Calling"
+   },
+   {
+    "aliases": [],
+    "label": "Stay Gold"
+   },
+   {
+    "aliases": [],
+    "label": "Boy With Luv - Japanese ver."
+   },
+   {
+    "aliases": [],
+    "label": "Make It Right - Japanese ver."
+   },
+   {
+    "aliases": [],
+    "label": "Dionysus - Japanese ver."
+   },
+   {
+    "aliases": [],
+    "label": "IDOL - Japanese ver."
+   },
+   {
+    "aliases": [
+     "Airplane, Pt. 2 - Japanese ver."
+    ],
+    "label": "Airplane pt.2 - Japanese ver."
+   },
+   {
+    "aliases": [],
+    "label": "FAKE LOVE - Japanese ver."
+   },
+   {
+    "aliases": [],
+    "label": "Black Swan - Japanese ver."
+   },
+   {
+    "aliases": [],
+    "label": "ON - Japanese ver."
+   },
+   {
+    "aliases": [],
+    "label": "Lights"
+   },
+   {
+    "aliases": [],
+    "label": "Your eyes tell"
+   },
+   {
+    "aliases": [],
+    "label": "OUTRO : The Journey"
+   }
+  ],
+  "variant": null
+ },
+ {
+  "active": true,
+  "aliases": [],
+  "artist": "BTS",
+  "config": {},
+  "district_id": "mono-namu-grove",
+  "id": "namu-into-the-sun",
+  "kind": "track",
+  "label": "Into the Sun",
+  "sort_order": 386,
+  "target": 40,
+  "tracks": null,
+  "variant": null
+ },
+ {
+  "active": true,
+  "aliases": [],
+  "artist": "j-hope",
+  "config": {},
+  "district_id": "mono-namu-grove",
+  "id": "namu-neuron",
+  "kind": "track",
+  "label": "NEURON",
+  "sort_order": 388,
+  "target": 40,
+  "tracks": null,
+  "variant": null
+ },
+ {
+  "active": true,
+  "aliases": [],
+  "artist": "BTS",
+  "config": {},
+  "district_id": "mono-samiksha-springs",
+  "id": "samiksha-album-arirang",
+  "kind": "album",
+  "label": "ARIRANG",
+  "sort_order": 660,
+  "target": 5,
+  "tracks": [
+   {
+    "aliases": [],
+    "label": "Swim"
+   },
+   {
+    "aliases": [],
+    "label": "Body to Body"
+   },
+   {
+    "aliases": [],
+    "label": "Hooligan"
+   },
+   {
+    "aliases": [],
+    "label": "Aliens"
+   },
+   {
+    "aliases": [],
+    "label": "FYA"
+   },
+   {
+    "aliases": [],
+    "label": "Merry Go Round"
+   },
+   {
+    "aliases": [],
+    "label": "One More Night"
+   },
+   {
+    "aliases": [],
+    "label": "Please"
+   },
+   {
+    "aliases": [],
+    "label": "Into the Sun"
+   },
+   {
+    "aliases": [],
+    "label": "No. 29"
+   },
+   {
+    "aliases": [],
+    "label": "Normal"
+   },
+   {
+    "aliases": [],
+    "label": "they don't know 'bout us"
+   },
+   {
+    "aliases": [],
+    "label": "2.0"
+   },
+   {
+    "aliases": [],
+    "label": "Like Animals"
+   }
+  ],
+  "variant": null
+ },
+ {
+  "active": true,
+  "aliases": [],
+  "artist": "Jin",
+  "config": {},
+  "district_id": "mono-samiksha-springs",
+  "id": "samiksha-album-happy",
+  "kind": "album",
+  "label": "Happy",
+  "sort_order": 664,
+  "target": 3,
+  "tracks": [
+   {
+    "aliases": [],
+    "label": "Running Wild"
+   },
+   {
+    "aliases": [
+     "I’ll Be There"
+    ],
+    "label": "I'll Be There"
+   },
+   {
+    "aliases": [],
+    "label": "Another Level"
+   },
+   {
+    "aliases": [],
+    "label": "Falling"
+   },
+   {
+    "aliases": [
+     "Heart on the Window"
+    ],
+    "label": "Heart on the Window (with WENDY)"
+   },
+   {
+    "aliases": [
+     "I Will Come To You"
+    ],
+    "label": "I will come to you"
+   }
+  ],
+  "variant": null
+ },
+ {
+  "active": true,
+  "aliases": [],
+  "artist": "RM",
+  "config": {},
+  "district_id": "mono-samiksha-springs",
+  "id": "samiksha-album-indigo",
+  "kind": "album",
+  "label": "Indigo",
+  "sort_order": 662,
+  "target": 3,
+  "tracks": [
+   {
+    "aliases": [
+     "Yun"
+    ],
+    "label": "Yun (with Erykah Badu)"
+   },
+   {
+    "aliases": [
+     "Still Life"
+    ],
+    "label": "Still Life (with Anderson .Paak)"
+   },
+   {
+    "aliases": [
+     "All Day"
+    ],
+    "label": "All Day (with Tablo)"
+   },
+   {
+    "aliases": [
+     "Forg_tful"
+    ],
+    "label": "Forg_tful (with Kim Sawol)"
+   },
+   {
+    "aliases": [
+     "Closer"
+    ],
+    "label": "Closer (with Paul Blanco, Mahalia)"
+   },
+   {
+    "aliases": [
+     "Change pt 2"
+    ],
+    "label": "Change pt.2"
+   },
+   {
+    "aliases": [],
+    "label": "Lonely"
+   },
+   {
+    "aliases": [
+     "Hectic"
+    ],
+    "label": "Hectic (with Colde)"
+   },
+   {
+    "aliases": [
+     "Wild Flower",
+     "Wild Flower (with Youjeen)"
+    ],
+    "label": "Wild Flower (with youjeen)"
+   },
+   {
+    "aliases": [
+     "No.2",
+     "No 2"
+    ],
+    "label": "No.2 (with parkjiyoon)"
+   }
+  ],
+  "variant": null
+ },
+ {
+  "active": true,
+  "aliases": [],
+  "artist": "BTS",
+  "config": {},
+  "district_id": "mono-samiksha-springs",
+  "id": "samiksha-album-keep-swimming",
+  "kind": "album",
+  "label": "Keep Swimming",
+  "sort_order": 661,
+  "target": 5,
+  "tracks": [
+   {
+    "aliases": [
+     "Swim"
+    ],
+    "label": "SWIM"
+   },
+   {
+    "aliases": [
+     "SWIM with RM"
+    ],
+    "label": "SWIM with RM (Chill Hip Hop Remix)"
+   },
+   {
+    "aliases": [
+     "SWIM with Jin"
+    ],
+    "label": "SWIM with Jin (Alternative Rock Remix)"
+   },
+   {
+    "aliases": [
+     "SWIM with SUGA"
+    ],
+    "label": "SWIM with SUGA (Melodic Techno Remix)"
+   },
+   {
+    "aliases": [
+     "SWIM with jhope",
+     "SWIM with J-Hope"
+    ],
+    "label": "SWIM with j-hope (Afrobeat Remix)"
+   },
+   {
+    "aliases": [
+     "SWIM with Jimin"
+    ],
+    "label": "SWIM with Jimin (Slow Jam R&B Remix)"
+   },
+   {
+    "aliases": [
+     "SWIM with V"
+    ],
+    "label": "SWIM with V (Electronic Remix)"
+   },
+   {
+    "aliases": [
+     "SWIM with Jungkook",
+     "SWIM with Jung Kook"
+    ],
+    "label": "SWIM with Jung Kook (Acoustic Lofi Remix)"
+   },
+   {
+    "aliases": [
+     "SWIM Instrumental"
+    ],
+    "label": "SWIM (Instrumental)"
+   }
+  ],
+  "variant": null
+ },
+ {
+  "active": true,
+  "aliases": [
+   "해금",
+   "해금 Haegeum"
+  ],
+  "artist": "Agust D",
+  "config": {},
+  "district_id": "mono-samiksha-springs",
+  "id": "samiksha-haegeum",
+  "kind": "track",
+  "label": "Haegeum",
+  "sort_order": 642,
+  "target": 50,
+  "tracks": null,
+  "variant": null
+ },
+ {
+  "active": true,
+  "aliases": [
+   "Killin' It Girl (feat. GloRilla)",
+   "Killin It Girl",
+   "Killing It Girl",
+   "Killin' It Girl - feat. GloRilla",
+   "Killin' It Girl (Solo Version)"
+  ],
+  "artist": "j-hope",
+  "config": {},
+  "district_id": "mono-samiksha-springs",
+  "id": "samiksha-killin-it-girl",
+  "kind": "track",
+  "label": "Killin' It Girl",
+  "sort_order": 644,
+  "target": 50,
+  "tracks": null,
+  "variant": null
+ },
+ {
+  "active": true,
+  "aliases": [
+   "SWIM"
+  ],
+  "artist": "BTS",
+  "config": {},
+  "district_id": "mono-samiksha-springs",
+  "id": "samiksha-swim",
+  "kind": "track",
+  "label": "Swim",
+  "sort_order": 641,
+  "target": 50,
+  "tracks": null,
+  "variant": null
+ },
+ {
+  "active": true,
+  "aliases": [
+   "Wild Flower (with youjeen)",
+   "Wild Flower (with Youjeen)",
+   "Wild Flower (feat. Youjeen)",
+   "야생화",
+   "야생화 Wild Flower"
+  ],
+  "artist": "RM",
+  "config": {},
+  "district_id": "mono-samiksha-springs",
+  "id": "samiksha-wild-flower",
+  "kind": "track",
+  "label": "Wild Flower",
+  "sort_order": 643,
+  "target": 50,
+  "tracks": null,
+  "variant": null
+ },
+ {
+  "active": true,
+  "aliases": [
+   "Winter Ahead (with PARK HYO SHIN)",
+   "Winter Ahead (with Park Hyo Shin)",
+   "Winter Ahead (feat. Park Hyo Shin)"
+  ],
+  "artist": "V",
+  "config": {
+   "examTarget": 40
+  },
+  "district_id": "mono-samiksha-springs",
+  "id": "samiksha-winter-ahead",
+  "kind": "track",
+  "label": "Winter Ahead",
+  "sort_order": 646,
+  "target": 40,
+  "tracks": null,
+  "variant": null
+ },
+ {
+  "active": true,
+  "aliases": [],
+  "artist": "RM",
+  "config": {},
+  "district_id": "mono-tae-pier",
+  "id": "taepier-winter-flower",
+  "kind": "track",
+  "label": "Winter Flower",
+  "sort_order": 331,
+  "target": 40,
+  "tracks": null,
+  "variant": null
+ }
+]

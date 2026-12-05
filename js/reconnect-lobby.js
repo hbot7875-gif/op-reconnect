@@ -66,6 +66,7 @@ const SEAT_STATE = { ready: 'Ready', quiet: 'Quiet', invited: 'Invited', empty: 
 export function seatCountLabel(count, { unit = null, of = null } = {}) {
   if (!unit || typeof count !== 'number' || !Number.isFinite(count)) return ''
   if (unit === 'tracks') return `${Math.min(count, of ?? count)}/${of ?? count} tracks`
+  if (unit === 'cards') return `${Math.min(count, of ?? count)}/${of ?? count} cards`
   return `${count.toLocaleString('en-US')} stream${count === 1 ? '' : 's'}`
 }
 

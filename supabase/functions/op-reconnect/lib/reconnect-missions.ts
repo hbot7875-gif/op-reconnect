@@ -42,12 +42,13 @@ import { activeLeave } from './leave.ts'
 import { openWards } from './quest-invite-rules.js'
 import { kstDateOf, todayKst, addDaysStr, kstDayBounds } from './kst.ts'
 import { ONLINE_WINDOW_MS } from './feed.ts'
-import { normKeyFull } from './text.ts'
+import { normKeyFull, normalizeKey, goalKeyPlays, ARTIST_KEY_SEP } from './text.ts'
 import { safeText, messageProblem, selectionProblem, publicQuest } from './quest-share-rules.js'
 import {
   sharedTracksConfig, pooledTrackPlays, memberSharedPlays, sharedTracksView, sharedTracksDone, publicSharedTracks,
   solvedSet, quizAnswerMatches,
 } from './reconnect-shared-tracks.js'
+import { eraCardsConfig, memberEraCards, eraCardsTeamProgress } from './reconnect-era-cards.ts'
 import { logEngagementEvent } from './engagement.ts'
 import {
   reconnectHealthFlags, reconnectPrimaryStatus, reconnectRecommendedAction,
@@ -295,8 +296,12 @@ const CONTRIBUTION_PAGE_SIZE = 1_000
  *  going to need a second page. */
 export async function contributionTotals(
   supabase: SupabaseDB, agentNo: string, sinceIso: string, strict = false, untilIso: string | null = null,
+  // Artist-qualified goal keys (text.ts artistOnlyKey) to total as well —
+  // only their credited artists' plays, under the qualified key itself.
+  qualifiedKeys: string[] = [],
 ): Promise<Map<string, number>> {
   const totals = new Map<string, number>()
+  const qualified = qualifiedKeys.filter((k) => k.includes(ARTIST_KEY_SEP))
   const sinceDate = kstDateOfIso(sinceIso)
   const sinceSec = Math.ceil(new Date(sinceIso).getTime() / 1000)
   const today = todayKst()
@@ -318,6 +323,7 @@ export async function contributionTotals(
     for (const row of data || []) {
       const bucket = row.track_counts || {}
       for (const key of Object.keys(bucket)) totals.set(key, (totals.get(key) || 0) + (bucket[key]?.n || 0))
+      for (const q of qualified) totals.set(q, (totals.get(q) || 0) + goalKeyPlays(bucket, q))
     }
   }
 
@@ -328,7 +334,7 @@ export async function contributionTotals(
   for (const [fromSec, toSec] of rawWindows) {
     for (let offset = 0; ; offset += CONTRIBUTION_PAGE_SIZE) {
       const { data, error } = await supabase.from('rc_scrobbles')
-        .select('track_name').eq('agent_no', agentNo)
+        .select(qualified.length ? 'track_name, artist_name' : 'track_name').eq('agent_no', agentNo)
         .gte('listened_at', fromSec).lt('listened_at', toSec)
         .range(offset, offset + CONTRIBUTION_PAGE_SIZE - 1)
       if (error) {
@@ -339,6 +345,10 @@ export async function contributionTotals(
       for (const row of data) {
         const key = normKeyFull(row.track_name)
         if (key) totals.set(key, (totals.get(key) || 0) + 1)
+        if (key && qualified.length) {
+          const one = { [key]: { n: 1, a: { [normalizeKey(row.artist_name || '')]: 1 } } }
+          for (const q of qualified) if (goalKeyPlays(one, q)) totals.set(q, (totals.get(q) || 0) + 1)
+        }
       }
       if (data.length < CONTRIBUTION_PAGE_SIZE) break
     }
@@ -357,7 +367,7 @@ export async function contributionSince(
   supabase: SupabaseDB, agentNo: string, sinceIso: string, keys: string[], strict = false,
 ): Promise<number> {
   if (!keys.length) return 0
-  const totals = await contributionTotals(supabase, agentNo, sinceIso, strict)
+  const totals = await contributionTotals(supabase, agentNo, sinceIso, strict, null, keys)
   return keys.reduce((sum, k) => sum + (totals.get(k) || 0), 0)
 }
 
@@ -423,6 +433,12 @@ export async function questExitContributionEvidence(
     if (variant !== 'connect') {
       // Invite-only missions have no streaming contribution requirement.
       evidence[p.agent_no] = 0
+    } else if (eraCardsConfig(config)) {
+      // Era Explorers: different Era Cards completed since joining.
+      const { data: rows, error: litError } = await supabase.from('rc_agent_lit_eras')
+        .select('era_id, lit_at').eq('agent_no', p.agent_no).gte('lit_at', p.joined_at)
+      if (litError) throw new Error(`era_cards_unavailable:${litError.message}`)
+      evidence[p.agent_no] = Math.min(memberEraCards(rows || [], p.joined_at).length, eraCardsConfig(config)!.perMember)
     } else if (sharedTracksConfig(config)) {
       const st = sharedTracksConfig(config)!
       const totals = await contributionTotals(supabase, p.agent_no, p.joined_at, true)
@@ -795,6 +811,9 @@ async function shape(
     // Only present when the frozen goal carries warOfCards — stage two of a
     // two-stage quest (reconnect-war-stage.js): who has finished a game.
     warOfCards: m.warOfCardsProgress || null,
+    // Only present for an Era Explorers quest: { perMember, progress, goal }.
+    // Each teammate's own count rides on `streams`, their cards on `eraCards`.
+    eraCards: m.eraCardsProgress || null,
     phase: m.phase || 'streaming',
     // Only present once the streaming target is hit and the goal actually
     // carries a cipher sequence — see refreshMission's phase transition.
@@ -847,6 +866,9 @@ async function shape(
       // (streams, above) is already fully visible to the whole team today,
       // this is just the same information broken out per track.
       checklistTracks: Array.isArray(p._checklistTracks) ? p._checklistTracks : null,
+      // Era Explorers only: the different Era Cards this teammate completed
+      // since joining, earliest first ({ id, name, at }).
+      eraCards: Array.isArray(p._eraCards) ? p._eraCards : null,
       // War of Cards stage only: finished a counted game since stage two opened.
       warPlayed: p._warPlayed === true,
       // Only meaningful alongside mission.isCreator — a participant who
@@ -924,6 +946,9 @@ export async function refreshMission(
     sharedTrack?: { label: string; keys: string[]; target: number } | null
     checklist?: { tracks: { label: string; keys: string[] }[]; playlistUrl?: string } | null
     sharedTracks?: { target: number; hidden?: boolean; tracks: { label: string; keys: string[]; group?: string }[] } | null
+    // Era Explorers: each teammate completes perMember different Era Cards
+    // (reconnect-era-cards.ts). Exclusive with the streaming shapes.
+    eraCards?: { perMember: number } | null
     ciphers?: { prompt: string; answerKeys: string[] }[] | null
     // Other district ids whose active agents also count as legitimately
     // "on" this goal — see eligiblePoolForGoal's doc comment. Widens the
@@ -1006,9 +1031,43 @@ export async function refreshMission(
     mission.checklistProgress = { total: checklist.tracks.length }
   }
 
+  // Era Explorers (reconnect-era-cards.ts): per-member DIFFERENT Era Cards
+  // completed since joining, read from the completion records only — one
+  // query for the whole roster, no stream recount.
+  const eraCfg = variant === 'connect' && !checklist?.tracks?.length ? eraCardsConfig(config) : null
+  let eraDone = false
+  if (eraCfg) {
+    const nos = joined.map((p: any) => p.agent_no)
+    const since = joined.map((p: any) => p.joined_at).filter(Boolean).sort()[0]
+    const { data: litRows } = nos.length && since
+      ? await supabase.from('rc_agent_lit_eras').select('agent_no, era_id, lit_at').in('agent_no', nos).gte('lit_at', since)
+      : { data: [] as any[] }
+    const byAgent = new Map<string, any[]>()
+    for (const r of litRows || []) {
+      if (!byAgent.has(r.agent_no)) byAgent.set(r.agent_no, [])
+      byAgent.get(r.agent_no)!.push(r)
+    }
+    const members: { cards: any[] }[] = []
+    for (const p of joined) {
+      const cards = memberEraCards(byAgent.get(p.agent_no) || [], p.joined_at)
+      p._eraCards = cards
+      p.contribution = Math.min(cards.length, eraCfg.perMember)
+      members.push({ cards })
+      if (cards.length > 0 && !p.streamed_at) {
+        await supabase.from('rc_reconnect_participants')
+          .update({ streamed_at: new Date().toISOString() })
+          .eq('mission_id', mission.id).eq('agent_no', p.agent_no)
+        p.streamed_at = new Date().toISOString()
+      }
+    }
+    const team = eraCardsTeamProgress(members, eraCfg.perMember, mission.required_agents)
+    eraDone = team.done
+    mission.eraCardsProgress = { perMember: eraCfg.perMember, progress: team.progress, goal: team.goal }
+  }
+
   // Several tracks, pooled per track, names optionally hidden until found
   // (reconnect-shared-tracks.js). Exclusive with sharedTrack and checklist.
-  const multi = variant === 'connect' && !checklist?.tracks?.length ? sharedTracksConfig(config) : null
+  const multi = variant === 'connect' && !checklist?.tracks?.length && !eraCfg ? sharedTracksConfig(config) : null
   let multiDone = false
   if (multi) {
     const solvedTracks = mission.solved_tracks || []
@@ -1032,7 +1091,7 @@ export async function refreshMission(
 
   const sharedTrack = config?.sharedTrack
   let sharedTotal = 0
-  if (checklist?.tracks?.length || multi) {
+  if (checklist?.tracks?.length || multi || eraCfg) {
     // Mutually exclusive with sharedTrack — already handled above.
   } else if (variant === 'connect' && sharedTrack?.keys?.length && sharedTrack.target > 0) {
     for (const p of joined) {
@@ -1122,6 +1181,8 @@ export async function refreshMission(
       ? joined.length >= mission.required_agents
       : checklist?.tracks?.length
         ? joined.length >= mission.required_agents && checklistAllDone
+        : eraCfg
+          ? joined.length >= mission.required_agents && eraDone
         : multi
           ? joined.length >= mission.required_agents && multiDone
         : sharedTrack?.keys?.length
@@ -1188,7 +1249,9 @@ export async function getMissionStatus(supabase: SupabaseDB, agentNo: string, di
   const checklistTarget = checklistTracks * checklistRequired
   const multi = sharedTracksConfig(frozenReconnect.config)
   const multiTarget = multi ? multi.target * multi.tracks.length : 0
-  const reconnectTarget = sharedTarget || checklistTarget || multiTarget || 1
+  const eraCfg = eraCardsConfig(frozenReconnect.config)
+  const eraTarget = eraCfg ? eraCfg.perMember * (Number(frozenReconnect.config.requiredAgents) || 0) : 0
+  const reconnectTarget = sharedTarget || checklistTarget || multiTarget || eraTarget || 1
 
   // A paid Skip waives this player's third district criterion for this
   // activation only. It is deliberately NOT a completed mission: no mission
@@ -1233,7 +1296,9 @@ export async function getMissionStatus(supabase: SupabaseDB, agentNo: string, di
         ? { progress: done ? checklistTarget : Math.min(checklistSum, checklistTarget), target: checklistTarget }
         : multiTarget > 0
           ? { progress: done ? multiTarget : Math.min(Number(mission?.sharedTracksProgress?.progress) || 0, multiTarget), target: multiTarget }
-          : { progress: done ? 1 : 0, target: 1 },
+          : eraTarget > 0
+            ? { progress: done ? eraTarget : Math.min(Number(mission?.eraCardsProgress?.progress) || 0, eraTarget), target: eraTarget }
+            : { progress: done ? 1 : 0, target: 1 },
     mission: mission ? await shape(supabase, mission, participants, agentNo, IDLE_DAYS, frozenReconnect.config.ciphers) : null,
   }
 }
@@ -1302,6 +1367,7 @@ async function recruitMissionView(supabase: SupabaseDB, content: any, agentNo: s
       openTo: openToInfo(config, content),
       cipherCount: Array.isArray(config.ciphers) ? config.ciphers.length : 0,
       warOfCards: hasWarStage(config),
+      eraCards: eraCardsConfig(config),
     },
     idleThreshold: IDLE_DAYS,
     mission: await markSeats(supabase, await shapeWithMessages(supabase, mission, participants || [], agentNo, IDLE_DAYS, config.ciphers), config),
@@ -1423,6 +1489,7 @@ export async function getReconnectMission(supabase: SupabaseDB, content: any, pa
         sharedTrack: reconnect.config.sharedTrack || null,
         checklist: reconnect.config.checklist || null,
         sharedTracks: publicSharedTracks(reconnect.config),
+        eraCards: eraCardsConfig(reconnect.config),
       },
       done: true, skipped: true,
       skipReason: waiver.free_reason || 'paid', mission: null,
@@ -1450,6 +1517,8 @@ export async function getReconnectMission(supabase: SupabaseDB, content: any, pa
       checklist: reconnect.config.checklist || null,
       // Slot count and day groups only while hidden — never a label or key.
       sharedTracks: publicSharedTracks(reconnect.config),
+      // Era Explorers: { perMember } — cards each teammate needs.
+      eraCards: eraCardsConfig(reconnect.config),
       teamBoost: reconnect.config.teamBoost || null,
       // A mixed-district team: how many seats are reserved for recruits, and
       // where those come from, so the panel can say "2 from here + 1 from

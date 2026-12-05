@@ -143,7 +143,7 @@ test('the guess endpoint: joined members only, server-side check, settles the mi
 
 test('a hidden-songs quest carries its name (the clue); other quests keep the generic title', () => {
   const src = read('./reconnect-goal.ts')
-  assert.match(src, /if \(frozenReconnect\.config\?\.sharedTracks\) \{\s+const label = content\.goals\.find/)
+  assert.match(src, /if \(frozenReconnect\.config\?\.sharedTracks \|\| frozenReconnect\.config\?\.eraCards\) \{\s+const label = content\.goals\.find/)
 })
 
 test('the quest says plainly what to find: surprise songs from the Brazil shows', () => {

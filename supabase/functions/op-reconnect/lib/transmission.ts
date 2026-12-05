@@ -3,7 +3,7 @@
 // generated mission is FROZEN into rc_daily_activity at first computation:
 // mid-day signal/goal edits can never mutate a mission someone is playing.
 
-import { normKeyFull, artistAllowed } from './text.ts'
+import { normKeyFull, artistAllowed, artistOnlyKey, goalKeyPlays } from './text.ts'
 import type { GameContent, GoalRow } from './config.ts'
 
 export interface FrozenTransmission {
@@ -28,12 +28,16 @@ function fnv1a(str: string): number {
   return h >>> 0
 }
 
-export function goalKeys(goal: { label: string; aliases: string[] }): string[] {
+export function goalKeys(goal: { label: string; aliases: string[]; config?: Record<string, any> | null }): string[] {
   const keys = new Set<string>([normKeyFull(goal.label)])
   for (const a of goal.aliases || []) {
     const k = normKeyFull(a)
     if (k) keys.add(k)
   }
+  // config.artistOnly: count only plays credited to these artists (see
+  // text.ts's artistOnlyKey). Every other goal keeps plain title keys.
+  const only: string[] = Array.isArray(goal.config?.artistOnly) ? goal.config!.artistOnly : []
+  if (only.length) return [...new Set([...keys].filter(Boolean).map((k) => artistOnlyKey(k, only)))]
   return [...keys]
 }
 
@@ -89,12 +93,12 @@ export function evaluateTransmission(
     // one full pass today = every album track played at least once
     let passes = Infinity
     for (const t of frozen.albumTracks) {
-      const plays = t.keys.reduce((s, k) => s + (bucket[k]?.n || 0), 0)
+      const plays = t.keys.reduce((s, k) => s + goalKeyPlays(bucket, k), 0)
       passes = Math.min(passes, plays)
     }
     progress = Number.isFinite(passes) ? passes : 0
   } else if (frozen.keys) {
-    for (const k of frozen.keys) progress += bucket[k]?.n || 0
+    for (const k of frozen.keys) progress += goalKeyPlays(bucket, k)
   }
   return { progress: Math.min(progress, frozen.required), done: progress >= frozen.required }
 }

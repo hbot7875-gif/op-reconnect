@@ -23,6 +23,7 @@
 // paid. Everything here except awardCollectibleXp is pure, for the tests.
 
 import { kstWeekKey, addDaysStr } from './kst.ts'
+import { goalKeyPlays } from './text.ts'
 
 import { collectibleWeeklyXp, COLLECTION_WEEKLY_CAP } from './collectible-values.js'
 
@@ -81,7 +82,7 @@ export function weekPlays(rollups: { kst_date: string; track_counts?: Record<str
   for (const row of rollups || []) {
     const date = String(row.kst_date)
     if (date < from || date >= addDaysStr(weekKey, 7)) continue
-    for (const key of want) n += Number(row.track_counts?.[key]?.n) || 0
+    for (const key of want) n += goalKeyPlays(row.track_counts as any, key)
   }
   return n
 }

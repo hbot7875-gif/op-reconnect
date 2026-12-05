@@ -3703,6 +3703,11 @@ body.red-zone .wt-sweep { fill: var(--crimson); animation-duration: 1.1s; }
 .reconnect-checklist-list li > b { min-width: 0; font-family: var(--body); font-size: 11.5px; font-weight: 500; line-height: 1.3; white-space: normal; }
 .reconnect-checklist-list li.is-done { background: rgba(139,92,246,.07); color: var(--text); }
 .reconnect-checklist-list li.is-done > i { border-color: rgba(199,174,255,.5); background: rgba(139,92,246,.18); color: var(--purple-lt); }
+/* Era Explorers: each teammate's cards, inside the progress section. */
+.reconnect-era-roster { margin-top: 12px; }
+.reconnect-checklist-list li.is-extra { color: var(--muted); }
+.reconnect-checklist-list li.is-extra > i { border-color: rgba(199,174,255,.3); color: var(--purple-lt); }
+.reconnect-checklist-list li.is-open > b { color: var(--dim); font-weight: 400; }
 /* Pooled multi-track quest (config.sharedTracks): one row per song, pooled
    plays toward the per-song target; a hidden song reads "???" until found. */
 .reconnect-setlist { display: grid; gap: 3px; margin: 12px 0 0; padding: 0; list-style: none; }

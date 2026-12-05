@@ -8,6 +8,7 @@ import type { DayBucket } from './transmission.ts'
 import type { GameContent, DistrictRow, GoalRow } from './config.ts'
 import { modeMultiplier, PERSONAL_COUNT_CAP } from './config.ts'
 import { kstDateOf, todayKst } from './kst.ts'
+import { goalKeyPlays } from './text.ts'
 
 export interface FrozenReconnectGoal {
   id: string
@@ -144,6 +145,10 @@ export function freezeGoals(content: GameContent, mode: string, district: Distri
           // of Cards game, with a temporary quest pass to play it (see
           // reconnect-war-stage.js).
           warOfCards: cfg.warOfCards || null,
+          // eraCards (optional, 'connect' only): Era Explorers — each
+          // teammate completes perMember different Era Cards while on the
+          // team (see reconnect-era-cards.ts).
+          eraCards: cfg.eraCards || null,
         }
       : variant === 'sotd'
       // A YouTube-link guess, not a text guess — frozen verbatim so an
@@ -171,12 +176,12 @@ export function computeBaseline(
 ): Record<string, number> {
   const baseline: Record<string, number> = {}
   for (const g of frozen.trackGoals) {
-    const plays = g.keys.reduce((s, k) => s + (todayBucket[k]?.n || 0), 0)
+    const plays = g.keys.reduce((s, k) => s + goalKeyPlays(todayBucket, k), 0)
     baseline[`t:${g.id}`] = Math.min(plays, goalCap)
   }
   for (const a of frozen.albumGoals) {
     for (const t of a.tracks) {
-      const plays = t.keys.reduce((s, k) => s + (todayBucket[k]?.n || 0), 0)
+      const plays = t.keys.reduce((s, k) => s + goalKeyPlays(todayBucket, k), 0)
       baseline[`a:${a.id}:${t.label}`] = Math.min(plays, goalCap)
     }
   }
@@ -187,7 +192,7 @@ export function computeBaseline(
   for (const g of frozen.trackGoals) for (const key of g.keys) xpKeys.add(key)
   for (const a of frozen.albumGoals) for (const t of a.tracks) for (const key of t.keys) xpKeys.add(key)
   baseline['xp:goal-streams'] = [...xpKeys].reduce(
-    (sum, key) => sum + Math.min(todayBucket[key]?.n || 0, xpCap), 0)
+    (sum, key) => sum + Math.min(goalKeyPlays(todayBucket, key), xpCap), 0)
   return baseline
 }
 
@@ -218,7 +223,7 @@ function windowedPlays(
 ): number {
   let total = 0
   for (const row of rollups) {
-    let day = Math.min(keys.reduce((s, k) => s + (row.track_counts[k]?.n || 0), 0), cap)
+    let day = Math.min(keys.reduce((s, k) => s + goalKeyPlays(row.track_counts, k), 0), cap)
     if (row.kst_date === activationDate) day = Math.max(0, day - baseline)
     if (albumDouble && row.transmission?.templateId === 5) day *= 2
     total += day
@@ -267,7 +272,7 @@ function todayCountFor(
   }
   const row = rollups.find((r) => r.kst_date === todayDate)
   if (!row) return 0
-  let today = Math.min(keys.reduce((s, k) => s + (row.track_counts[k]?.n || 0), 0), cap)
+  let today = Math.min(keys.reduce((s, k) => s + goalKeyPlays(row.track_counts, k), 0), cap)
   if (todayDate === activationDate) today = Math.max(0, today - baseline)
   if (albumDouble && row.transmission?.templateId === 5) today *= 2
   return today

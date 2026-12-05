@@ -41,6 +41,21 @@ function japaneseVersionBracket(s: string, base: string): boolean {
   return JAPANESE_VERSION_BRACKET.test(tail)
 }
 
+// A few songs have an instrumental recording that must NOT count for the
+// song's goal (owner, 2026-12-06: White Christmas, RM Gurlie Gallery).
+// "White Christmas - Instrumental" already keys apart ("white christmas
+// instrumental"), but the bracket spellings "White Christmas (Instrumental)"
+// and "White Christmas (with V of BTS) (Instrumental)" were stripped into the
+// song's own key. For the titles listed here only, a stripped bracket that
+// says Instrumental keys like the dash spelling. Every other title keeps
+// exactly the key it had (their instrumentals still count as before).
+const INSTRUMENTAL_APART = new Set(['white christmas'])
+const INSTRUMENTAL_BRACKET = /[([（【]\s*instrumental\s*[)\]）】]/i
+function instrumentalBracket(s: string, base: string): boolean {
+  const tail = String(s || '').trim().slice(String(base || '').length)
+  return INSTRUMENTAL_BRACKET.test(tail)
+}
+
 /** Canonical bucket key for a raw track name.
  *
  *  A few real songs are named with symbols alone, so the usual cleanup left
@@ -54,6 +69,7 @@ export function normKeyFull(s: string): string {
   const base = stripVersionSuffix(s)
   const key = normalizeKey(base)
   if (key && japaneseVersionBracket(s, base) && !/\bjapanese ver(sion)?\b/.test(key)) return `${key} japanese ver`
+  if (key && INSTRUMENTAL_APART.has(key) && instrumentalBracket(s, base)) return `${key} instrumental`
   if (key || !s) return key
   const symbols = String(base || '').normalize('NFKC').replace(/[\s​-‍⁠︀-️]/gu, '')
   return symbols || normalizeKey(s)
@@ -114,6 +130,69 @@ export function countedArtistPlays(
   const effective = extra?.length ? [...allowlist, ...extra] : allowlist
   return Object.entries(artistBreakdown || {}).reduce(
     (s, [artist, cnt]) => s + (artistAllowed(artist, effective) ? Number(cnt) || 0 : 0), 0)
+}
+
+// ---------------------------------------------------------------------------
+// Artist-qualified goal keys (rc_goals.config.artistOnly).
+//
+// Goals match plays by title key alone (see goal-counting notes), so a
+// "White Christmas" goal would also count Bing Crosby's or Michael Bublé's
+// own recordings. A goal whose config carries artistOnly: ["V", ...] freezes
+// its keys as "<title key>@@<artist token>|<artist token>", and the readers
+// below count only the plays in that title's per-day artist breakdown whose
+// credited artist contains one of those tokens (same word-boundary rule as
+// artistAllowed). A plain key — every other goal — is read exactly as before
+// (bucket[key]), so nothing else changes. A play with no artist at all
+// (stats.fm) cannot be told apart and does not count toward such a goal.
+// ---------------------------------------------------------------------------
+export const ARTIST_KEY_SEP = '@@'
+
+/** "white christmas" + ["V", "뷔"] -> "white christmas@@v|<뷔 normalized>" */
+export function artistOnlyKey(titleKey: string, artists: string[]): string {
+  const tokens = [...new Set((artists || []).map((a) => normalizeKey(a)).filter(Boolean))]
+  if (!titleKey || !tokens.length) return titleKey
+  return `${titleKey}${ARTIST_KEY_SEP}${tokens.join('|')}`
+}
+
+/** The bucket (title) key a goal key reads, and its artist tokens if any. */
+export function splitGoalKey(key: string): { base: string; artists: string[] | null } {
+  const i = key.indexOf(ARTIST_KEY_SEP)
+  if (i < 0) return { base: key, artists: null }
+  return { base: key.slice(0, i), artists: key.slice(i + ARTIST_KEY_SEP.length).split('|').filter(Boolean) }
+}
+
+function creditedTo(artistNorm: string, tokens: string[]): boolean {
+  if (!artistNorm) return false
+  const padded = ` ${artistNorm} `
+  return tokens.some((t) => padded.includes(` ${t} `))
+}
+
+/** One goal key's day entry: the stored entry for a plain key, or the
+ *  artist-filtered part of its title's entry for an artist-qualified key. */
+export function goalKeyEntry(
+  bucket: Record<string, { n?: number; a?: Record<string, number> }> | null | undefined,
+  key: string,
+): { n: number; a: Record<string, number> } | undefined {
+  const { base, artists } = splitGoalKey(key)
+  const entry = bucket?.[base]
+  if (!entry) return undefined
+  if (!artists) return { n: Number(entry.n) || 0, a: entry.a || {} }
+  const a: Record<string, number> = {}
+  let n = 0
+  for (const [artist, cnt] of Object.entries(entry.a || {})) {
+    if (!creditedTo(artist, artists)) continue
+    a[artist] = Number(cnt) || 0
+    n += a[artist]
+  }
+  return { n, a }
+}
+
+/** Plays one goal key earns from one day's bucket. */
+export function goalKeyPlays(
+  bucket: Record<string, { n?: number; a?: Record<string, number> }> | null | undefined,
+  key: string,
+): number {
+  return goalKeyEntry(bucket, key)?.n || 0
 }
 
 /** Pull the 11-char video ID out of any common YouTube URL shape, or accept

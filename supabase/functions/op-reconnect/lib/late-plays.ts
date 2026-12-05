@@ -18,7 +18,7 @@
 //     with its own counter in meta, so a second recount of the same day pays
 //     only for plays added since, and nothing is ever paid twice.
 
-import { normKeyFull, normalizeKey, countedArtistPlays } from './text.ts'
+import { normKeyFull, normalizeKey, countedArtistPlays, splitGoalKey } from './text.ts'
 import { kstDayBounds } from './kst.ts'
 import type { DayBucket } from './transmission.ts'
 import type { FrozenGoals } from './districts.ts'
@@ -61,10 +61,13 @@ export interface DistrictWindow {
   completed_at?: string | null
 }
 
+// Title keys, as rc_scrobbles rows produce them. An artist-qualified goal key
+// (config.artistOnly, text.ts) is read as its title here; the BTS-artist
+// check every row below already passes keeps other artists' versions out.
 function goalKeys(goals: FrozenGoals | null | undefined): Set<string> {
   const keys = new Set<string>()
-  for (const goal of goals?.trackGoals || []) for (const key of goal.keys || []) keys.add(key)
-  for (const album of goals?.albumGoals || []) for (const track of album.tracks || []) for (const key of track.keys || []) keys.add(key)
+  for (const goal of goals?.trackGoals || []) for (const key of goal.keys || []) keys.add(splitGoalKey(key).base)
+  for (const album of goals?.albumGoals || []) for (const track of album.tracks || []) for (const key of track.keys || []) keys.add(splitGoalKey(key).base)
   return keys
 }
 
@@ -141,7 +144,8 @@ export function activationDayBaselineBump(
     const key = normKeyFull(r.track_name || '')
     if (key && added.has(key)) before.set(key, (before.get(key) || 0) + 1)
   }
-  const bump = (keys: string[]) => keys.reduce((s, k) => s + Math.min(added.get(k) || 0, before.get(k) || 0), 0)
+  const bump = (keys: string[]) => [...new Set(keys.map((k) => splitGoalKey(k).base))]
+    .reduce((s, k) => s + Math.min(added.get(k) || 0, before.get(k) || 0), 0)
   const out: Record<string, number> = {}
   for (const g of goals?.trackGoals || []) { const n = bump(g.keys || []); if (n) out[`t:${g.id}`] = n }
   for (const a of goals?.albumGoals || []) for (const t of a.tracks || []) { const n = bump(t.keys || []); if (n) out[`a:${a.id}:${t.label}`] = n }
