@@ -51,22 +51,41 @@ export async function getCommunityChestSummary(supabase: SupabaseDB, content: Ga
   return { cumulative, reached, nextThreshold, nextRemaining: Math.max(0, nextThreshold - cumulative) }
 }
 
+/** A Group Chest is a reward for voting together, so only agents with at
+ *  least one verified vote of their own in this event can claim one.
+ *  Without this, every agent who joined after the VMA mission closed (or
+ *  never voted in it) was offered all 21 reached milestones and the United
+ *  Voices badge — 42 agents had claimed 879 chests that way by 2026-12-05.
+ *  rc_vma_community_chest_open checks the same rule (migration
+ *  20261205120000), so an old client can't claim around it. */
+export async function hasOwnVerifiedVote(supabase: SupabaseDB, eventId: string, agentNo: string): Promise<boolean> {
+  if (!agentNo) return false
+  const { data } = await supabase.from('rc_vma_votes')
+    .select('id').eq('event_id', eventId).eq('agent_no', agentNo).eq('verify_status', 'verified').limit(1)
+  return (data || []).length > 0
+}
+
 /** Full per-agent status — which already-reached milestones THIS agent
  *  hasn't claimed yet (there can be more than one if they haven't opened
- *  the mission in a while; each is claimed, and rewarded, separately). */
+ *  the mission in a while; each is claimed, and rewarded, separately).
+ *  Agents without a verified vote of their own get none (see above). */
 export async function getCommunityChestStatus(supabase: SupabaseDB, content: GameContent, params: Record<string, unknown>) {
   const eventId = String(params.eventId || 'vma_2026')
   const agentNo = String(params.agentNo || '').trim().toUpperCase()
-  const summary = await getCommunityChestSummary(supabase, content, eventId)
+  const [summary, eligible, { data: claimedRows }] = await Promise.all([
+    getCommunityChestSummary(supabase, content, eventId),
+    hasOwnVerifiedVote(supabase, eventId, agentNo),
+    supabase.from('rc_vma_community_chest_claims')
+      .select('milestone_index').eq('agent_no', agentNo).eq('event_id', eventId),
+  ])
 
-  const { data: claimedRows } = await supabase.from('rc_vma_community_chest_claims')
-    .select('milestone_index').eq('agent_no', agentNo).eq('event_id', eventId)
   const claimed = new Set((claimedRows || []).map((r: any) => r.milestone_index))
   const claimableIndices: number[] = []
-  for (let i = 0; i < summary.reached; i++) if (!claimed.has(i)) claimableIndices.push(i)
+  if (eligible) for (let i = 0; i < summary.reached; i++) if (!claimed.has(i)) claimableIndices.push(i)
 
   return {
     success: true,
+    eligible,
     cumulativeVotes: summary.cumulative,
     nextThreshold: summary.nextThreshold,
     nextRemaining: summary.nextRemaining,
@@ -81,6 +100,7 @@ export async function openCommunityChest(supabase: SupabaseDB, content: GameCont
   const milestoneIndex = Number(params.milestoneIndex)
   if (!Number.isInteger(milestoneIndex) || milestoneIndex < 0) return { success: false, error: 'bad_milestone' }
   const threshold = communityChestThreshold(milestoneIndex) + communityChestBaseline(content)
+  if (!(await hasOwnVerifiedVote(supabase, eventId, agentNo))) return { success: false, error: 'not_eligible' }
 
   const { data: result, error } = await supabase.rpc('rc_vma_community_chest_open', {
     p_agent_no: agentNo, p_event_id: eventId, p_milestone_index: milestoneIndex, p_threshold: threshold,
