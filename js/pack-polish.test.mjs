@@ -72,11 +72,16 @@ test('counts, gates and actions are unchanged', () => {
   assert.match(keepsake, /card\.onclick = \(\) => showOverlay\(passSheet\(readCache\(\), false\)\)/)
 })
 
-test('the identity card keeps its dossier header and the mono agent ID', () => {
-  assert.match(pack, /el\('div', 'aid-head', '<span class="aid-file">Agent dossier<\/span>'\)/)
-  assert.match(pack, /head\.appendChild\(el\('div', 'aid-active', '<i><\/i>Active'\)\)/)
-  assert.match(block, /\.res-screen \.aid-id-no em \{ font-family: var\(--mono\)/)
-  assert.match(block, /\.res-screen \.aid-head \{[^}]*border-bottom: 1px dashed/)
+// The dossier became the Agent Card (js/agent-card.js): same dashed header
+// and mono ID, but only YOUR card shows your Agent ID; anyone else's card
+// shows its short public card number.
+const agentCard = read('js/agent-card.js')
+test('the Agent Card keeps the dashed header and a mono ID, and only yours shows the Agent ID', () => {
+  assert.match(pack, /wrap\.appendChild\(packAgentCard\(state, \{ onAdjust: adjustOwnPhoto \}\)\)/)
+  assert.match(agentCard, /<span class="ac-brand">Agent Card<\/span>/)
+  assert.match(agentCard, /card\.self \? `<em>Agent ID<\/em> \$\{esc\(getAgentNo\(\) \|\| ''\)\}` : esc\(card\.serial \|\| ''\)/)
+  assert.match(css, /\.ac-serial \{ font-family: var\(--mono\)/)
+  assert.match(css, /\.ac-head \{[^}]*border-bottom: 1px dashed/)
 })
 
 test('Recovered Objects: two columns on every phone width', () => {
@@ -99,11 +104,11 @@ test('resource detail sheets are left for a later pass', () => {
   assert.match(pack, /<div style="font-size:38px; text-align:center; margin:10px 0;">\$\{def\.icon\}<\/div>/)
 })
 
-test('the dossier meta line is the level name and level only; the ID is the real agent number', () => {
-  assert.match(pack, /el\('div', 'aid-meta', `\$\{p\.level\?\.name \? `\$\{esc\(p\.level\.name\)\} · ` : ''\}Level \$\{p\.level\?\.level \?\? '—'\}`\)/)
-  const card = pack.slice(pack.indexOf('function agentIdCard'), pack.indexOf('function avatarAdjustSheet'))
-  assert.doesNotMatch(card.replace(/\/\/[^\n]*/g, ''), /rank\?\.title|padStart/)
-  assert.match(card, /<span class="aid-id-no"><b>Agent ID<\/b><em>\$\{esc\(getAgentNo\(\) \|\| '—'\)\}<\/em><\/span>/)
+test('the card title line is the level name and level only; rank is its own stat', () => {
+  assert.match(agentCard, /<div class="ac-title">\$\{card\.title \? `\$\{esc\(card\.title\)\} · ` : ''\}Level \$\{stat\(card\.level\)\}<\/div>/)
+  assert.match(agentCard, /title: p\.level\?\.name \|\| ''/, 'your own card titles with the level name, like the HUD')
+  assert.doesNotMatch(agentCard.replace(/\/\/[^\n]*/g, ''), /rank\?\.title|padStart/)
+  assert.match(agentCard, /<dt>Rank<\/dt><dd>\$\{card\.rank == null \? '—' : `#\$\{esc\(card\.rank\)\}`\}/)
 })
 
 test('Pack ReConnect reuses the HUD button as a compact action row', () => {
@@ -116,7 +121,7 @@ test('Pack ReConnect reuses the HUD button as a compact action row', () => {
   assert.match(fn, /icon\.innerHTML = packIcon\('users'\)/)
   // directly under the title, above the dossier
   const render = pack.slice(pack.indexOf('export function renderResources'))
-  assert.ok(render.indexOf("'pack-head'") < render.indexOf('packReconnectRow()') && render.indexOf('packReconnectRow()') < render.indexOf('agentIdCard(state)'))
+  assert.ok(render.indexOf("'pack-head'") < render.indexOf('packReconnectRow()') && render.indexOf('packReconnectRow()') < render.indexOf('packAgentCard(state'))
   const row = block.slice(block.indexOf('.res-screen .pack-reconnect-notice,'), block.indexOf('.res-screen .pack-reconnect-notice:hover'))
   assert.match(row, /\.pack-reconnect-notice\.is-urgent \{/, 'urgent keeps the quiet surface')
   assert.match(row, /padding: 7px 10px; display: grid;\s+grid-template-columns: 28px minmax\(0,1fr\) auto auto/)

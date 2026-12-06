@@ -7,6 +7,7 @@
 // bragging rights only and says so.
 
 import { socialLineHtml } from './social-line.js'
+import './agent-card.js'
 import { badgeThumb } from './badge-art.js'
 import { isFramedArt } from './badge-frames.js'
 import { photoOnlyCached, swapToPhotoOnly } from './badge-photo-only.js'
@@ -93,7 +94,16 @@ function paintList(body, agents, state) {
     // emoji medals, which every phone draws differently.
     const row = el('div', 'rank-row'
       + (isMe ? ' is-me' : '')
-      + (place <= 3 ? ` is-top is-p${place}` : ''))
+      + (place <= 3 ? ` is-top is-p${place}` : '')
+      + (a.cardKey ? ' has-card' : ''))
+    // Tap a row to open that agent's Agent Card (agent-card.js). The card
+    // key is all the board carries; never an agent number.
+    if (a.cardKey) {
+      row.dataset.card = a.cardKey
+      row.setAttribute('role', 'button')
+      row.tabIndex = 0
+      row.setAttribute('aria-label', `Open ${a.codename}'s Agent Card, rank ${place}`)
+    }
     // "You" is its own element so it stays visible when a long codename
     // truncates, instead of being cut off as part of the name's text.
     const name = isMe

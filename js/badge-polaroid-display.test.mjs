@@ -34,7 +34,7 @@ test('Badge Collection: a RUN ARMY section; Polaroids without the rare frame', (
 
 test('every place the badge shows marks a Polaroid, and the CSS shows it whole', () => {
   assert.match(read('./ui-hud.js'), /const crestFramed = framedArt && !photoOnlySrc \? ' is-polaroid' : ''/, 'the whole Polaroid only until the photo cut is ready')
-  assert.match(read('./screen-resources.js'), /photo\.classList\.add\('is-polaroid'\)/)
+  assert.match(read('./agent-card.js'), /class="ac-photo\$\{polaroid \? ' is-polaroid' : ''\}"/, 'the Agent Card marks an uncut Polaroid')
   assert.match(read('./screen-ranking.js'), /\$\{frame && !photoOnlySrc \? ' is-polaroid' : ''\}/)
   assert.match(read('./badge-reveal.js'), /isFramedArt\(badge\.artFrame\) \? ' is-polaroid' : ''/)
   const css = read('../css/reconnect.css')
@@ -43,7 +43,7 @@ test('every place the badge shows marks a Polaroid, and the CSS shows it whole',
     /#overlay \.bdr-tile\.is-polaroid \.bdr-photo \{ object-fit: contain;[^}]*border-radius: 0;/,
     /#hud \.hud-crest\.is-polaroid \.hud-crest-photo \{[^}]*border-radius: 0; clip-path: none;[^}]*object-fit: contain;/,
     /#scene \.rank-agent-icon\.is-polaroid \.rank-agent-photo \{ object-fit: contain; border-radius: 0; \}/,
-    /#scene \.aid-photo\.is-polaroid img \{ object-fit: contain; \}/,
+    /\.ac-photo\.is-polaroid img \{ object-fit: contain;/,
     /#overlay \.badge-unlock\.is-polaroid \.bgu-art img \{ object-fit: contain;/,
   ]) assert.match(css, rule)
   assert.match(read('../css/run-ami.css'), /\.wl-row \.wl-champ:not\(\.is-mark\) \{[^}]*border-radius: 0; object-fit: contain; \}/)
@@ -58,9 +58,10 @@ test('avatar spots show only the photo inside the frame', async () => {
   const hud = read('./ui-hud.js')
   assert.match(hud, /const photoOnlySrc = framedArt \? photoOnlyCached\(badgeArt, framedArt\) : null/)
   assert.match(hud, /photoOnly\(badgeArt, framedArt\)\.then\(\(src\) => \{ if \(src && container\.isConnected\) renderHud\(container, state\) \}\)/)
-  const res = read('./screen-resources.js')
-  assert.match(res, /photoOnly\(artworkUrl, frame\)\.then\(\(src\) => \{ if \(src && photo\.isConnected\) paintPhoto\(src\) \}\)/, 'the photo comes in with its pencil')
-  assert.match(res, /const adjust = el\('button', 'aid-photo-adjust', '✎'\)/)
+  const card = read('./agent-card.js')
+  assert.match(card, /photoOnly\(img\.dataset\.full, frame\)\.then\(/, 'the Agent Card swaps in the photo cut')
+  assert.match(card, /box\.classList\.remove\('is-polaroid'\)[\s\S]{0,120}pencil\.hidden = false/, 'the photo comes in with its pencil')
+  assert.match(card, /class="ac-photo-adjust" type="button" aria-label="Adjust photo framing"\$\{polaroid \? ' hidden' : ''\}>✎/)
   assert.match(read('./screen-ranking.js'), /swapToPhotoOnly\(row\.querySelector\('\.rank-agent-photo'\), row\.querySelector\('\.rank-agent-icon'\), fullArt, frame\)/)
   // The collection, story, reveal and leaderboard keep the whole Polaroid.
   for (const f of ['./badge-drawer.js', './badge-reveal.js', './war-leaderboard-view.js']) assert.doesNotMatch(read(f), /badge-photo-only/, f)

@@ -8673,6 +8673,152 @@ select.rc-multi-native {
 .lib-gc-list { list-style: none; margin: 4px 0 10px; padding: 0; text-align: left; }
 .lib-gc-list li { margin: 4px 0; font-size: 13.5px; line-height: 1.45; color: var(--muted, #a39cbb); }
 /* ════════════════════════════════════════════════════════════════
+   AGENT CARD (Pack, and any agent tapped in Ranks, City News or a
+   quest lobby). Built from the --v-* tokens and existing HT motifs:
+   the Pack ID card's holo sheen, Borahae violet, the City night map,
+   Dear Diary's ruled paper and the War of Cards gold Polaroid.
+   ════════════════════════════════════════════════════════════════ */
+.ac-pack { margin-bottom: 22px; }
+.ac-card { position: relative; overflow: hidden; isolation: isolate; border-radius: 18px; padding: 13px 14px 12px; text-align: left;
+  border: 1px solid var(--v-line-1); color: var(--v-ink-1);
+  background: linear-gradient(150deg, #231d3d 0%, #161226 55%, #100d1b 100%); }
+.ac-card > * { position: relative; z-index: 1; }
+.ac-foil { position: absolute !important; inset: 0; z-index: 0 !important; pointer-events: none; opacity: .55;
+  background: linear-gradient(115deg, transparent 30%, rgba(187,162,255,.10) 42%, rgba(242,197,108,.08) 50%, rgba(120,220,255,.07) 58%, transparent 70%);
+  background-size: 260% 260%; background-position: 10% 10%; }
+.ac-head { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding-bottom: 9px; margin-bottom: 11px; border-bottom: 1px dashed rgba(255,255,255,.14); }
+.ac-brand { font-family: var(--disp); font-size: 10px; font-weight: 800; letter-spacing: .22em; text-transform: uppercase; color: var(--v-violet-hi); }
+.ac-brand::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 2px;
+  background: linear-gradient(135deg, var(--v-violet-hi), var(--v-gold)); vertical-align: 0; }
+.ac-serial { font-family: var(--mono); font-size: 11px; color: var(--v-ink-3); letter-spacing: .04em; }
+.ac-serial em { font-style: normal; color: var(--v-ink-3); margin-right: 3px; }
+.ac-main { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 12px; align-items: center; }
+.ac-photo { position: relative; width: 64px; height: 64px; border-radius: 14px; overflow: hidden; background: var(--v-surface-2);
+  border: 1px solid rgba(255,255,255,.18); }
+.ac-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ac-photo.is-polaroid { border: 0; border-radius: 0; background: none; overflow: visible; }
+.ac-photo.is-polaroid img { object-fit: contain; object-position: center !important; transform: none !important; }
+.ac-photo-fallback { display: grid; place-items: center; width: 100%; height: 100%; color: var(--v-ink-3); }
+.ac-photo-fallback .rl-i { width: 26px; height: 26px; }
+.ac-photo-adjust { position: absolute; right: 3px; bottom: 3px; width: 22px; height: 22px; display: grid; place-items: center; border: 0; padding: 0;
+  border-radius: 7px; background: rgba(10,8,20,.72); color: #fff; font-size: 12px; cursor: pointer; }
+.ac-id { min-width: 0; }
+.ac-codename { font-family: var(--disp); font-weight: 800; font-size: 16px; line-height: 1.2; letter-spacing: .03em; text-transform: uppercase;
+  overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.ac-title { margin-top: 2px; font-size: 12.5px; line-height: 1.3; color: var(--v-ink-2); }
+.ac-id .rc-social { margin-top: 5px; font-size: 12px; }
+.ac-fav { margin: 0; width: 58px; display: grid; justify-items: center; gap: 4px; }
+.ac-fav img { width: 46px; height: 46px; border-radius: 50%; object-fit: cover; border: 2px solid var(--v-gold); }
+.ac-fav.ac-r-rare img, .ac-fav.ac-r-epic img { border-color: var(--v-violet-hi); }
+.ac-fav figcaption { font-size: 9.5px; line-height: 1.15; text-align: center; color: var(--v-ink-3); max-width: 58px;
+  overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+/* Inside sheets the card is narrower: a slightly smaller grid keeps a
+   normal-length codename on its line. */
+:is(.ac-sheet, .ed-preview) .ac-main { grid-template-columns: 56px minmax(0, 1fr) auto; gap: 10px; }
+:is(.ac-sheet, .ed-preview) .ac-photo { width: 56px; height: 56px; border-radius: 12px; }
+:is(.ac-sheet, .ed-preview) .ac-codename { font-size: 15px; letter-spacing: .01em; }
+:is(.ac-sheet, .ed-preview) .ac-fav { width: 50px; }
+:is(.ac-sheet, .ed-preview) .ac-fav img { width: 40px; height: 40px; }
+.ac-bio { margin: 10px 0 0; padding: 7px 10px; border-radius: 10px; background: rgba(255,255,255,.04); overflow-wrap: anywhere;
+  font-size: 13px; line-height: 1.4; color: var(--v-ink-1); border-left: 2px solid var(--v-violet-hi); }
+.ac-stats { display: grid; grid-template-columns: repeat(4, 1fr); margin: 10px 0 0; border-radius: 12px;
+  background: rgba(0,0,0,.22); border: 1px solid rgba(255,255,255,.07); }
+.ac-stats > div { padding: 7px 4px 6px; text-align: center; min-width: 0; }
+.ac-stats > div + div { border-left: 1px solid rgba(255,255,255,.07); }
+.ac-stats dt { font-size: 10.5px; color: var(--v-ink-3); }
+.ac-stats dd { margin: 1px 0 0; font-family: var(--disp); font-weight: 800; font-size: 15px; color: var(--v-ink-1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ac-stats dd.ac-mode-v { font-size: 12px; padding-top: 2px; }
+.ac-stats dd small { font-size: 10px; margin-left: 1px; color: var(--v-ink-2); }
+.ac-now { margin-top: 10px; }
+.ac-now-row { display: flex; align-items: baseline; gap: 8px; font-size: 13px; min-width: 0; }
+.ac-k { font-size: 11px; color: var(--v-ink-3); flex: none; }
+.ac-now-row b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.ac-pct { margin-left: auto; font-family: var(--disp); font-weight: 800; font-size: 13px; color: var(--v-violet-hi); }
+.ac-bar { margin-top: 5px; height: 5px; border-radius: 99px; background: rgba(255,255,255,.08); overflow: hidden; }
+.ac-bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--v-violet), var(--v-violet-hi)); }
+.ac-foot { margin-top: 10px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ac-pill { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 99px; font-size: 11.5px; font-weight: 600;
+  color: var(--v-ink-2); background: var(--v-surface-2); border: 1px solid var(--v-line-1); }
+.ac-pill .rl-i { width: 13px; height: 13px; }
+.ac-pill.is-gold { color: var(--v-gold); background: var(--v-tint-gold); border-color: var(--v-gold-line); }
+/* Styles */
+.ac-skin-holo .ac-foil { opacity: .8; }
+.ac-skin-bora { background: radial-gradient(120% 90% at 100% 0%, rgba(160,110,255,.38), transparent 55%), linear-gradient(160deg, #2b1752, #170d2e 60%, #0f0a1d); border-color: rgba(187,162,255,.32); }
+.ac-skin-city { background: linear-gradient(180deg, rgba(10,9,16,.55), rgba(10,9,16,.92) 62%), url('/map/city-dark.webp') center 30% / cover, #120f1f; }
+.ac-skin-diary { background: repeating-linear-gradient(180deg, transparent 0 23px, rgba(187,162,255,.07) 23px 24px), linear-gradient(160deg, #2a1d2e, #18111c); border-color: rgba(242,197,108,.22); }
+.ac-skin-diary .ac-brand { color: var(--v-gold); }
+.ac-skin-gold { border: 1px solid transparent; background: linear-gradient(160deg, #241d12, #15110b) padding-box, linear-gradient(135deg, #f7dc95, #b88a3c 40%, #f2c56c 60%, #8f6a2a) border-box; }
+.ac-skin-gold .ac-brand, .ac-skin-gold .ac-pct { color: var(--v-gold); }
+.ac-skin-gold .ac-bar i { background: linear-gradient(90deg, #b88a3c, var(--v-gold)); }
+.ac-skin-restored { background: radial-gradient(90% 70% at 0% 100%, rgba(242,197,108,.22), transparent 60%), radial-gradient(90% 70% at 100% 0%, rgba(139,92,246,.35), transparent 60%), #120f1f; }
+/* Own card in the Pack */
+.ac-own-note { display: flex; align-items: center; gap: 6px; margin: 8px 2px 0; font-size: 12px; color: var(--v-gold); }
+.ac-own-actions { display: grid; grid-template-columns: 1fr; gap: 8px; margin: 10px 0 0; }
+.ac-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 40px; border-radius: 12px;
+  border: 1px solid var(--v-line-1); background: var(--v-surface-1); color: var(--v-ink-1); font: 600 13.5px var(--body); cursor: pointer; }
+.ac-btn .rl-i { color: var(--v-violet-hi); }
+/* Card sheets */
+.ac-sheet-body > .ac-card { margin-top: 4px; }
+.ac-loading { padding: 34px 0 20px; text-align: center; font-size: 13px; color: var(--v-ink-3); }
+.ac-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+.ac-actions.is-one { grid-template-columns: 1fr; }
+.ac-act, .ed-actions .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; margin: 0; width: 100%;
+  font-family: var(--body) !important; font-size: 13.5px; font-weight: 700; text-transform: none !important; letter-spacing: 0 !important; }
+.ac-note { margin: 10px 2px 0; font-size: 12.5px; line-height: 1.45; color: var(--v-ink-2); }
+.ac-note b { color: var(--v-ink-1); }
+.ac-more { display: flex; justify-content: center; gap: 18px; margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,.06); }
+.ac-more button { display: inline-flex; align-items: center; gap: 5px; border: 0; background: none; color: var(--v-ink-3); font: 500 12px var(--body); cursor: pointer; }
+.ac-more .rl-i { width: 13px; height: 13px; }
+.ac-reasons { display: grid; gap: 6px; margin: 12px 0 0; }
+.ac-reason { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--v-line-1);
+  background: rgba(255,255,255,.03); font-size: 13.5px; color: var(--v-ink-1); cursor: pointer; }
+.ac-reason:has(input:checked) { border-color: var(--v-violet-hi); background: var(--v-tint-violet); }
+.ac-reason input { accent-color: var(--v-violet); margin: 0; width: 16px; height: 16px; min-height: 0; flex: none; }
+.ac-blocked { list-style: none; margin: 10px 0 0; padding: 0; }
+.ac-blocked li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 2px; font-size: 13.5px; }
+.ac-blocked li + li { border-top: 1px solid rgba(255,255,255,.06); }
+.ac-blocked .btn { margin: 0; width: auto; font-family: var(--body) !important; text-transform: none !important; letter-spacing: 0 !important; font-weight: 700; }
+/* Edit Card */
+.ed-preview { margin: 10px 0 14px; }
+.ed-label { display: flex; align-items: baseline; gap: 6px; margin: 12px 0 6px; font-size: 12.5px; font-weight: 600; color: var(--v-ink-1); }
+.ed-label small { font-weight: 400; color: var(--v-ink-3); }
+.ed-field { position: relative; }
+.ed-field textarea { width: 100%; box-sizing: border-box; resize: none; padding: 10px 12px 20px; border-radius: 12px; background: var(--v-surface-2);
+  border: 1px solid var(--v-line-1); color: var(--v-ink-1); font: 16px/1.4 var(--body); }
+.ed-field textarea:disabled { opacity: .55; }
+.ed-count { position: absolute; right: 10px; bottom: 7px; font-size: 11px; color: var(--v-ink-3); }
+.ed-count.is-over { color: #ff8095; }
+.ed-err { margin: 6px 2px 0; font-size: 12px; color: #ff8095; }
+.ed-badges { display: grid; grid-template-columns: repeat(7, 1fr); gap: 7px; max-height: 170px; overflow-y: auto; }
+.ed-badge { aspect-ratio: 1; padding: 0; border-radius: 50%; overflow: hidden; cursor: pointer; border: 2px solid transparent; background: var(--v-surface-2); color: var(--v-ink-3); display: grid; place-items: center; }
+.ed-badge img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ed-badge.is-on { border-color: var(--v-gold); }
+.ed-skins { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+.ed-skin { position: relative; display: grid; gap: 3px; padding: 6px; border-radius: 12px; cursor: pointer; text-align: left; color: var(--v-ink-1); border: 1px solid var(--v-line-1); }
+.ed-skin .ed-swatch { display: block; height: 28px; border-radius: 7px; background: inherit; }
+.ed-skin.ac-skin-holo { background: linear-gradient(115deg, transparent 30%, rgba(187,162,255,.16) 45%, rgba(242,197,108,.12) 55%, transparent 70%), linear-gradient(150deg, #231d3d 0%, #161226 55%, #100d1b 100%); }
+.ed-skin b { font: 600 11.5px var(--body); }
+.ed-skin small { display: inline-flex; align-items: center; gap: 3px; font-size: 10px; color: var(--v-ink-3); }
+.ed-skin small .rl-i { width: 10px; height: 10px; }
+.ed-skin.is-on { border-color: var(--v-violet-hi); outline: 2px solid rgba(187,162,255,.25); }
+.ed-skin.is-locked { opacity: .55; cursor: not-allowed; }
+.ed-toggle { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; padding: 10px 12px; border-radius: 12px;
+  background: rgba(255,255,255,.03); border: 1px solid var(--v-line-1); color: var(--v-ink-1); text-align: left; cursor: pointer; font: inherit; }
+.ed-toggle b { display: block; font-size: 13px; }
+.ed-toggle small { font-size: 11.5px; color: var(--v-ink-3); }
+.ed-switch { position: relative; width: 40px; height: 24px; border-radius: 99px; background: var(--v-surface-2); flex: none; }
+.ed-switch i { position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: left .15s; }
+.ed-switch.is-on { background: var(--v-violet); }
+.ed-switch.is-on i { left: 19px; }
+.ed-actions { display: grid; grid-template-columns: 1fr 1.4fr; gap: 8px; margin-top: 14px; }
+/* Tap targets that open a card */
+.feed-who { padding: 0; margin: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; text-align: inherit; }
+.rank-row.has-card, .rl-seat.has-card { cursor: pointer; }
+.rank-row.has-card:focus-visible, .rl-seat.has-card:focus-visible, .feed-who:focus-visible { outline: 2px solid var(--v-violet-hi); outline-offset: 2px; }
+@media (hover: hover) { .rank-row.has-card:hover { background: rgba(255,255,255,.03); } }
+
+/* ════════════════════════════════════════════════════════════════
    SETTINGS POLISH (prototype). The same system as City, Pack and Candy:
    Orbitron for the page title only, system sans for everything else,
    mono for the agent number alone, one Lucide family, one row recipe

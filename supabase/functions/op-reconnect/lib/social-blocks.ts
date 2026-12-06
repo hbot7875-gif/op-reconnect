@@ -1,0 +1,33 @@
+// Blocking between agents (Agent Card, migration 20261207120000). A block in
+// either direction hides each agent's card from the other and refuses quest
+// invites both ways. Reads are on the primary key / blocked_no index, and
+// fail closed only where it is safe to: an unreadable block table never
+// stops an invite on its own (the invite rules still apply), but a card
+// lookup treats it as "not available".
+import type { SupabaseDB } from './config.ts'
+
+/** True when either agent blocked the other. One indexed read. */
+const SAFE = /^[A-Za-z0-9_-]{1,40}$/
+
+export async function blockedBetween(supabase: SupabaseDB, a: string, b: string): Promise<boolean> {
+  if (!a || !b || a === b) return false
+  // Server-side agent numbers only; checked anyway because they go into a filter string.
+  if (!SAFE.test(a) || !SAFE.test(b)) throw new Error('bad_agent')
+  const { data, error } = await supabase.from('rc_social_blocks').select('agent_no')
+    .or(`and(agent_no.eq.${a},blocked_no.eq.${b}),and(agent_no.eq.${b},blocked_no.eq.${a})`).limit(1)
+  if (error) throw new Error(error.message)
+  return (data || []).length > 0
+}
+
+/** Everyone this agent blocked or was blocked by. Two indexed reads. */
+export async function blockedSet(supabase: SupabaseDB, agentNo: string): Promise<Set<string>> {
+  const [mine, theirs] = await Promise.all([
+    supabase.from('rc_social_blocks').select('blocked_no').eq('agent_no', agentNo),
+    supabase.from('rc_social_blocks').select('agent_no').eq('blocked_no', agentNo),
+  ])
+  if (mine.error || theirs.error) throw new Error((mine.error || theirs.error)!.message)
+  return new Set<string>([
+    ...(mine.data || []).map((r: any) => r.blocked_no as string),
+    ...(theirs.data || []).map((r: any) => r.agent_no as string),
+  ])
+}

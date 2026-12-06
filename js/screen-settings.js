@@ -236,6 +236,12 @@ function paintSections(body, state) {
         : 'Others see your codename and district while you play.',
       onClick: () => showOverlay(presenceSheet(account, refresh)),
     },
+    // Agent Card blocks: hidden cards both ways, no quest invites.
+    {
+      icon: 'shield', name: 'Blocked agents', value: '',
+      body: 'Agents whose cards and invites you’ve blocked.',
+      onClick: () => import('./agent-card.js').then((m) => m.openBlockedAgents()),
+    },
   ]))
 
   // ── Help & legal — reference, not settings. The trust pages open in a new

@@ -21,7 +21,7 @@ import {
 } from './social-identity-rules.js'
 
 export type Social = { ig?: string; x?: string }
-export type Identity = { codename: string; social: Social | null }
+export type Identity = { codename: string; social: Social | null; cardKey?: string | null }
 
 /** 'off' | 'notice' | 'live', from the content config already loaded by most
  *  handlers (loadContent is cached per isolate). */
@@ -42,19 +42,21 @@ export async function socialLive(supabase: SupabaseDB, content?: GameContent | n
 // (codename, sign-up, accounts, choice, retirement, voting accounts), so a
 // stale or invalid username is never served. A missing agent (shouldn't
 // happen: new players bump the revision too) falls back to the view.
-type IdRow = [string, string | null, string | null]
+// [codename, ig, x, card_key] (card_key since the Agent Card, migration
+// 20261207120000 — the table moved to a new cache key with it).
+type IdRow = [string, string | null, string | null, string | null]
 const ID_TABLE_MS = 10 * 60_000
 
 async function identityTable(supabase: SupabaseDB): Promise<Record<string, IdRow>> {
-  return cachedJsonRev(supabase, 'social_identity_v1', ID_TABLE_MS, 'table', async () => {
-    const { data, error } = await supabase.from('rc_player_identity').select('agent_no, codename, ig, x').range(0, 9999)
+  return cachedJsonRev(supabase, 'social_identity_v2', ID_TABLE_MS, 'table', async () => {
+    const { data, error } = await supabase.from('rc_player_identity').select('agent_no, codename, ig, x, card_key').range(0, 9999)
     if (error) throw new Error(error.message)
     const out: Record<string, IdRow> = {}
-    for (const r of data || []) out[r.agent_no] = [r.codename, r.ig ?? null, r.x ?? null]
+    for (const r of data || []) out[r.agent_no] = [r.codename, r.ig ?? null, r.x ?? null, r.card_key ?? null]
     return out
   })
 }
-const fromRow = (r: IdRow): Identity => ({ codename: r[0], social: socialPayload({ ig: r[1], x: r[2] }) })
+const fromRow = (r: IdRow): Identity => ({ codename: r[0], social: socialPayload({ ig: r[1], x: r[2] }), cardKey: r[3] ?? null })
 
 /** Codename + username for a set of agents — the drop-in for codenameMap /
  *  a direct rc_players codename read at signed-in call sites. One read in
@@ -68,16 +70,16 @@ export async function identityMap(
   if (!list.length) return out
   const live = opts.live ?? await socialLive(supabase, opts.content)
   if (!live) {
-    const { data } = await supabase.from('rc_players').select('agent_no, codename').in('agent_no', list)
-    for (const r of data || []) out.set(r.agent_no, { codename: r.codename, social: null })
+    const { data } = await supabase.from('rc_players').select('agent_no, codename, card_key').in('agent_no', list)
+    for (const r of data || []) out.set(r.agent_no, { codename: r.codename, social: null, cardKey: r.card_key ?? null })
     return out
   }
   const table = await identityTable(supabase).catch(() => ({} as Record<string, IdRow>))
   const missing: string[] = []
   for (const no of list) table[no] ? out.set(no, fromRow(table[no])) : missing.push(no)
   if (missing.length) {
-    const { data } = await supabase.from('rc_player_identity').select('agent_no, codename, ig, x').in('agent_no', missing)
-    for (const r of data || []) out.set(r.agent_no, { codename: r.codename, social: socialPayload(r) })
+    const { data } = await supabase.from('rc_player_identity').select('agent_no, codename, ig, x, card_key').in('agent_no', missing)
+    for (const r of data || []) out.set(r.agent_no, { codename: r.codename, social: socialPayload(r), cardKey: r.card_key ?? null })
   }
   return out
 }
@@ -86,12 +88,19 @@ export async function identityMap(
 export async function identityAll(supabase: SupabaseDB, live: boolean): Promise<Map<string, Identity>> {
   const out = new Map<string, Identity>()
   if (!live) {
-    const { data } = await supabase.from('rc_players').select('agent_no, codename').range(0, 9999)
-    for (const r of data || []) out.set(r.agent_no, { codename: r.codename, social: null })
+    const { data } = await supabase.from('rc_players').select('agent_no, codename, card_key').range(0, 9999)
+    for (const r of data || []) out.set(r.agent_no, { codename: r.codename, social: null, cardKey: r.card_key ?? null })
     return out
   }
   for (const [no, r] of Object.entries(await identityTable(supabase))) out.set(no, fromRow(r))
   return out
+}
+
+/** `{ cardKey }` to spread into a row, or nothing. The card key is the only
+ *  identifier another agent's client ever gets (Agent Card): it opens their
+ *  card and nothing else. */
+export function cardField(id: Identity | undefined | null): { cardKey?: string } {
+  return id?.cardKey ? { cardKey: id.cardKey } : {}
 }
 
 /** `{ social }` to spread into a row, or nothing — no empty key on the wire. */

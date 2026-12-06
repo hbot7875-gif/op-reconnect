@@ -19,6 +19,7 @@
 // in the DOM — no per-render setInterval/clearInterval bookkeeping needed.
 
 import { socialLineHtml } from './social-line.js'
+import './agent-card.js'
 import { el, esc } from './state.js'
 
 const ROTATE_MS = 4500
@@ -35,7 +36,11 @@ function timeAgo(iso) {
 }
 
 function lineFor(entry) {
-  const who = esc(entry.codename)
+  // The codename opens that agent's Agent Card (agent-card.js's data-card
+  // taps). Entries carry a card key, never an agent number.
+  const who = entry.cardKey
+    ? `<button type="button" class="feed-who" data-card="${esc(entry.cardKey)}">${esc(entry.codename)}</button>`
+    : esc(entry.codename)
   switch (entry.eventType) {
     case 'district_restored':
       return `${who} restored an area`

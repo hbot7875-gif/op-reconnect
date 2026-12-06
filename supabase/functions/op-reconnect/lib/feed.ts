@@ -11,7 +11,7 @@
 // ever carry codename-safe, already-public data (ward names are already
 // shown in the existing share card, so those are fine).
 
-import { identityMap, socialField } from './social-identity.ts'
+import { cardField, identityMap, socialField } from './social-identity.ts'
 import type { SupabaseDB, GameContent } from './config.ts'
 
 export type FeedEventType =
@@ -99,8 +99,11 @@ export async function getOnlineNow(supabase: SupabaseDB, content: GameContent, s
   return { count: count || 0, codenames: agents.map((r) => r.codename), agents, districtCounts }
 }
 
+// No agentNo: this list rides in every signed-in game state, and the agent
+// number is the secret half of an agent's sign-in. Until the Agent Card it
+// was sent (unused) with every entry; cardKey replaces it.
 export interface FeedEntry {
-  agentNo: string
+  cardKey?: string
   codename: string
   social?: { ig?: string; x?: string }
   eventType: FeedEventType
@@ -129,7 +132,7 @@ export async function getCityFeed(supabase: SupabaseDB, limit = 20, content: Gam
   // leaks nothing.
   return rows
     .map((r: any) => ({
-      agentNo: r.agent_no,
+      ...cardField(ids.get(r.agent_no)),
       codename: ids.get(r.agent_no)?.codename || 'A signal',
       ...socialField(ids.get(r.agent_no)),
       eventType: r.event_type,

@@ -21,6 +21,8 @@ export function lobbySeats(participants = [], requiredAgents = 0, seats = null) 
     name: p.isMe ? 'You' : String(p.codename || 'Agent'),
     isMe: !!p.isMe,
     agentNo: p.agentNo || null,
+    // Opens their Agent Card (agent-card.js); never set on your own seat.
+    cardKey: !p.isMe && p.cardKey ? String(p.cardKey) : null,
     removable: !!p.removable,
     // What this teammate has counted toward the quest since joining, as the
     // server computed it (shape()'s `streams`); null when not counted.
@@ -92,7 +94,8 @@ export function lobbySeatsHtml(seats, { canInvite = false, canCancel = false, lo
       : ''
     const countText = seatCountLabel(s.count, { unit: countUnit, of: countOf })
     const count = countText ? `<span class="rl-count">${escHtml(countText)}</span>` : ''
-    return `<div class="rl-seat is-${s.kind}${s.isMe ? ' is-me' : ''}"><span class="rl-avatar" aria-hidden="true">${initial}</span><b>${escHtml(s.name)}</b><small>${SEAT_STATE[s.kind]}</small>${count}${socialLineHtml(s.social, { fit: 'tight', codename: s.codename })}${from(s)}${cancel}</div>`
+    const card = s.cardKey ? ` data-card="${escHtml(s.cardKey)}" role="button" tabindex="0" aria-label="Open ${escHtml(s.name)}'s Agent Card"` : ''
+    return `<div class="rl-seat is-${s.kind}${s.isMe ? ' is-me' : ''}${s.cardKey ? ' has-card' : ''}"${card}><span class="rl-avatar" aria-hidden="true">${initial}</span><b>${escHtml(s.name)}</b><small>${SEAT_STATE[s.kind]}</small>${count}${socialLineHtml(s.social, { fit: 'tight', codename: s.codename })}${from(s)}${cancel}</div>`
   }).join('')
 }
 

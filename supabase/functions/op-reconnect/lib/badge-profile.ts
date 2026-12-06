@@ -13,7 +13,7 @@ function publicArtUrl(storagePath: string | null): string | null {
   return `${base}/storage/v1/object/public/badge-art/${storagePath}`
 }
 
-function parseBadgeId(badgeId: string): { templateId: string; scopeId: string | null } {
+export function parseBadgeId(badgeId: string): { templateId: string; scopeId: string | null } {
   const i = badgeId.indexOf(':')
   return i === -1 ? { templateId: badgeId, scopeId: null } : { templateId: badgeId.slice(0, i), scopeId: badgeId.slice(i + 1) }
 }

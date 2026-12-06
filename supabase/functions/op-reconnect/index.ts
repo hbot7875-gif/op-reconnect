@@ -48,6 +48,10 @@ import { submitReconnectPuzzleAnswer } from './lib/reconnect-puzzle.ts'
 import { getLeaderboard } from './lib/leaderboard.ts'
 import { setEquippedBadge, getBadgeCollection, setAvatarCrop } from './lib/badge-profile.ts'
 import {
+  getAgentCard, saveAgentCard, reportAgentCard, inviteByCard, blockAgent, unblockAgent, listBlockedAgents,
+  adminCardReports, adminModerateCard,
+} from './lib/agent-card.ts'
+import {
   isBadgeEditor, amIBadgeEditor, getBadgeVault, addBadgeArt, setBadgeArtActive,
   deleteBadgeArt, undoBadgeArtUpload,
 } from './lib/badge-admin.ts'
@@ -239,6 +243,14 @@ const ROUTES: Record<string, Route> = {
   setEquippedBadge: { auth: 'agent', handler: async (sb, p) => setEquippedBadge(sb, await loadContent(sb), p) },
   setAvatarCrop: { auth: 'agent', handler: (sb, p) => setAvatarCrop(sb, p) },
   getBadgeCollection: { auth: 'agent', handler: (sb, p) => getBadgeCollection(sb, p) },
+  // Agent Card (lib/agent-card.ts): loaded only when a card is opened.
+  getAgentCard: { auth: 'agent', handler: async (sb, p) => getAgentCard(sb, await loadContent(sb), p) },
+  saveAgentCard: { auth: 'agent', handler: async (sb, p) => saveAgentCard(sb, await loadContent(sb), p) },
+  inviteByCard: { auth: 'agent', handler: async (sb, p) => inviteByCard(sb, await loadContent(sb), p) },
+  reportAgentCard: { auth: 'agent', handler: (sb, p) => reportAgentCard(sb, p) },
+  blockAgent: { auth: 'agent', handler: (sb, p) => blockAgent(sb, p) },
+  unblockAgent: { auth: 'agent', handler: (sb, p) => unblockAgent(sb, p) },
+  listBlockedAgents: { auth: 'agent', handler: (sb, p) => listBlockedAgents(sb, p) },
 
   // ── Badge Vault (badge-admin.html) ──
   amIBadgeEditor:   { auth: 'agent', handler: (sb, p) => amIBadgeEditor(sb, p) },
@@ -291,6 +303,8 @@ const ROUTES: Record<string, Route> = {
   getVmaStatus: { auth: 'agent', handler: async (sb, p) => getVmaStatus(sb, await loadContent(sb), p) },
   logVmaVote: { auth: 'agent', handler: async (sb, p) => logVmaVote(sb, await loadContent(sb), p) },
   // (7) Admin review queue for anything OCR couldn't auto-clear.
+  adminCardReports: { auth: 'admin', handler: (sb, p) => adminCardReports(sb, p) },
+  adminModerateCard: { auth: 'admin', handler: (sb, p) => adminModerateCard(sb, p) },
   adminListVmaPending: { auth: 'admin', handler: async (sb, p) => adminListVmaPending(sb, await loadContent(sb), p) },
   adminReviewVmaVote: { auth: 'admin', handler: async (sb, p) => adminReviewVmaVote(sb, await loadContent(sb), p) },
 

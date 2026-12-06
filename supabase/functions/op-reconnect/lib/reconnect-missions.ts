@@ -33,7 +33,8 @@
 // that reconnect should stay a pure requirement — no bonus on top of the
 // district's own reward, same as any other goal here.
 
-import { identityMap, socialField } from './social-identity.ts'
+import { cardField, identityMap, socialField } from './social-identity.ts'
+import { blockedBetween, blockedSet } from './social-blocks.ts'
 import type { SupabaseDB, GameContent } from './config.ts'
 import { restorationDays } from './config.ts'
 import type { FrozenReconnectGoal } from './districts.ts'
@@ -831,6 +832,7 @@ async function shape(
       agentNo: p.agent_no, // not for display — see doc comment above
       codename: ids.get(p.agent_no)?.codename || p.agent_no, // fallback: retired/missing rc_players row
       ...socialField(ids.get(p.agent_no)),
+      ...cardField(ids.get(p.agent_no)),
       isMe: p.agent_no === meAgentNo,
       status: p.status, joinedAt: p.joined_at, streamed: !!p.streamed_at,
       // An invite that ran past INVITE_TTL_MS unanswered. Still 'invited' in
@@ -2049,7 +2051,7 @@ export async function localInviteCandidates(supabase: SupabaseDB, content: GameC
   // not a menu to pick from.
   const candidates = rankInviteCandidates(free
     .map((f) => ({
-      agentNo: f.agentNo, codename: ids.get(f.agentNo)?.codename || f.agentNo, ...socialField(ids.get(f.agentNo)),
+      agentNo: f.agentNo, codename: ids.get(f.agentNo)?.codename || f.agentNo, ...socialField(ids.get(f.agentNo)), ...cardField(ids.get(f.agentNo)),
       waitingSince: f.waitingSince, online: online.has(f.agentNo),
       // Null only when the activity read failed above and nobody was filtered.
       streamedDaysAgo: activity?.get(f.agentNo)?.streamedDaysAgo ?? null,
@@ -2092,7 +2094,7 @@ export async function getInviteCandidates(supabase: SupabaseDB, content: GameCon
   if (startable.length) {
     const ids = await identityMap(supabase, startable.map((c) => c.agentNo))
     candidates = [...candidates, ...startable.map((c) => ({
-      agentNo: c.agentNo, codename: ids.get(c.agentNo)?.codename || c.agentNo, ...socialField(ids.get(c.agentNo)),
+      agentNo: c.agentNo, codename: ids.get(c.agentNo)?.codename || c.agentNo, ...socialField(ids.get(c.agentNo)), ...cardField(ids.get(c.agentNo)),
       waitingSince: null, online: false,
       streamedDaysAgo: c.streamedDaysAgo, startsHere: true,
     }))]
@@ -2105,6 +2107,12 @@ export async function getInviteCandidates(supabase: SupabaseDB, content: GameCon
     }
   }
   candidates = candidates.map((c: any) => (inviters.has(c.agentNo) ? { ...c, invitedYou: true } : c))
+  // Blocked either way (Agent Card): never offered. Read only here, when the
+  // drawer opens — never on the game poll's match-alert check.
+  if (candidates.length) {
+    const blocked = await blockedSet(supabase, agentNo).catch(() => new Set<string>())
+    if (blocked.size) candidates = candidates.filter((c: any) => !blocked.has(c.agentNo))
+  }
   // Home Base takes helpers from any district. Tag them, so the "also
   // waiting" card only suggests agents sitting alone at Home Base itself.
   const district = content.districts.find((x: any) => x.id === districtId)
@@ -2289,6 +2297,11 @@ export async function inviteReconnectMission(supabase: SupabaseDB, content: unkn
   const inviteeAgentNo = String(params.inviteeAgentNo || '').trim().toUpperCase()
   if (!inviteeAgentNo) return { success: false, error: 'invitee_required' }
   if (inviteeAgentNo === agentNo) return { success: false, error: 'cannot_invite_self' }
+  // A block in either direction refuses the invite (Agent Card). The blocked
+  // agent is never told why: they see the same answer as any other refusal.
+  if (await blockedBetween(supabase, agentNo, inviteeAgentNo).catch(() => false)) {
+    return { success: false, error: 'invitee_not_eligible' }
+  }
   // Defense-in-depth alongside getInviteCandidates' own filter (see
   // excludeRetired) — this is the actual write path, so a stale candidate
   // list on the client, or any other caller, still can't land an invite

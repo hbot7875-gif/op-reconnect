@@ -1,0 +1,356 @@
+// Agent Card (Phase 1 of Agent Card · Friends · City Bulletin).
+//
+// Everything here runs only when an agent opens a card, saves their own,
+// reports, blocks or an admin reviews. Nothing is added to the game poll
+// except the agent's own card fields (read from the player row the poll
+// already selects) and a card_live write when their streak or district %
+// changes (handlers.ts).
+//
+// Privacy, checked here on the server:
+//   • cards are looked up by card_key only; no response carries an agent
+//     number, email, inventory, XP wallet, tickets or presence;
+//   • a block in either direction hides the card ("not available"), and the
+//     blocker sees only enough to unblock;
+//   • a district shows only while the owner leaves "Show what I'm
+//     restoring" on;
+//   • bios pass agent-card-rules.js (length, links, contact details,
+//     @usernames, blocked words) and can be hidden by reports or an admin.
+import type { SupabaseDB, GameContent } from './config.ts'
+import { levelFor } from './leveling.ts'
+import { getLeaderboard } from './leaderboard.ts'
+import { resolveEquippedBadges, parseBadgeId } from './badge-profile.ts'
+import { inviteReconnectMission } from './reconnect-missions.ts'
+import {
+  cleanCardKey, normalizeBio, bioProblem, isSkin, skinUnlocked, publicCardView, cardSerial,
+  REPORT_REASONS, REPORT_HIDE_AT, REPORTS_PER_DAY, BLOCKS_MAX, CHAMPION_PRO_PREFIX, SKINS,
+} from './agent-card-rules.js'
+
+const CARD_COLS = 'agent_no, codename, mode, card_key, card_bio, card_fav_badge, card_skin, card_show_district, card_bio_hidden_at, card_bio_locked_until, card_live, avatar_crop'
+const agentOf = (p: any) => String(p?.agentNo || '').trim().toUpperCase()
+const fail = (error: string) => ({ success: false, error })
+
+async function retired(supabase: SupabaseDB, agentNo: string) {
+  const { data } = await supabase.from('rc_agents').select('retired_at').eq('agent_no', agentNo).maybeSingle()
+  return !data || !!data.retired_at
+}
+
+/** The agent's place and row on the cached Rankings board (one rc_cache
+ *  read on a hit; the board is rebuilt at most every 30 s for everyone). */
+async function boardFor(supabase: SupabaseDB, cardKey: string) {
+  const res: any = await getLeaderboard(supabase, {}).catch(() => null)
+  const agents: any[] = res?.success ? res.agents : []
+  const i = agents.findIndex((a) => a.cardKey === cardKey)
+  return i < 0 ? { row: null, place: null } : { row: agents[i], place: i + 1 }
+}
+
+function districtOf(content: GameContent, districtId: string | null) {
+  if (!districtId) return null
+  const d: any = content.districts.find((x: any) => x.id === districtId)
+  if (!d) return null
+  return { id: d.id, name: d.name, wardName: content.wards.find((w: any) => w.id === d.ward_id)?.name || null }
+}
+
+async function activeDistrictId(supabase: SupabaseDB, agentNo: string): Promise<string | null> {
+  const { data } = await supabase.from('rc_player_districts').select('district_id')
+    .eq('agent_no', agentNo).eq('status', 'active').limit(1).maybeSingle()
+  return data?.district_id || null
+}
+
+const SAFE_NO = /^[A-Za-z0-9_-]{1,40}$/
+async function blockRows(supabase: SupabaseDB, viewer: string, target: string) {
+  // Server-side agent numbers; checked anyway because they go into a filter string.
+  if (!SAFE_NO.test(viewer) || !SAFE_NO.test(target)) throw new Error('bad_agent')
+  const { data, error } = await supabase.from('rc_social_blocks').select('agent_no, blocked_no')
+    .or(`and(agent_no.eq.${viewer},blocked_no.eq.${target}),and(agent_no.eq.${target},blocked_no.eq.${viewer})`)
+  if (error) throw new Error(error.message)
+  const rows = data || []
+  return { blockedByMe: rows.some((r: any) => r.agent_no === viewer), blockedMe: rows.some((r: any) => r.agent_no === target) }
+}
+
+async function unlocksFor(supabase: SupabaseDB, agentNo: string) {
+  const [{ count: pro }, { count: restored }] = await Promise.all([
+    supabase.from('rc_badges').select('badge_id', { count: 'exact', head: true })
+      .eq('agent_no', agentNo).like('badge_id', `${CHAMPION_PRO_PREFIX}%`),
+    supabase.from('rc_player_districts').select('district_id', { count: 'exact', head: true })
+      .eq('agent_no', agentNo).eq('status', 'restored'),
+  ])
+  return { championPro: (pro || 0) > 0, restored: restored || 0 }
+}
+
+/** Invite to Quest shows when the viewer is restoring a district. Opening a
+ *  card runs none of the invite's checks (they read and can advance quest
+ *  state); the tap runs the real invite (inviteByCard), every rule unchanged,
+ *  and says why if it can't go through. */
+function inviteOption(content: GameContent, viewerDistrict: string | null) {
+  return viewerDistrict ? { districtName: districtOf(content, viewerDistrict)?.name || null } : null
+}
+
+/** One agent's card. params.cardKey, or params.self for the caller's own. */
+export async function getAgentCard(supabase: SupabaseDB, content: GameContent, params: any) {
+  const viewer = agentOf(params)
+  const self = params.self === true
+  const key = self ? null : cleanCardKey(params.cardKey)
+  if (!self && !key) return fail('not_found')
+
+  const playerQ = supabase.from('rc_players').select(CARD_COLS)
+  const { data: player } = await (self ? playerQ.eq('agent_no', viewer) : playerQ.eq('card_key', key)).maybeSingle()
+  if (!player) return fail('not_found')
+  const target = player.agent_no as string
+  const isSelf = target === viewer
+
+  const [board, gone, blocks, viewerDistrict] = await Promise.all([
+    boardFor(supabase, player.card_key),
+    isSelf ? Promise.resolve(false) : retired(supabase, target),
+    isSelf ? Promise.resolve({ blockedByMe: false, blockedMe: false }) : blockRows(supabase, viewer, target).catch(() => null),
+    isSelf ? Promise.resolve(null) : activeDistrictId(supabase, viewer),
+  ])
+  if (gone) return fail('not_found')
+  // Unreadable block table: treat as blocked rather than risk showing a card.
+  if (!blocks || blocks.blockedMe) return fail('not_available')
+  if (blocks.blockedByMe) {
+    return { success: true, card: { cardKey: player.card_key, serial: cardSerial(player.card_key), codename: player.codename, blocked: true } }
+  }
+
+  const [districtId, favMap, reported, invite, unlocks] = await Promise.all([
+    activeDistrictId(supabase, target),
+    player.card_fav_badge
+      ? resolveEquippedBadges(supabase, [{ agentNo: target, badgeId: player.card_fav_badge }]).catch(() => new Map())
+      : Promise.resolve(new Map()),
+    isSelf ? Promise.resolve(false)
+      : supabase.from('rc_card_reports').select('id').eq('target_no', target).eq('reporter', viewer).is('resolved_at', null)
+        .limit(1).then((r: any) => (r.data || []).length > 0),
+    Promise.resolve(isSelf ? null : inviteOption(content, viewerDistrict)),
+    isSelf ? unlocksFor(supabase, target) : Promise.resolve(null),
+  ])
+
+  const xp = Number(board.row?.xp) || 0
+  const card: any = (publicCardView as (o: any) => any)({
+    player,
+    board: board.row,
+    place: board.place,
+    levelName: board.row ? (levelFor(content, xp).name || '') : '',
+    district: districtOf(content, districtId),
+    favBadge: favMap.get(target) || null,
+    relation: { reported },
+    invite,
+  })
+  if (isSelf) {
+    // Only the owner learns why their bio isn't showing, and what's unlocked.
+    card.self = true
+    card.own = {
+      bio: player.card_bio || null,
+      bioHidden: !!player.card_bio_hidden_at,
+      bioLockedUntil: player.card_bio_locked_until && Date.parse(player.card_bio_locked_until) > Date.now() ? player.card_bio_locked_until : null,
+      favBadgeId: player.card_fav_badge || null,
+      showDistrict: player.card_show_district !== false,
+      unlocks,
+      skins: SKINS.map((s) => ({ id: s.id, name: s.name, hint: s.hint || null, open: skinUnlocked(s.id, unlocks || {}) })),
+    }
+  }
+  return { success: true, card }
+}
+
+/** Save the caller's own card: bio, favourite badge, style, district switch. */
+export async function saveAgentCard(supabase: SupabaseDB, _content: GameContent, params: any) {
+  const agentNo = agentOf(params)
+  const { data: player } = await supabase.from('rc_players')
+    .select('agent_no, card_bio, card_bio_locked_until').eq('agent_no', agentNo).maybeSingle()
+  if (!player) return fail('not_joined')
+
+  const patch: Record<string, unknown> = {}
+  if ('bio' in params) {
+    const bio = normalizeBio(params.bio)
+    if (bio !== (player.card_bio || null)) {
+      if (player.card_bio_locked_until && Date.parse(player.card_bio_locked_until) > Date.now()) return fail('locked')
+      const problem = bioProblem(bio)
+      if (problem) return fail(problem)
+      patch.card_bio = bio
+      // New words, fresh start: earlier reports stay on file for the admin
+      // (with the old text), and three new ones hide it again.
+      patch.card_bio_hidden_at = null
+    }
+  }
+  if ('skin' in params) {
+    const skin = String(params.skin || '')
+    if (!isSkin(skin)) return fail('bad_skin')
+    if (!skinUnlocked(skin, { championPro: false, restored: 0 })) {
+      if (!skinUnlocked(skin, await unlocksFor(supabase, agentNo))) return fail('skin_locked')
+    }
+    patch.card_skin = skin
+  }
+  if ('favBadgeId' in params) {
+    const badgeId = String(params.favBadgeId || '').trim()
+    if (!badgeId) patch.card_fav_badge = null
+    else {
+      if (badgeId.length > 120) return fail('badge_locked')
+      // Badge Collection only (the ones with art): the agent's own award row
+      // for a catalog template — the same ownership rule as equipping.
+      const { templateId } = parseBadgeId(badgeId)
+      const [{ data: template }, { data: award }] = await Promise.all([
+        supabase.from('rc_badge_catalog').select('id').eq('id', templateId).maybeSingle(),
+        supabase.from('rc_badges').select('badge_id').eq('agent_no', agentNo).eq('badge_id', badgeId).maybeSingle(),
+      ])
+      if (!template || !award) return fail('badge_locked')
+      patch.card_fav_badge = badgeId
+    }
+  }
+  if ('showDistrict' in params) patch.card_show_district = params.showDistrict !== false
+
+  if (!Object.keys(patch).length) return { success: true, unchanged: true }
+  const { error } = await supabase.from('rc_players').update(patch).eq('agent_no', agentNo)
+  if (error) return fail('save_failed')
+  return { success: true }
+}
+
+/** Invite to Quest from a card: the caller's own open quest, the real
+ *  invite (inviteReconnectMission) with every eligibility, seat and
+ *  full-team rule unchanged. The agent number is looked up here, so the
+ *  client only ever handles the card key. */
+export async function inviteByCard(supabase: SupabaseDB, content: GameContent, params: any) {
+  const agentNo = agentOf(params)
+  const target = await targetByKey(supabase, params)
+  if (!target || target.agent_no === agentNo) return fail('not_found')
+  const districtId = await activeDistrictId(supabase, agentNo)
+  if (!districtId) return fail('not_eligible')
+  const res: any = await inviteReconnectMission(supabase, content, {
+    agentNo, inviteeAgentNo: target.agent_no, districtId, message: params.message,
+  })
+  // Same answers the Find teammates drawer gets, minus any agent number.
+  return res?.success ? { success: true, inviteeCodename: target.codename } : fail(res?.error || 'invite_failed')
+}
+
+async function targetByKey(supabase: SupabaseDB, params: any) {
+  const key = cleanCardKey(params.cardKey)
+  if (!key) return null
+  const { data } = await supabase.from('rc_players').select('agent_no, codename, card_bio').eq('card_key', key).maybeSingle()
+  return data || null
+}
+
+/** Report a card. One open report per agent per card; three open reports
+ *  hide the bio until an admin decides. */
+export async function reportAgentCard(supabase: SupabaseDB, params: any) {
+  const reporter = agentOf(params)
+  const target = await targetByKey(supabase, params)
+  if (!target || target.agent_no === reporter) return fail('not_found')
+  const reason = String(params.reason || '')
+  if (!REPORT_REASONS.includes(reason)) return fail('bad_reason')
+  const note = normalizeBio(params.note)?.slice(0, 200) || null
+
+  const since = new Date(Date.now() - 86_400_000).toISOString()
+  const { count } = await supabase.from('rc_card_reports').select('id', { count: 'exact', head: true })
+    .eq('reporter', reporter).gt('created_at', since)
+  if ((count || 0) >= REPORTS_PER_DAY) return fail('too_many_reports')
+
+  const { error } = await supabase.from('rc_card_reports').insert({
+    target_no: target.agent_no, reporter, reason, note, bio_snapshot: target.card_bio || null,
+  })
+  // 23505: this agent already has an open report on this card. Same answer.
+  if (error && error.code !== '23505') return fail('report_failed')
+
+  const { count: open } = await supabase.from('rc_card_reports').select('id', { count: 'exact', head: true })
+    .eq('target_no', target.agent_no).is('resolved_at', null)
+  if ((open || 0) >= REPORT_HIDE_AT && target.card_bio) {
+    const { data: hidden } = await supabase.from('rc_players').update({ card_bio_hidden_at: new Date().toISOString() })
+      .eq('agent_no', target.agent_no).is('card_bio_hidden_at', null).select('agent_no')
+    if ((hidden || []).length) {
+      await supabase.from('rc_social_audit').insert({ actor: 'system', action: 'bio_auto_hidden', target_no: target.agent_no, detail: { openReports: open } })
+    }
+  }
+  return { success: true }
+}
+
+export async function blockAgent(supabase: SupabaseDB, params: any) {
+  const agentNo = agentOf(params)
+  const target = await targetByKey(supabase, params)
+  if (!target || target.agent_no === agentNo) return fail('not_found')
+  const { count } = await supabase.from('rc_social_blocks').select('blocked_no', { count: 'exact', head: true }).eq('agent_no', agentNo)
+  if ((count || 0) >= BLOCKS_MAX) return fail('too_many_blocks')
+  const { error } = await supabase.from('rc_social_blocks')
+    .upsert({ agent_no: agentNo, blocked_no: target.agent_no }, { onConflict: 'agent_no,blocked_no', ignoreDuplicates: true })
+  return error ? fail('block_failed') : { success: true, codename: target.codename }
+}
+
+export async function unblockAgent(supabase: SupabaseDB, params: any) {
+  const agentNo = agentOf(params)
+  const target = await targetByKey(supabase, params)
+  if (!target) return fail('not_found')
+  const { error } = await supabase.from('rc_social_blocks').delete().eq('agent_no', agentNo).eq('blocked_no', target.agent_no)
+  return error ? fail('unblock_failed') : { success: true }
+}
+
+/** Settings → Blocked agents. Codename + card key only. */
+export async function listBlockedAgents(supabase: SupabaseDB, params: any) {
+  const agentNo = agentOf(params)
+  const { data: rows } = await supabase.from('rc_social_blocks').select('blocked_no, created_at')
+    .eq('agent_no', agentNo).order('created_at', { ascending: false }).limit(BLOCKS_MAX)
+  const nos = (rows || []).map((r: any) => r.blocked_no)
+  if (!nos.length) return { success: true, blocked: [] }
+  const { data: players } = await supabase.from('rc_players').select('agent_no, codename, card_key').in('agent_no', nos)
+  const by = new Map<string, any>((players || []).map((p: any) => [p.agent_no, p]))
+  return {
+    success: true,
+    blocked: (rows || []).map((r: any) => by.get(r.blocked_no)).filter(Boolean)
+      .map((p: any) => ({ cardKey: p.card_key, codename: p.codename })),
+  }
+}
+
+// ── Admin ────────────────────────────────────────────────────────────────
+
+/** Open card reports, one entry per reported agent, newest first. */
+export async function adminCardReports(supabase: SupabaseDB, _params: any) {
+  const { data: reports, error } = await supabase.from('rc_card_reports')
+    .select('id, target_no, reporter, reason, note, bio_snapshot, created_at')
+    .is('resolved_at', null).order('created_at', { ascending: false }).limit(300)
+  if (error) return fail('reports_unavailable')
+  const nos = [...new Set((reports || []).flatMap((r: any) => [r.target_no, r.reporter]))]
+  const { data: players } = nos.length
+    ? await supabase.from('rc_players').select('agent_no, codename, card_key, card_bio, card_bio_hidden_at, card_bio_locked_until').in('agent_no', nos)
+    : { data: [] as any[] }
+  const by = new Map<string, any>((players || []).map((p: any) => [p.agent_no, p]))
+  const groups = new Map<string, any>()
+  for (const r of reports || []) {
+    const p: any = by.get(r.target_no) || {}
+    if (!groups.has(r.target_no)) {
+      groups.set(r.target_no, {
+        agentNo: r.target_no, codename: p.codename || r.target_no, cardKey: p.card_key || null,
+        bio: p.card_bio || null, bioHidden: !!p.card_bio_hidden_at,
+        bioLockedUntil: p.card_bio_locked_until || null, reports: [],
+      })
+    }
+    groups.get(r.target_no).reports.push({
+      id: r.id, reason: r.reason, note: r.note, bioSnapshot: r.bio_snapshot, at: r.created_at,
+      reporter: by.get(r.reporter)?.codename || r.reporter,
+    })
+  }
+  return { success: true, cards: [...groups.values()] }
+}
+
+/** dismiss | clear_bio | restore_bio | lock_bio (days 7 or 0 = for good). */
+export async function adminModerateCard(supabase: SupabaseDB, params: any) {
+  const agentNo = String(params.targetAgentNo || '').trim().toUpperCase()
+  const action = String(params.action || '')
+  if (!agentNo) return fail('target_required')
+  const now = new Date().toISOString()
+  let patch: Record<string, unknown> | null = null
+  let resolution = ''
+  if (action === 'dismiss') { patch = { card_bio_hidden_at: null }; resolution = 'dismissed' }
+  else if (action === 'restore_bio') { patch = { card_bio_hidden_at: null }; resolution = 'bio_restored' }
+  else if (action === 'clear_bio') { patch = { card_bio: null, card_bio_hidden_at: null }; resolution = 'bio_cleared' }
+  else if (action === 'lock_bio') {
+    const days = Number(params.days)
+    const until = days > 0 ? new Date(Date.now() + Math.min(days, 365) * 86_400_000).toISOString() : '9999-12-31T00:00:00Z'
+    patch = { card_bio: null, card_bio_hidden_at: null, card_bio_locked_until: until }
+    resolution = 'bio_locked'
+  } else if (action === 'unlock_bio') {
+    patch = { card_bio_locked_until: null }
+  } else return fail('bad_action')
+
+  const { error } = await supabase.from('rc_players').update(patch).eq('agent_no', agentNo)
+  if (error) return fail('moderation_failed')
+  if (resolution) {
+    await supabase.from('rc_card_reports').update({ resolved_at: now, resolved_by: 'admin', resolution })
+      .eq('target_no', agentNo).is('resolved_at', null)
+  }
+  await supabase.from('rc_social_audit').insert({ actor: 'admin', action: `card_${action}`, target_no: agentNo, detail: { days: params.days ?? null } })
+  return { success: true }
+}

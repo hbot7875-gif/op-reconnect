@@ -20,7 +20,7 @@ export async function getLeaderboard(supabase: SupabaseDB, _params: Record<strin
   // under an older username revision or another phase (social-identity.ts).
   const content = await loadContent(supabase)
   const live = (await socialState(supabase, content)).phase === 'live'
-  const agents = await cachedJsonRev(supabase, 'leaderboard_v2', LEADERBOARD_CACHE_MS, live ? 'live' : 'off',
+  const agents = await cachedJsonRev(supabase, 'leaderboard_v3', LEADERBOARD_CACHE_MS, live ? 'live' : 'off',
     () => computeLeaderboard(supabase, live))
   if (!Array.isArray(agents)) return { success: false, error: 'leaderboard_unavailable' }
   return { success: true, agents }
@@ -42,7 +42,7 @@ async function computeLeaderboard(supabase: SupabaseDB, live = false) {
   // ReConnect help or placed collectibles. Display only: the order stays XP.
   const [{ data: activeAgents }, { data: profiles }, { data: restoredRows }] = await Promise.all([
     supabase.from('rc_agents').select('agent_no').is('retired_at', null),
-    supabase.from('rc_players').select('agent_no, equipped_badge_id'),
+    supabase.from('rc_players').select('agent_no, equipped_badge_id, card_key'),
     supabase.from('rc_player_districts').select('agent_no').eq('status', 'restored').range(0, 9999),
   ])
   const owned = new Map<string, number>()
@@ -56,6 +56,8 @@ async function computeLeaderboard(supabase: SupabaseDB, live = false) {
   // it's read here purely as an internal join key and dropped below —
   // never part of the `agents` shape this returns to the client.
   const icons = new Map(activeProfiles.map((p: any) => [p.agent_no, p.equipped_badge_id]))
+  // The Agent Card key (never the agent number): tapping a row opens the card.
+  const cardKeys = new Map(activeProfiles.map((p: any) => [p.agent_no, p.card_key || null]))
   // (13) One batched resolve for the whole board instead of N lookups —
   // real Badge Collection artwork where it applies, null (client falls back
   // to badges.js) for legacy ids.
@@ -72,6 +74,7 @@ async function computeLeaderboard(supabase: SupabaseDB, live = false) {
     equippedBadgeId: icons.get(row.agent_no) || null,
     equippedBadgeArtwork: artwork.get(row.agent_no) || null,
     ...socialField(ids?.get(row.agent_no)),
+    ...(cardKeys.get(row.agent_no) ? { cardKey: cardKeys.get(row.agent_no) } : {}),
   }))
 
   return agents

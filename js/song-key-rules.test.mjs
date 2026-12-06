@@ -256,7 +256,7 @@ test('Candy Star resolves goal labels through the normalizing resolver', () => {
 // are two separate systems, so one in each place read as a bug.
 
 test('the Pack card shows the level name, like the HUD does', () => {
-  const pack = readFileSync(new URL('./screen-resources.js', import.meta.url), 'utf8')
+  const pack = readFileSync(new URL('./agent-card.js', import.meta.url), 'utf8')
   const preview = readFileSync(new URL('./pack-preview.js', import.meta.url), 'utf8')
   const hud = readFileSync(new URL('./ui-hud.js', import.meta.url), 'utf8')
 
@@ -265,11 +265,12 @@ test('the Pack card shows the level name, like the HUD does', () => {
 
   // The live Pack card words it the HUD's way, "purple troops · Level 17";
   // the rank title was removed from it at the player's request.
-  const live = pack.split('\n').find((l) => l.includes("'aid-meta'"))
-  assert.ok(live, 'screen-resources.js has no aid-meta line')
-  assert.ok(/level(\?)?\.name/.test(live), 'screen-resources.js must print the level name')
-  assert.ok(/Level \$\{p\.level\?\.level/.test(live), 'screen-resources.js must print Level n')
-  assert.ok(!/rank(\?)?\.title/.test(live), 'the rank title is no longer on the Pack card')
+  // The Pack card is now the Agent Card (agent-card.js).
+  const title = pack.split('\n').find((l) => l.includes('class="ac-title"'))
+  assert.ok(title, 'agent-card.js has no ac-title line')
+  assert.ok(/Level \$\{stat\(card\.level\)\}/.test(title), 'the card must print Level n')
+  assert.match(pack, /title: p\.level\?\.name \|\| ''/, 'your own card must print the level name')
+  assert.ok(!/rank(\?)?\.title/.test(pack), 'the rank title is not on the Pack card')
 
   for (const [name, src] of [['pack-preview.js', preview]]) {
     const meta = src.split('\n').find((l) => l.includes("'aid-meta'"))

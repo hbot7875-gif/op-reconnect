@@ -42,6 +42,8 @@ import { getModeVolumeReview } from './mode-guard.ts'
 import { activationDayBounds, activationDayCounts } from './activation-window.ts'
 import { activeLeave, leaveStatus, frozenDistrictDates } from './leave.ts'
 import { awardCollectibleXp, questKeys } from './collectible-rewards.ts'
+import { cardLiveFor, cardLiveChanged, cardSerial } from './agent-card-rules.js'
+import { districtPercent } from '../../../../js/district-progress.js'
 
 
 // rc_agents (migration 016) is this season's own account table — a clean
@@ -687,6 +689,18 @@ async function buildState(supabase: SupabaseDB, content: GameContent, agent: any
       .catch((e: unknown) => { console.error('saved invites failed:', e instanceof Error ? e.message : e); return null }) || savedInviteAlert
   }
 
+  // Agent Card: what OTHER agents' cards show for this agent (streak and
+  // district %), stored from the numbers this poll has just computed, so a
+  // card never recomputes anyone's streak or progress. Written only when a
+  // value changes (or once a day for the freshness stamp): no read, and no
+  // write at all on most polls.
+  const cardLive = cardLiveFor(streak.current, stillActive ? activePd?.district_id : null,
+    stillActive && activeDistrict ? districtPercent(activeDistrict) : null, new Date().toISOString())
+  if (cardLiveChanged(player.card_live, cardLive)) {
+    await timed('cardLive', Promise.resolve(supabase.from('rc_players').update({ card_live: cardLive }).eq('agent_no', player.agent_no)))
+      .catch((e: unknown) => console.error('card_live write failed:', e instanceof Error ? e.message : e))
+  }
+
   return {
     success: true,
     joined: true,
@@ -710,6 +724,18 @@ async function buildState(supabase: SupabaseDB, content: GameContent, agent: any
       equippedBadgeId: player.equipped_badge_id || null,
       equippedBadgeArtwork,
       avatarCrop: player.avatar_crop || null,
+      // Agent Card fields, from the player row this poll already read. The
+      // card key is the agent's own public id; their agent number is never
+      // part of anyone else's card.
+      card: {
+        cardKey: player.card_key || null,
+        serial: cardSerial(player.card_key),
+        bio: player.card_bio || null,
+        bioHidden: !!player.card_bio_hidden_at,
+        favBadgeId: player.card_fav_badge || null,
+        skin: player.card_skin || 'holo',
+        showDistrict: player.card_show_district !== false,
+      },
       // BOTZ redesign Phase 2 — see charge-economy.ts / magic-shop.ts.
       chargeCells: walletCells,
       wings: player.wings || 0,

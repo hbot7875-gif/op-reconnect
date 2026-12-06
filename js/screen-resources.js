@@ -30,7 +30,8 @@
 
 import { el, esc, showOverlay, hideOverlay, getState, setState, toast } from './state.js'
 import { isFramedArt } from './badge-frames.js'
-import { photoOnly, photoOnlyCached } from './badge-photo-only.js'
+import { photoOnlyCached } from './badge-photo-only.js'
+import { packAgentCard } from './agent-card.js'
 import { getAgentNo } from './session.js'
 import { call } from './api.js'
 import { badgeDrawerSheet } from './badge-drawer.js'
@@ -46,74 +47,17 @@ import { collectibleWeeklyXp, COLLECTION_WEEKLY_CAP } from '../supabase/function
 import { kstMidnightLabel, shortReset, COLLECTION_XP_ROWS, collectionChip } from './collection-xp-ui.js'
 import { collectibleTile, collectionContext, isPackObject } from './collectible-tile.js'
 
-/* ── Agent ID ─────────────────────────────────────────────────────────── */
-function agentIdCard(state) {
-  const p = state?.player || {}
-  const card = el('div', 'aid-card')
-  card.appendChild(el('div', 'aid-scanline'))
-  const top = el('div', 'aid-top')
-  const photo = el('div', 'aid-photo')
-  // A Polaroid badge shows just the photo inside its frame, like any other
-  // badge (badge-photo-only.js). Until that cut is ready, the whole Polaroid.
-  const frame = isFramedArt(p.equippedBadgeArtwork?.artFrame) ? p.equippedBadgeArtwork.artFrame : null
-  const photoOnlySrc = frame && p.equippedBadgeArtwork?.artworkUrl ? photoOnlyCached(p.equippedBadgeArtwork.artworkUrl, frame) : null
-  const artworkUrl = photoOnlySrc || p.equippedBadgeArtwork?.artworkUrl
-  // The photo with its ✎ framing tool — any badge photo, including the
-  // photo cut out of a Polaroid.
-  const paintPhoto = (url) => {
-    const crop = p.avatarCrop || { x: 50, y: 50, zoom: 1 }
-    photo.classList.remove('is-polaroid')
-    photo.innerHTML = `<img src="${esc(url)}" alt="" style="object-position:${crop.x}% ${crop.y}%; transform:scale(${crop.zoom})">`
-    // A photo the player equipped themselves is worth letting them frame
-    // themselves — object-fit:cover on a 52x52 square can otherwise crop
-    // an arbitrary badge photo's interesting part right out of view.
-    const adjust = el('button', 'aid-photo-adjust', '✎')
-    adjust.type = 'button'
-    adjust.setAttribute('aria-label', 'Adjust photo framing')
-    adjust.onclick = (e) => { e.stopPropagation(); showOverlay(avatarAdjustSheet(url, crop)) }
-    photo.appendChild(adjust)
-  }
-  if (artworkUrl && frame && !photoOnlySrc) {
-    // The cut isn't ready yet: the whole Polaroid for a moment, then the
-    // photo with its ✎ as soon as the cut is made.
-    photo.classList.add('is-polaroid')
-    photo.innerHTML = `<img src="${esc(artworkUrl)}" alt="">`
-    photoOnly(artworkUrl, frame).then((src) => { if (src && photo.isConnected) paintPhoto(src) })
-  } else if (artworkUrl) {
-    paintPhoto(artworkUrl)
-  } else {
-    photo.innerHTML = `<span class="aid-photo-fallback">${packIcon('agent')}</span>`
-  }
-  const info = el('div', 'aid-info')
-  info.appendChild(el('div', 'aid-codename', esc(p.codename || '')))
-  // The level name and level, worded as the HUD strip words them
-  // (ui-hud.js: level.name · Level n). The rank title was dropped from this
-  // line at the player's request; the agent number lives in the strip below.
-  info.appendChild(el('div', 'aid-meta', `${p.level?.name ? `${esc(p.level.name)} · ` : ''}Level ${p.level?.level ?? '—'}`))
-  // A dossier header keeps the card an agent file rather than a profile:
-  // the file label on the left, the agent's status on the right, which also
-  // gives the codename the full width of its own row.
-  const head = el('div', 'aid-head', '<span class="aid-file">Agent dossier</span>')
-  head.appendChild(el('div', 'aid-active', '<i></i>Active'))
-  card.appendChild(head)
-  top.append(photo, info)
-  card.appendChild(top)
-
-  const strip = el('div', 'aid-strip')
-  strip.innerHTML = `
-    <span><b>District</b><em>${esc(state?.activeDistrict?.name || '—')}</em></span>
-    <span><b>Streak</b><em>${p.streak?.current ?? 0} days</em></span>
-    <span class="aid-id-no"><b>Agent ID</b><em>${esc(getAgentNo() || '—')}</em></span>
-  `
-  card.appendChild(strip)
-
-  // :hover covers desktop; touch devices get the same hologram/badge-shine
-  // beat on tap instead, since there's no hover state to trigger it.
-  card.addEventListener('click', () => {
-    card.classList.add('is-shimmer')
-    setTimeout(() => card.classList.remove('is-shimmer'), 1000)
-  })
-  return card
+/* ── Agent Card ───────────────────────────────────────────────────────
+   The old Agent dossier, upgraded (agent-card.js). The photo framing tool
+   below stays here and opens from the card's ✎. */
+function adjustOwnPhoto() {
+  const p = getState()?.player || {}
+  const art = p.equippedBadgeArtwork
+  if (!art?.artworkUrl) return
+  const frame = isFramedArt(art.artFrame) ? art.artFrame : null
+  const url = frame ? photoOnlyCached(art.artworkUrl, frame) : art.artworkUrl
+  if (!url) return
+  showOverlay(avatarAdjustSheet(url, p.avatarCrop || { x: 50, y: 50, zoom: 1 }))
 }
 
 /** Lets the player pan/zoom their equipped badge photo within the ID
@@ -469,7 +413,7 @@ export function renderResources(container, state) {
 
   const reconnectRow = packReconnectRow()
   if (reconnectRow) wrap.appendChild(reconnectRow)
-  wrap.appendChild(agentIdCard(state))
+  wrap.appendChild(packAgentCard(state, { onAdjust: adjustOwnPhoto }))
   wrap.appendChild(agentBag(state))
 
   // ── Merch — Backup Pass/Tickets now live in the case's front pocket

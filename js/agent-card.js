@@ -1,0 +1,446 @@
+// Agent Card — the Pack's agent file, upgraded into a collectible ID card,
+// and the same card for any agent tapped in Ranks, City News or a quest
+// lobby (anything carrying data-card="<card key>").
+//
+// Nothing here runs on the game poll. Your own card paints straight from
+// game state (player.card, level, streak, district) and fills in rank,
+// favourite badge and Instagram/X with one getAgentCard call after paint.
+// Another agent's card is one getAgentCard call when tapped.
+//
+// Privacy: the client only ever holds a card key. Another agent's agent
+// number never reaches this file; your own Agent ID shows on your own card
+// from the session you're already signed in with.
+
+import { el, esc, showOverlay, hideOverlay, getState, setState, toast } from './state.js'
+import { call } from './api.js'
+import { getAgentNo } from './session.js'
+import { rcIcon } from './reconnect-icons.js'
+import { socialLineHtml } from './social-line.js'
+import { isFramedArt } from './badge-frames.js'
+import { photoOnly, photoOnlyCached } from './badge-photo-only.js'
+import { districtPercent } from './district-progress.js'
+import {
+  BIO_MAX, SKINS, normalizeBio, bioProblem, BIO_PROBLEM_TEXT, REPORT_REASONS, cleanCardKey,
+} from '../supabase/functions/op-reconnect/lib/agent-card-rules.js'
+
+const MODE_LABEL = { exam: 'School/Exam', easy: 'Easy', steady: 'Easy+', medium: 'Medium', hard: 'Hard' }
+const ERRORS = {
+  ...BIO_PROBLEM_TEXT,
+  not_found: 'This agent card isn’t available.',
+  not_available: 'This agent card isn’t available.',
+  skin_locked: 'That card style isn’t unlocked yet.',
+  badge_locked: 'Pick a badge you’ve earned.',
+  too_many_reports: 'You’ve sent a lot of reports today. Try again tomorrow.',
+  too_many_blocks: 'You’ve reached the block limit.',
+  invitee_not_eligible: 'They can’t join your quest right now.',
+  already_in_mission: 'They’re already on a team for this quest.',
+  mission_full: 'Your team is already full.',
+  invitee_completed: 'They’ve already finished this district’s quest.',
+  they_invited_you: 'They already invited you. Accept theirs from your quest.',
+  not_eligible: 'You need an open quest to invite someone.',
+}
+const errText = (code) => ERRORS[code] || 'Something went wrong. Try again.'
+// The real invite's codes (reconnect-missions.ts), shown when Invite to
+// Quest is tapped. Its not_available means "no quest here", not "no card".
+const INVITE_ERRORS = {
+  not_available: 'This district has no team quest to invite them to.',
+  not_in_mission: 'Open or join your quest before inviting someone.',
+  not_joined: 'Open or join your quest before inviting someone.',
+  invitee_retired: 'This agent card isn’t available.',
+  invitee_requirement_skipped: 'They’ve already skipped this quest.',
+  mission_complete: 'Your quest is already complete.',
+  mission_expired: 'Your quest has ended.',
+}
+const inviteErrText = (code) => INVITE_ERRORS[code] || (String(code || '').startsWith('mission_') ? 'Your quest isn’t open for invites right now.' : errText(code))
+
+/* ── Card markup ───────────────────────────────────────────────────────── */
+
+function photoHtml(photo, { adjustable = false } = {}) {
+  if (!photo?.artworkUrl) return `<div class="ac-photo"><span class="ac-photo-fallback">${rcIcon('users')}</span></div>`
+  const frame = isFramedArt(photo.artFrame) ? photo.artFrame : null
+  const src = frame ? (photoOnlyCached(photo.artworkUrl, frame) || photo.artworkUrl) : photo.artworkUrl
+  const polaroid = frame && src === photo.artworkUrl
+  const crop = photo.crop || { x: 50, y: 50, zoom: 1 }
+  // The crop is always set; .is-polaroid overrides it until the cut lands.
+  const n = (v, d) => (Number.isFinite(Number(v)) && v !== null && v !== '' ? Number(v) : d)
+  const style = ` style="object-position:${n(crop.x, 50)}% ${n(crop.y, 50)}%;transform:scale(${n(crop.zoom, 1)})"`
+  // A Polaroid shows whole (is-polaroid) until its photo cut is ready; the
+  // framing pencil appears with the cut photo, as on the old ID card.
+  return `<div class="ac-photo${polaroid ? ' is-polaroid' : ''}"><img src="${esc(src)}" alt=""${style} data-frame="${polaroid ? esc(frame) : ''}" data-full="${esc(photo.artworkUrl)}">${adjustable ? `<button class="ac-photo-adjust" type="button" aria-label="Adjust photo framing"${polaroid ? ' hidden' : ''}>✎</button>` : ''}</div>`
+}
+
+function statusPill(card) {
+  if (card.between === true) return `<span class="ac-pill is-gold">${rcIcon('mapPin')}Between districts</span>`
+  return ''
+}
+
+/** The card itself. `card` is getAgentCard's shape (or ownCardFromState's). */
+export function agentCardHtml(card, { adjustable = false } = {}) {
+  const fav = card.favBadge
+  const pct = card.district?.pct
+  const now = card.district
+    ? `<div class="ac-now"><div class="ac-now-row"><span class="ac-k">Restoring</span><b>${esc(card.district.name)}</b>${pct != null ? `<span class="ac-pct">${pct}%</span>` : ''}</div>${pct != null ? `<div class="ac-bar"><i style="width:${pct}%"></i></div>` : ''}</div>`
+    : ''
+  const stat = (v, suffix = '') => (v == null ? '—' : `${esc(v)}${suffix}`)
+  return `
+  <article class="ac-card ac-skin-${esc(card.skin || 'holo')}" aria-label="Agent Card: ${esc(card.codename)}">
+    <span class="ac-foil" aria-hidden="true"></span>
+    <header class="ac-head">
+      <span class="ac-brand">Agent Card</span>
+      <span class="ac-serial">${card.self ? `<em>Agent ID</em> ${esc(getAgentNo() || '')}` : esc(card.serial || '')}</span>
+    </header>
+    <div class="ac-main">
+      ${photoHtml(card.photo, { adjustable })}
+      <div class="ac-id">
+        <div class="ac-codename">${esc(card.codename)}</div>
+        <div class="ac-title">${card.title ? `${esc(card.title)} · ` : ''}Level ${stat(card.level)}</div>
+        ${socialLineHtml(card.social, { codename: card.codename })}
+      </div>
+      ${fav?.artworkUrl ? `<figure class="ac-fav ac-r-${esc(fav.rarity || 'common')}" title="Favourite badge"><img src="${esc(fav.artworkUrl)}" alt=""><figcaption>${esc(fav.name || '')}</figcaption></figure>` : ''}
+    </div>
+    ${card.bio ? `<p class="ac-bio">${esc(card.bio)}</p>` : ''}
+    <dl class="ac-stats">
+      <div><dt>Rank</dt><dd>${card.rank == null ? '—' : `#${esc(card.rank)}`}</dd></div>
+      <div><dt>Streak</dt><dd>${card.streak == null ? '—' : `${esc(card.streak)}<small>d</small>`}</dd></div>
+      <div><dt>Restored</dt><dd>${stat(card.restored)}</dd></div>
+      <div><dt>Mode</dt><dd class="ac-mode-v">${esc(MODE_LABEL[card.mode] || card.mode || '—')}</dd></div>
+    </dl>
+    ${now}
+    ${statusPill(card) ? `<footer class="ac-foot">${statusPill(card)}</footer>` : ''}
+  </article>`
+}
+
+/** Swap a Polaroid for its cut-out photo once ready (same as the old ID card). */
+function settlePhotos(root) {
+  for (const img of root.querySelectorAll('.ac-photo img[data-frame]')) {
+    const frame = img.dataset.frame
+    if (!frame) continue
+    photoOnly(img.dataset.full, frame).then((src) => {
+      if (!src || !img.isConnected) return
+      img.src = src
+      img.dataset.frame = ''
+      const box = img.closest('.ac-photo')
+      box.classList.remove('is-polaroid')
+      const pencil = box.querySelector('.ac-photo-adjust')
+      if (pencil) pencil.hidden = false
+    })
+  }
+}
+
+/* ── Your own card (Pack) ──────────────────────────────────────────────── */
+
+let ownCache = null // getAgentCard({ self }) for this page life; patched on save
+
+export function ownCardFromState(state, server = null) {
+  const p = state?.player || {}
+  const c = p.card || {}
+  const d = state?.activeDistrict
+  return {
+    self: true,
+    cardKey: c.cardKey || null,
+    codename: p.codename || '',
+    title: p.level?.name || '',
+    level: p.level?.level ?? null,
+    mode: p.mode,
+    streak: p.streak?.current ?? null,
+    rank: server?.rank ?? null,
+    restored: server?.restored ?? null,
+    social: server?.social || null,
+    bio: c.bioHidden ? null : (c.bio || null),
+    favBadge: server?.favBadge || null,
+    skin: c.skin || 'holo',
+    photo: p.equippedBadgeArtwork?.artworkUrl
+      ? { artworkUrl: p.equippedBadgeArtwork.artworkUrl, artFrame: p.equippedBadgeArtwork.artFrame || null, crop: p.avatarCrop || null }
+      : null,
+    district: d?.name ? { name: d.name, pct: districtPercent(d) } : null,
+    between: !d,
+  }
+}
+
+/** The card + Edit Card for the Pack. onAdjust opens the existing photo
+ *  framing sheet (screen-resources.js keeps it). */
+export function packAgentCard(state, { onAdjust } = {}) {
+  const wrap = el('div', 'ac-pack')
+  const paint = () => {
+    const s = getState() || state
+    wrap.innerHTML = `${agentCardHtml(ownCardFromState(s, ownCache), { adjustable: !!onAdjust })}
+      ${s?.player?.card?.bioHidden ? `<p class="ac-own-note">${rcIcon('flag')}Your bio is hidden while the HT team reviews reports.</p>` : ''}
+      <div class="ac-own-actions"><button class="ac-btn" type="button" data-ac-edit>${rcIcon('book')}Edit Card</button></div>`
+    settlePhotos(wrap)
+    wrap.querySelector('[data-ac-edit]').onclick = () => openEditCard()
+    const adj = wrap.querySelector('.ac-photo-adjust')
+    if (adj) adj.onclick = (e) => { e.stopPropagation(); onAdjust?.() }
+  }
+  paint()
+  // After paint, never blocking the Pack.
+  if (!ownCache) {
+    queueMicrotask(async () => {
+      const res = await call('getAgentCard', { agentNo: getAgentNo(), self: true }).catch(() => null)
+      if (!res?.success) return
+      ownCache = res.card
+      if (wrap.isConnected) paint()
+    })
+  }
+  return wrap
+}
+
+/* ── Another agent's card ──────────────────────────────────────────────── */
+
+function sheetShell(cls = '') {
+  const sheet = el('div', `sheet ac-sheet ${cls}`)
+  // showOverlay adds the game's standard close button to every sheet.
+  sheet.innerHTML = '<div class="ac-sheet-body"></div>'
+  return sheet
+}
+
+export async function openAgentCard(cardKey) {
+  const key = cleanCardKey(cardKey)
+  if (!key) return
+  const mine = getState()?.player?.card?.cardKey
+  const sheet = sheetShell()
+  sheet.setAttribute('aria-label', 'Agent Card')
+  const body = sheet.querySelector('.ac-sheet-body')
+  body.innerHTML = '<div class="ac-loading" role="status">Opening card…</div>'
+  showOverlay(sheet)
+  const res = await call('getAgentCard', key === mine ? { agentNo: getAgentNo(), self: true } : { agentNo: getAgentNo(), cardKey: key }).catch(() => null)
+  if (!sheet.isConnected) return
+  if (!res?.success) { body.innerHTML = `<p class="ac-note">${esc(errText(res?.error))}</p>`; return }
+  paintOther(body, res.card)
+}
+
+function paintOther(body, card) {
+  if (card.blocked) {
+    body.innerHTML = `<div class="eyebrow">Blocked</div><p class="ac-note">You blocked <b>${esc(card.codename)}</b>. You won’t see their card and they can’t invite you.</p>
+      <div class="ac-actions is-one"><button class="btn btn-ghost ac-act" type="button" data-unblock>Unblock</button></div>`
+    body.querySelector('[data-unblock]').onclick = () => unblock(card, body)
+    return
+  }
+  if (card.self) {
+    body.innerHTML = `${agentCardHtml(card)}<div class="ac-actions is-one"><button class="btn btn-primary ac-act" type="button" data-edit>${rcIcon('book')}Edit Card</button></div>`
+    settlePhotos(body)
+    body.querySelector('[data-edit]').onclick = () => openEditCard()
+    return
+  }
+  const invite = card.invite
+  body.innerHTML = `${agentCardHtml(card)}
+    ${invite ? `<div class="ac-actions is-one"><button class="btn btn-primary ac-act" type="button" data-invite>${rcIcon('handshake')}Invite to Quest</button></div>
+      <p class="ac-note">Invites them to your ${invite.districtName ? `<b>${esc(invite.districtName)}</b> ` : ''}quest. They accept on their side; the usual quest rules apply.</p>` : ''}
+    <div class="ac-more">
+      <button type="button" data-report ${card.relation?.reported ? 'disabled' : ''}>${rcIcon('flag')}${card.relation?.reported ? 'Reported' : 'Report'}</button>
+      <button type="button" data-block>${rcIcon('lock')}Block</button>
+    </div>`
+  settlePhotos(body)
+  const inv = body.querySelector('[data-invite]')
+  if (inv) {
+    inv.onclick = async () => {
+      inv.disabled = true
+      const res = await call('inviteByCard', { agentNo: getAgentNo(), cardKey: card.cardKey }).catch(() => null)
+      if (!res?.success) { toast(inviteErrText(res?.error)); inv.disabled = false; return }
+      toast(`Invited ${res.inviteeCodename || card.codename}`)
+      inv.innerHTML = `${rcIcon('check')}Invited`
+    }
+  }
+  const rep = body.querySelector('[data-report]')
+  if (rep && !rep.disabled) rep.onclick = () => openReport(card)
+  body.querySelector('[data-block]').onclick = () => confirmBlock(card)
+}
+
+/* ── Report / block ────────────────────────────────────────────────────── */
+
+const REASON_TEXT = { bio: 'Their bio', name: 'Their codename', photo: 'Their photo', harassment: 'Harassment or bullying', other: 'Something else' }
+
+function openReport(card) {
+  const sheet = sheetShell('ac-report')
+  const body = sheet.querySelector('.ac-sheet-body')
+  body.innerHTML = `<div class="eyebrow">Report ${esc(card.codename)}</div>
+    <p class="ac-note">Reports go to the HT team. ${esc(card.codename)} isn’t told who reported them.</p>
+    <div class="ac-reasons" role="radiogroup">${REPORT_REASONS.map((r, i) => `<label class="ac-reason"><input type="radio" name="acr" value="${r}" ${i === 0 ? 'checked' : ''}><span>${esc(REASON_TEXT[r])}</span></label>`).join('')}</div>
+    <label class="ed-label" for="acrNote">Anything else <small>optional</small></label>
+    <div class="ed-field"><textarea id="acrNote" rows="2" maxlength="200"></textarea></div>
+    <div class="ed-actions"><button class="btn btn-ghost" type="button" data-cancel>Cancel</button><button class="btn btn-primary" type="button" data-send>Send report</button></div>`
+  showOverlay(sheet)
+  body.querySelector('[data-cancel]').onclick = hideOverlay
+  body.querySelector('[data-send]').onclick = async (e) => {
+    e.target.disabled = true
+    const reason = body.querySelector('input[name="acr"]:checked')?.value
+    const res = await call('reportAgentCard', { agentNo: getAgentNo(), cardKey: card.cardKey, reason, note: body.querySelector('#acrNote').value }).catch(() => null)
+    if (!res?.success) { toast(errText(res?.error)); e.target.disabled = false; return }
+    hideOverlay()
+    toast('Thanks. The HT team will take a look.')
+  }
+}
+
+function confirmBlock(card) {
+  const sheet = sheetShell('ac-report')
+  const body = sheet.querySelector('.ac-sheet-body')
+  body.innerHTML = `<div class="eyebrow">Block ${esc(card.codename)}?</div>
+    <p class="ac-note">You won’t see each other’s Agent Cards and neither of you can invite the other to a quest. They aren’t told. You can unblock in Settings → Privacy.</p>
+    <div class="ed-actions"><button class="btn btn-ghost" type="button" data-cancel>Cancel</button><button class="btn btn-alert" type="button" data-go>Block</button></div>`
+  showOverlay(sheet)
+  body.querySelector('[data-cancel]').onclick = hideOverlay
+  body.querySelector('[data-go]').onclick = async (e) => {
+    e.target.disabled = true
+    const res = await call('blockAgent', { agentNo: getAgentNo(), cardKey: card.cardKey }).catch(() => null)
+    if (!res?.success) { toast(errText(res?.error)); e.target.disabled = false; return }
+    hideOverlay()
+    toast(`${card.codename} blocked`)
+  }
+}
+
+async function unblock(card, body) {
+  const res = await call('unblockAgent', { agentNo: getAgentNo(), cardKey: card.cardKey }).catch(() => null)
+  if (!res?.success) { toast(errText(res?.error)); return }
+  toast(`${card.codename} unblocked`)
+  body.innerHTML = '<div class="ac-loading" role="status">Opening card…</div>'
+  const again = await call('getAgentCard', { agentNo: getAgentNo(), cardKey: card.cardKey }).catch(() => null)
+  if (again?.success && body.isConnected) paintOther(body, again.card)
+}
+
+/** Settings → Privacy → Blocked agents. */
+export async function openBlockedAgents() {
+  const sheet = sheetShell('ac-report')
+  const body = sheet.querySelector('.ac-sheet-body')
+  body.innerHTML = '<div class="eyebrow">Blocked agents</div><div class="ac-loading" role="status">Loading…</div>'
+  showOverlay(sheet)
+  const res = await call('listBlockedAgents', { agentNo: getAgentNo() }).catch(() => null)
+  if (!sheet.isConnected) return
+  const list = res?.success ? res.blocked : null
+  body.innerHTML = `<div class="eyebrow">Blocked agents</div>${
+    !list ? `<p class="ac-note">${esc(errText(res?.error))}</p>`
+      : !list.length ? '<p class="ac-note">You haven’t blocked anyone.</p>'
+        : `<ul class="ac-blocked">${list.map((b) => `<li><span>${esc(b.codename)}</span><button class="btn btn-ghost btn-sm" type="button" data-key="${esc(b.cardKey)}">Unblock</button></li>`).join('')}</ul>`}`
+  for (const b of body.querySelectorAll('[data-key]')) {
+    b.onclick = async () => {
+      b.disabled = true
+      const r = await call('unblockAgent', { agentNo: getAgentNo(), cardKey: b.dataset.key }).catch(() => null)
+      if (!r?.success) { toast(errText(r?.error)); b.disabled = false; return }
+      b.closest('li').remove()
+    }
+  }
+}
+
+/* ── Edit Card ─────────────────────────────────────────────────────────── */
+
+export async function openEditCard() {
+  const state = getState()
+  const c = state?.player?.card || {}
+  const sheet = sheetShell('ed-sheet')
+  sheet.setAttribute('aria-label', 'Edit Card')
+  const body = sheet.querySelector('.ac-sheet-body')
+  const draft = { bio: c.bio || '', favBadgeId: c.favBadgeId || null, skin: c.skin || 'holo', showDistrict: c.showDistrict !== false }
+  body.innerHTML = '<div class="eyebrow">Edit Card</div><div class="ac-loading" role="status">Loading your badges…</div>'
+  showOverlay(sheet)
+
+  const [own, coll] = await Promise.all([
+    ownCache ? Promise.resolve({ success: true, card: ownCache }) : call('getAgentCard', { agentNo: getAgentNo(), self: true }).catch(() => null),
+    call('getBadgeCollection', { agentNo: getAgentNo() }).catch(() => null),
+  ])
+  if (!sheet.isConnected) return
+  if (own?.success) ownCache = own.card
+  const badges = (coll?.success ? coll.earned : []).filter((b) => b.artworkUrl)
+  const skins = ownCache?.own?.skins || SKINS.map((s) => ({ ...s, open: !s.unlock }))
+  const locked = ownCache?.own?.bioLockedUntil
+
+  const previewCard = () => {
+    const fav = badges.find((b) => b.badgeId === draft.favBadgeId)
+    const base = ownCardFromState(getState() || state, ownCache)
+    const d = normalizeBio(draft.bio)
+    return { ...base, bio: d, skin: draft.skin, favBadge: fav ? { name: fav.name, rarity: fav.rarity, artworkUrl: fav.artworkUrl } : null, district: draft.showDistrict ? base.district : null, between: draft.showDistrict ? base.between : null }
+  }
+
+  body.innerHTML = `<div class="eyebrow">Edit Card</div>
+    <div class="ed-preview"></div>
+    <label class="ed-label" for="edBio">Bio <small>optional</small></label>
+    <div class="ed-field"><textarea id="edBio" rows="2" maxlength="${BIO_MAX * 2}" ${locked ? 'disabled' : ''} placeholder="One line about you as a streamer">${esc(draft.bio)}</textarea><span class="ed-count"></span></div>
+    <p class="ed-err" role="alert" hidden></p>
+    <div class="ed-label">Favourite badge <small>${badges.length ? 'earned badges only' : 'earn a badge to show one here'}</small></div>
+    <div class="ed-badges">${badges.length ? `<button type="button" class="ed-badge is-none${draft.favBadgeId ? '' : ' is-on'}" data-badge="" aria-label="No favourite badge">${rcIcon('x')}</button>` : ''}${badges.map((b) => `<button type="button" class="ed-badge${b.badgeId === draft.favBadgeId ? ' is-on' : ''}" data-badge="${esc(b.badgeId)}" aria-label="${esc(b.name)}"><img src="${esc(b.artworkUrl)}" alt="" loading="lazy"></button>`).join('')}</div>
+    <div class="ed-label">Card style</div>
+    <div class="ed-skins">${skins.map((s) => `<button type="button" class="ed-skin ac-skin-${esc(s.id)}${s.id === draft.skin ? ' is-on' : ''}${s.open ? '' : ' is-locked'}" data-skin="${esc(s.id)}" ${s.open ? '' : 'disabled'}><span class="ed-swatch"></span><b>${esc(s.name)}</b>${s.open ? '' : `<small>${rcIcon('lock')}${esc(s.hint || '')}</small>`}</button>`).join('')}</div>
+    <button type="button" class="ed-toggle" data-district aria-pressed="${draft.showDistrict}"><span><b>Show what I’m restoring</b><small>District and progress on your card</small></span><span class="ed-switch${draft.showDistrict ? ' is-on' : ''}"><i></i></span></button>
+    <div class="ed-actions"><button class="btn btn-ghost" type="button" data-cancel>Cancel</button><button class="btn btn-primary" type="button" data-save>Save card</button></div>`
+
+  const preview = body.querySelector('.ed-preview')
+  const bioEl = body.querySelector('#edBio')
+  const count = body.querySelector('.ed-count')
+  const err = body.querySelector('.ed-err')
+  const save = body.querySelector('[data-save]')
+  const refresh = () => {
+    preview.innerHTML = agentCardHtml(previewCard())
+    settlePhotos(preview)
+    const n = normalizeBio(draft.bio)
+    count.textContent = `${n ? Array.from(n).length : 0}/${BIO_MAX}`
+    const problem = locked ? 'locked' : bioProblem(n)
+    err.hidden = !problem
+    err.textContent = problem ? (BIO_PROBLEM_TEXT[problem] || '') : ''
+    save.disabled = !!problem && !locked
+  }
+  bioEl.oninput = () => { draft.bio = bioEl.value; refresh() }
+  for (const b of body.querySelectorAll('[data-badge]')) {
+    b.onclick = () => {
+      draft.favBadgeId = b.dataset.badge || null
+      for (const x of body.querySelectorAll('[data-badge]')) x.classList.toggle('is-on', x === b)
+      refresh()
+    }
+  }
+  for (const b of body.querySelectorAll('[data-skin]')) {
+    b.onclick = () => {
+      draft.skin = b.dataset.skin
+      for (const x of body.querySelectorAll('[data-skin]')) x.classList.toggle('is-on', x === b)
+      refresh()
+    }
+  }
+  const tog = body.querySelector('[data-district]')
+  tog.onclick = () => {
+    draft.showDistrict = !draft.showDistrict
+    tog.setAttribute('aria-pressed', String(draft.showDistrict))
+    tog.querySelector('.ed-switch').classList.toggle('is-on', draft.showDistrict)
+    refresh()
+  }
+  body.querySelector('[data-cancel]').onclick = hideOverlay
+  save.onclick = async () => {
+    save.disabled = true
+    const payload = { agentNo: getAgentNo(), favBadgeId: draft.favBadgeId || '', skin: draft.skin, showDistrict: draft.showDistrict }
+    if (!locked) payload.bio = normalizeBio(draft.bio) || ''
+    const res = await call('saveAgentCard', payload).catch(() => null)
+    if (!res?.success) { toast(errText(res?.error)); save.disabled = false; return }
+    const cur = getState()
+    const bio = 'bio' in payload ? (payload.bio || null) : cur.player.card?.bio
+    // Keep rank/Instagram from the cached server card and swap in the new
+    // badge, so the Pack repaints (setState below) without a flicker or a
+    // second request.
+    const fav = badges.find((b) => b.badgeId === draft.favBadgeId)
+    if (ownCache) ownCache = { ...ownCache, favBadge: fav ? { name: fav.name, rarity: fav.rarity, artworkUrl: fav.artworkUrl } : null }
+    setState({ ...cur, player: { ...cur.player, card: { ...cur.player.card, bio, bioHidden: 'bio' in payload && bio !== cur.player.card?.bio ? false : cur.player.card?.bioHidden, favBadgeId: draft.favBadgeId, skin: draft.skin, showDistrict: draft.showDistrict } } })
+    hideOverlay()
+    toast('Card saved')
+  }
+  refresh()
+}
+
+/* ── Taps anywhere: [data-card] opens that agent's card ───────────────── */
+
+function cardTarget(e) {
+  const t = e.target.closest('[data-card]')
+  if (!t) return null
+  // Links (Instagram / X) and other controls inside keep their own action.
+  const inner = e.target.closest('a, button, input, textarea, select')
+  if (inner && inner !== t && t.contains(inner)) return null
+  return t
+}
+if (typeof document !== 'undefined' && !window.__agentCardTaps) {
+  window.__agentCardTaps = true
+  document.addEventListener('click', (e) => {
+    const t = cardTarget(e)
+    if (!t) return
+    e.preventDefault()
+    openAgentCard(t.dataset.card)
+  })
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return
+    const t = e.target.closest?.('[data-card][role="button"]')
+    if (!t || e.target !== t) return
+    e.preventDefault()
+    openAgentCard(t.dataset.card)
+  })
+}
