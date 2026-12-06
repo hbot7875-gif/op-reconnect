@@ -2855,6 +2855,20 @@ async function foldAwayDanglingMissions(supabase: SupabaseDB, agentNo: string, e
  *  guessed FK-constraint name. invited_by resolves to a codename, never the
  *  raw agent number — same "agent numbers never leave the caller's own
  *  request" rule handlers.ts documents at the top of this file's sibling. */
+/** Of these districts, those whose quest this agent finished (a joined seat
+ *  on a complete team): finishedDistrictQuest's rule for one agent and many
+ *  districts in two reads, never one per district. */
+async function finishedDistrictsFor(supabase: SupabaseDB, agentNo: string, districtIds: string[]): Promise<Set<string>> {
+  if (!districtIds.length) return new Set()
+  const { data: complete } = await supabase.from('rc_reconnect_missions').select('id, district_id')
+    .in('district_id', districtIds).eq('status', 'complete')
+  const byId = new Map<string, string>((complete || []).map((m: any) => [m.id, m.district_id]))
+  if (!byId.size) return new Set()
+  const { data: rows } = await supabase.from('rc_reconnect_participants').select('mission_id')
+    .eq('agent_no', agentNo).eq('status', 'joined').in('mission_id', [...byId.keys()])
+  return new Set((rows || []).map((r: any) => byId.get(r.mission_id) as string))
+}
+
 export async function getMyInvites(supabase: SupabaseDB, content: GameContent, agentNo: string) {
   const { data: allRows } = await supabase.from('rc_reconnect_participants')
     .select('mission_id, invited_by, status, joined_at').eq('agent_no', agentNo).eq('status', 'invited')
@@ -2889,10 +2903,10 @@ export async function getMyInvites(supabase: SupabaseDB, content: GameContent, a
   const [inviterIds, { data: pdRows }, finished, { data: goals }] = await Promise.all([
     identityMap(supabase, inviterNos, { content }),
     supabase.from('rc_player_districts').select('district_id, status').eq('agent_no', agentNo),
-    Promise.all(districtIds.map(async (d) => [d, (await finishedDistrictQuest(supabase, d, [agentNo])).size > 0] as const)),
+    finishedDistrictsFor(supabase, agentNo, districtIds),
     goalIds.length ? supabase.from('rc_goals').select('id, config').in('id', goalIds) : Promise.resolve({ data: [] as any[] }),
   ])
-  const done = new Set(finished.filter(([, f]) => f).map(([d]) => d))
+  const done = finished
   const active = (pdRows || []).find((r: any) => r.status === 'active') || null
   const helperFrom = new Map<string, string[]>((goals || []).map((g: any) => [g.id, g.config?.crossDistrictEligible || []]))
   // Between districts: the same "could start it and join" rule the invite
