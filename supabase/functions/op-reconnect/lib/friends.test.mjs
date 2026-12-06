@@ -68,6 +68,16 @@ test('routes: getFriends and friendAction need an agent session', () => {
   assert.match(idx, /friendAction: \{ auth: 'agent'/)
 })
 
+test('friend buttons send their choice as op, so the route name stays friendAction', () => {
+  // call() builds { action: route, ...params }: a param named action would
+  // replace the route and the server would answer "Action not found".
+  const client = read('../../../../js/friends.js')
+  assert.match(client, /call\('friendAction', \{ agentNo: getAgentNo\(\), cardKey, op: action \}\)/)
+  const server = read('./friends.ts')
+  assert.match(server, /cleanAction\(params\.op\)/)
+  assert.ok(!/cleanAction\(params\.action\)/.test(server))
+})
+
 test('server: friend responses drop the agent number before leaving', () => {
   const src = read('./friends.ts')
   assert.match(src, /cleanCardKey/)

@@ -76,7 +76,8 @@ export async function getFriends(supabase: SupabaseDB, content: GameContent, par
  *  caller's new relation with that agent (none | sent | received | friends). */
 export async function friendAction(supabase: SupabaseDB, params: any) {
   const me = agentOf(params)
-  const action = cleanAction(params.action)
+  // `op`, not `action`: params.action is the route name ('friendAction').
+  const action = cleanAction(params.op)
   if (!action) return fail('bad_action')
   const other = await agentNoByCardKey(supabase, params.cardKey)
   if (!other || other === me) return fail('not_found')

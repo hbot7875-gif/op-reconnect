@@ -32,9 +32,12 @@ const FRIEND_ERRORS = {
 export const friendErrText = (code) => FRIEND_ERRORS[code] || 'Something went wrong. Try again.'
 
 /** request | accept | decline | cancel | remove, by card key. Tells any open
- *  Friends section to refresh. Returns the server's answer. */
+ *  Friends section to refresh. Returns the server's answer.
+ *  Sent as `op`, never `action`: call() spreads params over { action }, so a
+ *  param named action replaces the route name and the server answers
+ *  "Action not found" (every friend button failed that way at release). */
 export async function friendAct(cardKey, action) {
-  const res = await call('friendAction', { agentNo: getAgentNo(), cardKey, action }).catch(() => null)
+  const res = await call('friendAction', { agentNo: getAgentNo(), cardKey, op: action }).catch(() => null)
   if (res?.success) {
     cache = null
     window.dispatchEvent(new CustomEvent('rc:friends-changed', { detail: { cardKey, state: res.state } }))
