@@ -84,6 +84,14 @@ test('the Agent Card keeps the dashed header and a mono ID, and only yours shows
   assert.match(css, /\.ac-head \{[^}]*border-bottom: 1px dashed/)
 })
 
+test('the favourite badge reads "Favourite Badge"; its real name shows on tap', () => {
+  assert.match(agentCard, /<figcaption>Favourite Badge<\/figcaption>/, 'one label on every card (Pack and other agents)')
+  assert.doesNotMatch(agentCard, /<figcaption>\$\{esc\(fav\.name/, 'the badge name is no longer the caption')
+  assert.match(agentCard, /data-fav-name="\$\{esc\(fav\.name/, 'the name stays on the badge for the tap')
+  assert.match(agentCard, /function settle\(root\) \{[\s\S]{0,80}wireFavBadge\(root\)/, 'wired wherever a card is painted')
+  assert.match(agentCard, /f\.dataset\.favName : 'Favourite Badge'/, 'a second tap shows the label again')
+})
+
 test('Recovered Objects: two columns on every phone width', () => {
   assert.match(block, /:is\(\.res-screen, \.kept\) \.collection-shelf \{ grid-template-columns: repeat\(2, minmax\(0,1fr\)\)/)
   assert.doesNotMatch(block, /collection-shelf \{ grid-template-columns: repeat\(3/)

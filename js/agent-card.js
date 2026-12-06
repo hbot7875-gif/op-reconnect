@@ -99,7 +99,7 @@ export function agentCardHtml(card, { adjustable = false } = {}) {
         <div class="ac-codename" title="${esc(card.codename)}">${esc(card.codename)}</div>
         <div class="ac-title">${card.title ? `${esc(card.title)} · ` : ''}Level ${stat(card.level)}</div>
       </div>
-      ${fav?.artworkUrl ? `<figure class="ac-fav ac-r-${esc(fav.rarity || 'common')}" title="Favourite badge"><img src="${esc(fav.artworkUrl)}" alt=""><figcaption>${esc(fav.name || '')}</figcaption></figure>` : ''}
+      ${fav?.artworkUrl ? `<figure class="ac-fav ac-r-${esc(fav.rarity || 'common')}" role="button" tabindex="0" title="${esc(fav.name || '')}" aria-label="Favourite Badge: ${esc(fav.name || '')}" aria-pressed="false" data-fav-name="${esc(fav.name || '')}"><img src="${esc(fav.artworkUrl)}" alt=""><figcaption>Favourite Badge</figcaption></figure>` : ''}
     </div>
     ${social ? `<div class="ac-social">${social}</div>` : ''}
     ${card.bio ? `<p class="ac-bio">${esc(card.bio)}</p>` : ''}
@@ -138,9 +138,25 @@ function fitCodenames(root) {
   setTimeout(run, 450)
 }
 
+/** The favourite badge is labelled "Favourite Badge"; a tap (or Enter /
+ *  Space) shows its actual name, and another tap the label again. */
+function wireFavBadge(root) {
+  for (const f of root.querySelectorAll('.ac-fav[data-fav-name]')) {
+    const toggle = (e) => {
+      e.stopPropagation()
+      const named = f.getAttribute('aria-pressed') !== 'true'
+      f.setAttribute('aria-pressed', String(named))
+      f.querySelector('figcaption').textContent = named ? f.dataset.favName : 'Favourite Badge'
+    }
+    f.onclick = toggle
+    f.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(e) } }
+  }
+}
+
 function settle(root) {
   settlePhotos(root)
   fitCodenames(root)
+  wireFavBadge(root)
 }
 
 /** Swap a Polaroid for its cut-out photo once ready (same as the old ID card). */

@@ -8717,7 +8717,7 @@ select.rc-multi-native {
 .ac-social .rc-soc span { overflow: visible; text-overflow: clip; white-space: nowrap; }
 .ac-social .rc-soc svg { width: 13px; height: 13px; opacity: .9; }
 .ac-social .rc-soc::after { inset: -4px -2px; }
-.ac-fav { margin: 0; width: 58px; display: grid; justify-items: center; gap: 4px; }
+.ac-fav { margin: 0; width: 58px; display: grid; justify-items: center; gap: 4px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .ac-fav img { width: 46px; height: 46px; border-radius: 50%; object-fit: cover; border: 2px solid var(--v-gold); }
 .ac-fav.ac-r-rare img, .ac-fav.ac-r-epic img { border-color: var(--v-violet-hi); }
 .ac-fav figcaption { font-size: 9.5px; line-height: 1.15; text-align: center; color: var(--v-ink-3); max-width: 58px;
