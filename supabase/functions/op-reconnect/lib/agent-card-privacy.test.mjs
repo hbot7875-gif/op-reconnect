@@ -66,6 +66,7 @@ test('a block is checked both ways before a real invite; opening a card runs no 
   assert.doesNotMatch(missions, /dryRun/)
   assert.doesNotMatch(fn('getAgentCard'), /inviteReconnectMission\(/, 'a card view never runs (or advances) the quest invite path')
   assert.match(fn('inviteByCard'), /inviteReconnectMission\(supabase, content, \{/)
+  assert.match(fn('inviteByCard'), /inviteeCardKey: cleanCardKey\(params\.cardKey\)/, 'card invites never show up as legacy agent-number calls')
 })
 
 test('a bio hides only on three different agents reporting that same bio', () => {

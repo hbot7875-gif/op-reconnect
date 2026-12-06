@@ -227,8 +227,10 @@ export async function inviteByCard(supabase: SupabaseDB, content: GameContent, p
   if (!target || target.agent_no === agentNo) return fail('not_found')
   const districtId = await activeDistrictId(supabase, agentNo)
   if (!districtId) return fail('not_eligible')
+  // By card key, like the new lobby clients, so the legacy-agent-number log
+  // counts only old open tabs (the signal for dropping agent numbers).
   const res: any = await inviteReconnectMission(supabase, content, {
-    agentNo, inviteeAgentNo: target.agent_no, districtId, message: params.message,
+    agentNo, inviteeCardKey: cleanCardKey(params.cardKey), districtId, message: params.message,
   })
   // Same answers the Find teammates drawer gets, minus any agent number.
   return res?.success ? { success: true, inviteeCodename: target.codename } : fail(res?.error || 'invite_failed')
