@@ -23,7 +23,7 @@ import { inviteReconnectMission } from './reconnect-missions.ts'
 import { validateCodename } from './handlers.ts'
 import {
   cleanCardKey, normalizeBio, bioProblem, isSkin, skinUnlocked, publicCardView, cardSerial, inviteAvailability,
-  REPORT_REASONS, REPORT_HIDE_AT, REPORTS_PER_DAY, BLOCKS_MAX, CHAMPION_PRO_PREFIX, SKINS,
+  REPORT_REASONS, REPORT_HIDE_AT, REPORTS_PER_DAY, BLOCKS_MAX, CHAMPION_PRO_PREFIX, skinChoices,
 } from './agent-card-rules.js'
 
 const CARD_COLS = 'agent_no, codename, mode, card_key, card_bio, card_fav_badge, card_skin, card_show_district, card_bio_hidden_at, card_bio_locked_until, card_live, avatar_crop'
@@ -190,7 +190,7 @@ export async function getAgentCard(supabase: SupabaseDB, content: GameContent, p
       favBadgeId: player.card_fav_badge || null,
       showDistrict: player.card_show_district !== false,
       unlocks,
-      skins: SKINS.map((s) => ({ id: s.id, name: s.name, hint: s.hint || null, open: skinUnlocked(s.id, unlocks || {}) })),
+      skins: skinChoices(unlocks || {}),
     }
   }
   return { success: true, card }

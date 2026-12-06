@@ -21,7 +21,7 @@ import { photoOnly, photoOnlyCached } from './badge-photo-only.js'
 import { districtPercent } from './district-progress.js'
 import { friendAct, friendErrText, forgetFriends } from './friends.js'
 import {
-  BIO_MAX, SKINS, normalizeBio, bioProblem, BIO_PROBLEM_TEXT, REPORT_REASONS, cleanCardKey,
+  BIO_MAX, skinChoices, normalizeBio, bioProblem, BIO_PROBLEM_TEXT, REPORT_REASONS, cleanCardKey,
 } from '../supabase/functions/op-reconnect/lib/agent-card-rules.js'
 
 const MODE_LABEL = { exam: 'School/Exam', easy: 'Easy', steady: 'Easy+', medium: 'Medium', hard: 'Hard' }
@@ -462,6 +462,27 @@ export async function openBlockedAgents() {
 
 /* ── Edit Card ─────────────────────────────────────────────────────────── */
 
+/** Edit Card's style picker: the six styles as today, then the era themes in
+ *  one sideways row (newest first) with how many are open and what's next.
+ *  Locked themes show the restored count they need and can't be picked. */
+function skinPickerHtml(skins, current, restored) {
+  const styles = skins.filter((s) => s.group !== 'era')
+  const eras = skins.filter((s) => s.group === 'era')
+  const lock = rcIcon('lock')
+  const stylesHtml = `<div class="ed-skins">${styles.map((s) => `<button type="button" class="ed-skin ac-skin-${esc(s.id)}${s.id === current ? ' is-on' : ''}${s.open ? '' : ' is-locked'}" data-skin="${esc(s.id)}" ${s.open ? '' : 'disabled'}><span class="ed-swatch"></span><b>${esc(s.name)}</b>${s.open ? '' : `<small>${lock}${esc(s.hint || '')}</small>`}</button>`).join('')}</div>`
+  if (!eras.length) return stylesHtml
+  const open = eras.filter((s) => s.open).length
+  const next = eras.find((s) => !s.open)
+  const need = next ? Number(String(next.hint || '').match(/\d+/)?.[0]) || 0 : 0
+  const nextHtml = next
+    ? `Next: <b>${esc(next.name)}</b> at ${need} restored${need > restored ? ` (${need - restored} to go)` : ''}`
+    : 'Every era theme unlocked.'
+  return `${stylesHtml}
+    <div class="ep-group"><div class="ep-head"><b>Era themes</b><span>${open} of ${eras.length} unlocked</span></div>
+      <p class="ep-next">${nextHtml}</p>
+      <div class="ep-row">${eras.map((s) => `<button type="button" class="ep-tile${s.id === current ? ' is-on' : ''}${s.open ? '' : ' is-locked'}" data-skin="${esc(s.id)}" ${s.open ? '' : 'disabled'} aria-label="${esc(s.name)}${s.open ? '' : `, locked, ${esc(s.hint || '')}`}"><span class="ep-sw ac-skin-${esc(s.id)}"><span class="ac-foil"></span></span><b>${esc(s.name)}</b><small>${s.open ? `${esc(s.artist || '')}${s.year ? ` · ${esc(s.year)}` : ''}` : `${lock}${esc(s.hint || '')}`}</small></button>`).join('')}</div></div>`
+}
+
 export async function openEditCard() {
   const state = getState()
   const c = state?.player?.card || {}
@@ -479,7 +500,9 @@ export async function openEditCard() {
   if (!sheet.isConnected) return
   if (own?.success) ownCache = own.card
   const badges = (coll?.success ? coll.earned : []).filter((b) => b.artworkUrl)
-  const skins = ownCache?.own?.skins || SKINS.map((s) => ({ ...s, open: !s.unlock }))
+  // Older servers sent only the six styles; anything without a group is one.
+  const skins = (ownCache?.own?.skins || skinChoices({})).map((s) => ({ ...s, group: s.group || 'style' }))
+  const restored = Number(ownCache?.own?.unlocks?.restored) || 0
   const locked = ownCache?.own?.bioLockedUntil
 
   const previewCard = () => {
@@ -497,11 +520,14 @@ export async function openEditCard() {
     <div class="ed-label">Favourite badge <small>${badges.length ? 'earned badges only' : 'earn a badge to show one here'}</small></div>
     <div class="ed-badges">${badges.length ? `<button type="button" class="ed-badge is-none${draft.favBadgeId ? '' : ' is-on'}" data-badge="" aria-label="No favourite badge">${rcIcon('x')}</button>` : ''}${badges.map((b) => `<button type="button" class="ed-badge${b.badgeId === draft.favBadgeId ? ' is-on' : ''}" data-badge="${esc(b.badgeId)}" aria-label="${esc(b.name)}"><img src="${esc(b.artworkUrl)}" alt="" loading="lazy"></button>`).join('')}</div>
     <div class="ed-label">Card style</div>
-    <div class="ed-skins">${skins.map((s) => `<button type="button" class="ed-skin ac-skin-${esc(s.id)}${s.id === draft.skin ? ' is-on' : ''}${s.open ? '' : ' is-locked'}" data-skin="${esc(s.id)}" ${s.open ? '' : 'disabled'}><span class="ed-swatch"></span><b>${esc(s.name)}</b>${s.open ? '' : `<small>${rcIcon('lock')}${esc(s.hint || '')}</small>`}</button>`).join('')}</div>
+    ${skinPickerHtml(skins, draft.skin, restored)}
     <button type="button" class="ed-toggle" data-district aria-pressed="${draft.showDistrict}"><span><b>Show what I’m restoring</b><small>District and progress on your card</small></span><span class="ed-switch${draft.showDistrict ? ' is-on' : ''}"><i></i></span></button>
     <div class="ed-actions"><button class="btn btn-ghost" type="button" data-cancel>Cancel</button><button class="btn btn-primary" type="button" data-save>Save card</button></div>`
 
   const preview = body.querySelector('.ed-preview')
+  // Start the era row at the theme in use (or the newest one).
+  const onTile = body.querySelector('.ep-tile.is-on')
+  if (onTile) onTile.parentElement.scrollLeft = Math.max(0, onTile.offsetLeft - onTile.parentElement.offsetLeft - 8)
   const bioEl = body.querySelector('#edBio')
   const count = body.querySelector('.ed-count')
   const err = body.querySelector('.ed-err')

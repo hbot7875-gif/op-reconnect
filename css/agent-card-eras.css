@@ -1,0 +1,299 @@
+/* Agent Card · BTS era themes (ids and unlocks: agent-card-rules.js ERAS).
+   Each theme fills the shared variables below and adds one or two of its
+   album's signature details (pattern, symbol or texture) at the edges or in
+   the background, drawn with CSS or a tiny inline SVG: no images, no fonts
+   beyond the game's own, no animation. The album name is printed faintly
+   under the progress bar as "<ALBUM> EDITION" (.ac-foil::after). A mask on
+   .ac-foil would hide that signature, so masked textures go on ::before. */
+
+:root {
+  --grain-w-s: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .1 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --grain-w-m: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .22 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --grain-k-s: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .08 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --grain-k-m: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .2 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* ── shared wiring: each theme only fills the variables ── */
+[class*="ac-skin-era-"] {
+  --e-accent: var(--v-violet-hi); --e-mark: var(--e-accent); --e-panel: rgba(0,0,0,.22); --e-line: rgba(255,255,255,.1);
+  --e-chip: rgba(255,255,255,.06); --e-track: rgba(255,255,255,.1); --e-bar: var(--e-accent);
+  --e-font: var(--disp); --e-wweight: 800; --e-wstyle: normal; --e-wspace: .32em;
+}
+[class*="ac-skin-era-"] .ac-foil { opacity: 1; background: none; overflow: hidden; }
+.ac-card[class*="ac-skin-era-"] { padding-bottom: 36px; }
+/* Edition signature: the album name printed faintly under the progress bar. */
+.ac-card[class*="ac-skin-era-"] .ac-foil::after {
+  content: var(--e-text); position: absolute; left: 14px; right: 14px; bottom: 13px; text-align: center;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; text-transform: uppercase;
+  font-family: var(--e-font); font-size: var(--e-psize, 10px); font-weight: var(--e-wweight); font-style: var(--e-wstyle);
+  letter-spacing: var(--e-wspace); line-height: 1; color: var(--e-plate, var(--e-accent)); opacity: var(--e-sig, .6);
+}
+[class*="ac-skin-era-"] .ac-head { border-bottom-color: var(--e-line); }
+[class*="ac-skin-era-"] .ac-brand { color: var(--e-accent); }
+[class*="ac-skin-era-"] .ac-brand::before { background: var(--e-mark); }
+[class*="ac-skin-era-"] .ac-stats { background: var(--e-panel); border-color: var(--e-line); }
+[class*="ac-skin-era-"] .ac-stats > div + div { border-left-color: var(--e-line); }
+[class*="ac-skin-era-"] .ac-social .rc-soc, [class*="ac-skin-era-"] .ac-bio { background: var(--e-chip); border-color: var(--e-line); }
+[class*="ac-skin-era-"] .ac-bio { border-left: 2px solid var(--e-accent); }
+[class*="ac-skin-era-"] .ac-pct { color: var(--e-accent); }
+[class*="ac-skin-era-"] .ac-bar { background: var(--e-track); }
+[class*="ac-skin-era-"] .ac-bar i { background: var(--e-bar); }
+[class*="ac-skin-era-"] .ac-photo { border-color: var(--e-line); }
+[class*="ac-skin-era-"] .ac-pill { background: var(--e-chip); border-color: var(--e-line); }
+
+/* Light grounds: dark ink everywhere. */
+:is(.ac-skin-era-muse, .ac-skin-era-rpwp, .ac-skin-era-face, .ac-skin-era-indigo, .ac-skin-era-be, .ac-skin-era-mots7, .ac-skin-era-persona, .ac-skin-era-mono, .ac-skin-era-answer, .ac-skin-era-her, .ac-skin-era-ynwa, .ac-skin-era-wings, .ac-skin-era-agustd, .ac-skin-era-yf, .ac-skin-era-hyyh2, .ac-skin-era-hyyh1) {
+  --v-ink-1: #1d1b20; --v-ink-2: #46424c; --v-ink-3: #625d68; --v-line-1: rgba(0,0,0,.14); --v-surface-2: rgba(255,255,255,.55);
+  --e-panel: rgba(255,255,255,.42); --e-line: rgba(0,0,0,.12); --e-chip: rgba(255,255,255,.5); --e-track: rgba(0,0,0,.1);
+}
+
+/* 1 · ARIRANG (2026) — charcoal suiting, bold red, the cover's red ring symbols. */
+.ac-skin-era-arirang { --e-text: 'ARIRANG EDITION'; --e-font: 'Cormorant Garamond', serif; --e-wweight: 600;
+  --e-accent: #ff4d63; --e-mark: #c3102d; --e-plate: #ff6b7d; --e-line: rgba(255,255,255,.1); --e-panel: rgba(20,20,24,.38); --e-bar: linear-gradient(90deg, #9f0b22, #c3102d 60%, #e5183d);
+  background: linear-gradient(165deg, #3a3b40, #2f3035 50%, #26272b); border-color: rgba(195,16,45,.75); }
+.ac-skin-era-arirang .ac-foil { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'%3E%3Cg fill='none' stroke='%23c3102d' opacity='.55'%3E%3Ccircle cx='100' cy='100' r='88' stroke-width='14'/%3E%3Ccircle cx='100' cy='100' r='52' stroke-width='6' opacity='.7'/%3E%3C/g%3E%3C/svg%3E") calc(100% + 92px) -96px / 200px no-repeat, repeating-linear-gradient(90deg, rgba(255,255,255,.028) 0 1px, transparent 1px 9px), var(--grain-w-s) 0 0 / 180px; }
+.ac-skin-era-arirang .ac-foil::before { content: ''; position: absolute; left: 14px; bottom: 11px; width: 42px; height: 14px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 20'%3E%3Cg fill='none' stroke='%23c3102d' stroke-width='3.2'%3E%3Ccircle cx='9' cy='10' r='7'/%3E%3Ccircle cx='9' cy='10' r='2.4'/%3E%3Crect x='21' y='3' width='16' height='14' rx='7'/%3E%3Cpath d='M23 10H35'/%3E%3Crect x='41' y='3' width='16' height='14' rx='7'/%3E%3Cpath d='M49 3V17'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat; opacity: .55; }
+
+/* 2 · Echo (Jin, 2025) — black vinyl with the cover's pale-blue op-art dial. */
+.ac-skin-era-echo { --e-text: 'ECHO EDITION'; --e-font: 'DM Sans', sans-serif; --e-wweight: 700; --e-wstyle: italic;
+  --e-accent: #a9d3e3; --e-line: rgba(169,211,227,.16); --e-bar: linear-gradient(90deg, #5e646d, #8fbfd2 50%, #cfeaf3);
+  background: radial-gradient(circle at 20% 110%, #262628, #161617 60%); border-color: rgba(169,211,227,.4); }
+.ac-skin-era-echo .ac-foil { background: repeating-radial-gradient(circle at 20% 110%, rgba(255,255,255,.035) 0 1px, transparent 1px 4px); }
+.ac-skin-era-echo .ac-foil::before { content: ''; position: absolute; right: -86px; top: -86px; width: 230px; height: 230px; border-radius: 50%;
+  background: repeating-conic-gradient(rgba(169,211,227,.36) 0 5deg, transparent 5deg 10deg);
+  -webkit-mask: radial-gradient(circle, transparent 0 20%, #000 21% 64%, transparent 66%); mask: radial-gradient(circle, transparent 0 20%, #000 21% 64%, transparent 66%); opacity: .7; }
+
+/* 3 · Happy (Jin, 2024) — royal blue, the cover's scattered yellow, red, green, peach and black dots. */
+.ac-skin-era-happy { --e-text: 'HAPPY EDITION'; --e-font: 'DM Sans', sans-serif; --e-wweight: 700; --e-wstyle: italic; --e-plate: #ffffff;
+  --v-ink-1: #fff; --v-ink-2: rgba(255,255,255,.88); --v-ink-3: rgba(255,255,255,.76); --v-line-1: rgba(255,255,255,.3);
+  --e-accent: #ffd23f; --e-line: rgba(255,255,255,.24); --e-panel: rgba(8,28,120,.3); --e-chip: rgba(255,255,255,.12); --e-track: rgba(8,28,120,.42);
+  --e-bar: linear-gradient(90deg, #ffd23f, #f2b38a);
+  background: linear-gradient(160deg, #3a63ff, #2655fd 50%, #1e48e6); border-color: rgba(255,255,255,.5); }
+.ac-skin-era-happy .ac-foil { background:
+  radial-gradient(circle at 46% 4%, #ffd23f 0 6px, transparent 6.5px), radial-gradient(circle at 80% 46%, #ff4b3e 0 5px, transparent 5.5px),
+  radial-gradient(circle at 4% 30%, #2fbf4f 0 5px, transparent 5.5px), radial-gradient(circle at 97% 88%, #f2b38a 0 5px, transparent 5.5px),
+  radial-gradient(circle at 8% 97%, #101010 0 5px, transparent 5.5px); }
+.ac-skin-era-happy .ac-foil::after { text-shadow: 0 1px 0 #2fbf4f; }
+
+/* 4 · MUSE (Jimin, 2024) — mint turquoise, heavy black type, Smeraldo blossoms in the corner. */
+.ac-skin-era-muse { --e-text: 'MUSE EDITION'; --e-sig: .8; --e-font: 'DM Sans', sans-serif; --e-wweight: 700;
+  --v-ink-1: #0b0f0e; --v-ink-2: #1e2826; --v-ink-3: #2e3b38; --v-line-1: rgba(0,0,0,.16); --e-accent: #0b0f0e; --e-mark: #0b0f0e; --e-plate: #0b0f0e;
+  --e-panel: rgba(255,255,255,.26); --e-chip: rgba(255,255,255,.3); --e-line: rgba(0,0,0,.14); --e-track: rgba(0,0,0,.12); --e-bar: #0b0f0e;
+  background: linear-gradient(170deg, #79d0c1, #66c3b3 55%, #57b4a5); border: 2px solid #0b0f0e; }
+.ac-skin-era-muse .ac-foil { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 90'%3E%3Cg fill='none' stroke='%230b0f0e' stroke-width='1.1' stroke-linecap='round'%3E%3Cg transform='translate(26 30) scale(1.5)'%3E%3Cpath d='M0 -8C4 -8 4 -2 0 0C-4 -2 -4 -8 0 -8ZM8 -2C9 2 3 4 0 0C2 -4 7 -6 8 -2ZM5 7C2 10 -1 5 0 0C4 1 8 4 5 7ZM-5 7C-8 4 -4 1 0 0C1 5 -2 10 -5 7ZM-8 -2C-7 -6 -2 -4 0 0C-3 4 -9 2 -8 -2Z'/%3E%3Ccircle r='1.4'/%3E%3C/g%3E%3Cg transform='translate(54 52) scale(1.1)'%3E%3Cpath d='M0 -8C4 -8 4 -2 0 0C-4 -2 -4 -8 0 -8ZM8 -2C9 2 3 4 0 0C2 -4 7 -6 8 -2ZM5 7C2 10 -1 5 0 0C4 1 8 4 5 7ZM-5 7C-8 4 -4 1 0 0C1 5 -2 10 -5 7ZM-8 -2C-7 -6 -2 -4 0 0C-3 4 -9 2 -8 -2Z'/%3E%3Ccircle r='1.4'/%3E%3C/g%3E%3Cg transform='translate(18 66) scale(1)'%3E%3Cpath d='M0 -8C4 -8 4 -2 0 0C-4 -2 -4 -8 0 -8ZM8 -2C9 2 3 4 0 0C2 -4 7 -6 8 -2ZM5 7C2 10 -1 5 0 0C4 1 8 4 5 7ZM-5 7C-8 4 -4 1 0 0C1 5 -2 10 -5 7ZM-8 -2C-7 -6 -2 -4 0 0C-3 4 -9 2 -8 -2Z'/%3E%3Ccircle r='1.4'/%3E%3C/g%3E%3Cg transform='translate(80 72) scale(0.8)'%3E%3Cpath d='M0 -8C4 -8 4 -2 0 0C-4 -2 -4 -8 0 -8ZM8 -2C9 2 3 4 0 0C2 -4 7 -6 8 -2ZM5 7C2 10 -1 5 0 0C4 1 8 4 5 7ZM-5 7C-8 4 -4 1 0 0C1 5 -2 10 -5 7ZM-8 -2C-7 -6 -2 -4 0 0C-3 4 -9 2 -8 -2Z'/%3E%3Ccircle r='1.4'/%3E%3C/g%3E%3Cg transform='translate(44 16) scale(0.7)'%3E%3Cpath d='M0 -8C4 -8 4 -2 0 0C-4 -2 -4 -8 0 -8ZM8 -2C9 2 3 4 0 0C2 -4 7 -6 8 -2ZM5 7C2 10 -1 5 0 0C4 1 8 4 5 7ZM-5 7C-8 4 -4 1 0 0C1 5 -2 10 -5 7ZM-8 -2C-7 -6 -2 -4 0 0C-3 4 -9 2 -8 -2Z'/%3E%3Ccircle r='1.4'/%3E%3C/g%3E%3Cpath d='M26 42C30 60 40 72 60 84M54 62C50 72 46 78 40 88'/%3E%3C/g%3E%3C/svg%3E") -26px calc(100% + 26px) / 104px no-repeat; opacity: .3; }
+
+/* 5 · Right Place, Wrong Person (RM, 2024) — kraft paper with the key art's imperfect black doodles. */
+.ac-skin-era-rpwp { --e-psize: 9.5px; --e-wspace: .18em; --e-text: 'RIGHT PLACE, WRONG PERSON EDITION'; --e-font: 'Cormorant Garamond', serif; --e-wweight: 600; --e-wstyle: italic;
+  --v-ink-1: #241a10; --v-ink-2: #43331f; --v-ink-3: #5a4630; --e-accent: #3a2a18; --e-mark: #1d1712; --e-plate: #2a1d10;
+  --e-panel: rgba(255,240,214,.3); --e-chip: rgba(255,240,214,.34); --e-line: rgba(40,28,14,.16); --e-track: rgba(40,28,14,.14); --e-bar: linear-gradient(90deg, #5a4630, #1d1712);
+  background: linear-gradient(170deg, #d2b088, #c6a275 55%, #b8935f); border-color: rgba(40,28,14,.35); }
+.ac-skin-era-rpwp .ac-foil { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 360'%3E%3Cg fill='none' stroke='%231d1712' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M214 8l3 7 8 1-6 5 2 8-7-4-7 4 2-8-6-5 8-1z'/%3E%3Cpath d='M150 16c6-5 10 4 16 0s10 4 16 0'/%3E%3Ccircle cx='22' cy='344' r='8'/%3E%3Cpath d='M19 342h.5M26 342h.5M18 347c3 3 6 3 9 0'/%3E%3Cpath d='M316 350l24-10m0 0l-8-1m8 1l-4 7'/%3E%3Cpath d='M262 12c8-8 18 0 10 6s-18-2-8-10'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat, var(--grain-k-m) 0 0 / 140px; opacity: .55; }
+
+/* 6 · HOPE ON THE STREET VOL.1 (j-hope, 2024) — concrete grey, orange-red spray, electric blue spine, street tape. */
+.ac-skin-era-hots { --e-psize: 9.5px; --e-wspace: .18em; --e-text: 'HOPE ON THE STREET EDITION'; --e-font: 'DM Sans', sans-serif; --e-wweight: 700;
+  --e-accent: #ff6a33; --e-mark: #2f6bff; --e-plate: #ff7a47; --e-line: rgba(220,214,206,.16); --e-panel: rgba(20,20,20,.3); --e-bar: linear-gradient(90deg, #ff5a1f, #ff8a4a);
+  background: linear-gradient(170deg, #5d5a55, #4c4945 50%, #3d3b38); border-color: rgba(220,214,206,.3); }
+.ac-skin-era-hots .ac-foil { background: linear-gradient(#2f6bff, #2f6bff) 0 0 / 4px 100% no-repeat,
+  linear-gradient(-14deg, transparent 40%, rgba(214,203,188,.3) 40% 62%, transparent 62%) calc(100% + 12px) calc(100% + 6px) / 96px 40px no-repeat,
+  var(--grain-w-m) 0 0 / 120px, var(--grain-k-m) 30px 20px / 150px; }
+.ac-skin-era-hots .ac-foil::before { content: ''; position: absolute; top: -2px; right: 70px; width: 64px; height: 48px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 60'%3E%3Cg fill='%23ff5a1f'%3E%3Crect x='0' y='0' width='80' height='7' rx='3'/%3E%3Crect x='8' y='4' width='3' height='26' rx='1.5'/%3E%3Ccircle cx='9.5' cy='31' r='2.6'/%3E%3Crect x='30' y='4' width='3' height='14' rx='1.5'/%3E%3Ccircle cx='31.5' cy='19' r='2.2'/%3E%3Crect x='55' y='4' width='3' height='38' rx='1.5'/%3E%3Ccircle cx='56.5' cy='43' r='2.8'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat; opacity: .38; }
+
+/* 7 · GOLDEN (Jung Kook, 2023) — deep green, gold double frame, the cover's faded giant letters. */
+.ac-skin-era-golden { --e-text: 'GOLDEN EDITION'; --e-font: 'Cormorant Garamond', serif; --e-wweight: 600;
+  --e-accent: #e2cd82; --e-mark: #c9b46a; --e-line: rgba(226,205,130,.2); --e-panel: rgba(0,20,10,.3); --e-bar: linear-gradient(90deg, #827746, #c9b46a 55%, #f0de98);
+  background: radial-gradient(80% 60% at 50% 0%, rgba(201,180,106,.12), transparent 60%), linear-gradient(170deg, #0a4025, #01371f 50%, #02311b);
+  border: 1px solid #c9b46a; box-shadow: inset 0 0 0 4px #02311b, inset 0 0 0 5px rgba(201,180,106,.6); padding: 16px 17px 36px; }
+.ac-skin-era-golden .ac-foil::before { content: 'G O L D E N'; position: absolute; left: 10px; right: 0; top: 46%; white-space: nowrap; overflow: hidden;
+  font: 600 74px/1 'Cormorant Garamond', serif; color: rgba(226,205,130,.07); letter-spacing: .02em; }
+
+/* 8 · Layover (V, 2023) — black, the cover's square pixel dither and its row of white dots. */
+.ac-skin-era-layover { --e-text: 'LAYOVER EDITION'; --e-font: 'Space Mono', monospace; --e-wweight: 700;
+  --v-ink-2: #c8c8c8; --v-ink-3: #a3a3a3; --e-accent: #ffffff; --e-mark: #ffffff; --e-line: rgba(255,255,255,.2); --e-bar: linear-gradient(90deg, #706f70, #ffffff);
+  background: #000; border-color: rgba(255,255,255,.55); }
+.ac-skin-era-layover .ac-foil { background: linear-gradient(90deg, rgba(255,255,255,.75) 3px, transparent 3px) 14px 6px / 38px 3px repeat-x; }
+.ac-skin-era-layover .ac-foil::before { content: ''; position: absolute; inset: 0;
+  background: conic-gradient(rgba(255,255,255,.6) 25%, transparent 0 50%, rgba(255,255,255,.6) 0 75%, transparent 0) 0 0 / 6px 6px;
+  -webkit-mask: radial-gradient(85% 70% at 104% 78%, #000 0%, rgba(0,0,0,.4) 45%, transparent 100%); mask: radial-gradient(85% 70% at 104% 78%, #000 0%, rgba(0,0,0,.4) 45%, transparent 100%); }
+
+/* 9 · D-DAY (Agust D, 2023) — dark textured board, the cover's giant embossed lettering. */
+.ac-skin-era-dday { --e-text: 'D-DAY EDITION'; --e-font: var(--disp); --e-wweight: 800;
+  --e-accent: #e6e6e6; --e-mark: #bdbdbd; --e-line: rgba(255,255,255,.12); --e-panel: rgba(0,0,0,.25); --e-bar: linear-gradient(90deg, #6e6e6e, #e6e6e6);
+  background: linear-gradient(165deg, #4a4a4a, #3e3e3e 45%, #313131 100%); border-color: rgba(255,255,255,.16); }
+.ac-skin-era-dday .ac-foil { background: var(--grain-k-m) 0 0 / 120px, var(--grain-w-s) 40px 0 / 180px; }
+.ac-skin-era-dday .ac-foil::before { content: 'D-DAY'; position: absolute; left: -6px; bottom: 22px; white-space: nowrap;
+  font: 900 112px/1 var(--disp); letter-spacing: -.04em; color: rgba(255,255,255,.035); text-shadow: -1px -1px 0 rgba(0,0,0,.35), 1px 1px 0 rgba(255,255,255,.07); }
+.ac-skin-era-dday .ac-foil::after { text-shadow: 1px 1px 0 rgba(0,0,0,.45); }
+
+/* 10 · FACE (Jimin, 2023) — silver metal, the cover's concentric water ripples. */
+.ac-skin-era-face { --e-text: 'FACE EDITION'; --e-sig: .85; --e-font: var(--disp); --e-wweight: 700;
+  --v-ink-1: #19171a; --v-ink-2: #2f2c30; --v-ink-3: #46424a; --e-accent: #262223; --e-mark: #262223; --e-plate: #262223;
+  --e-panel: rgba(255,255,255,.4); --e-chip: rgba(255,255,255,.45); --e-line: rgba(0,0,0,.14); --e-bar: linear-gradient(90deg, #8d8888, #262223);
+  background: radial-gradient(70% 55% at 62% 46%, #e2e1df, #c7c5c3 55%, #a9a5a4); border: 1px solid #f4f4f2; }
+.ac-skin-era-face .ac-foil::before { content: ''; position: absolute; inset: 0; background: repeating-radial-gradient(circle at 62% 46%, rgba(255,255,255,.55) 0 1px, rgba(120,116,116,.18) 1.5px 2.5px, transparent 3px 14px);
+  -webkit-mask: radial-gradient(circle at 62% 46%, #000 0 30%, transparent 62%); mask: radial-gradient(circle at 62% 46%, #000 0 30%, transparent 62%); }
+.ac-skin-era-face .ac-foil::after { text-shadow: 0 1px 0 rgba(255,255,255,.5); }
+
+/* 11 · Indigo (RM, 2022) — warm wall over a wood floor, the small indigo stripe painting. */
+.ac-skin-era-indigo { --e-text: 'INDIGO EDITION'; --e-sig: .8; --e-font: 'Cormorant Garamond', serif; --e-wweight: 600; --e-wstyle: italic;
+  --v-ink-1: #241a0f; --v-ink-2: #44331f; --v-ink-3: #5a442c; --e-accent: #1f3550; --e-mark: #1f3550; --e-panel: rgba(255,240,214,.3);
+  --e-bar: linear-gradient(90deg, #1f3550, #3d5a7a);
+  background: linear-gradient(170deg, #cfae78, #c29e68 40%, #a57f4d 80%, #8c6338); border-color: rgba(48,37,24,.35); }
+.ac-skin-era-indigo .ac-foil::before { content: ''; position: absolute; bottom: 9px; right: 12px; width: 24px; height: 14px; opacity: .8;
+  background: repeating-linear-gradient(90deg, #1d2f45 0 3px, #34506e 3px 4px, #1d2f45 4px 6px); border-radius: 1px; box-shadow: 0 2px 4px rgba(48,37,24,.35); }
+
+/* 12 · Jack In The Box (j-hope, 2022) — KAWS red, green and lilac, the checker suit, an X-eyed mark. */
+.ac-skin-era-jitb { --e-text: 'JACK IN THE BOX EDITION'; --e-font: 'DM Sans', sans-serif; --e-wweight: 700;
+  --e-accent: #7ce39f; --e-mark: #e0124f; --e-line: rgba(255,255,255,.16); --e-panel: rgba(30,6,14,.34); --e-bar: linear-gradient(90deg, #2fa868, #6fdc97 55%, #c8a6ef);
+  background: radial-gradient(70% 55% at 0% 100%, rgba(64,190,110,.45), transparent 60%), linear-gradient(170deg, #b5103f, #8f0d33 55%, #5e0a22); border-color: rgba(255,255,255,.35); }
+.ac-skin-era-jitb .ac-foil { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M4 4L16 16M16 4L4 16' stroke='%23111' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E") calc(100% - 10px) calc(100% - 4px) / 13px no-repeat, radial-gradient(circle at calc(100% - 16.5px) calc(100% - 10.5px), #c8a6ef 0 11px, transparent 11.5px); }
+.ac-skin-era-jitb .ac-foil::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 6px; background: conic-gradient(#f2f2ee 25%, #111 0 50%, #f2f2ee 0 75%, #111 0) 0 0 / 6px 6px; opacity: .85; }
+
+/* 13 · Proof (2022) — black, the cover's white panels stepping in from both sides. */
+.ac-skin-era-proof { --e-text: 'PROOF EDITION'; --e-font: 'DM Sans', sans-serif; --e-wweight: 500;
+  --e-accent: #e6e6e6; --e-mark: #ffffff; --e-line: rgba(255,255,255,.12); --e-bar: linear-gradient(90deg, #8e8e8e, #ffffff);
+  border: 1px solid transparent; background: linear-gradient(170deg, #0c0c0c, #000 60%) padding-box, linear-gradient(135deg, #ffffff, #5c5c5c 45%, #e6e6e6 70%, #8e8e8e) border-box; }
+.ac-skin-era-proof .ac-foil::before { content: ''; position: absolute; inset: 0; background:
+  linear-gradient(90deg, rgba(255,255,255,0.42), rgba(150,150,150,0.140)) 0px 50% / 4px 100% no-repeat, linear-gradient(270deg, rgba(255,255,255,0.42), rgba(150,150,150,0.140)) calc(100% - 0px) 50% / 4px 100% no-repeat,
+  linear-gradient(90deg, rgba(255,255,255,0.3), rgba(150,150,150,0.100)) 6px 50% / 4px 86% no-repeat, linear-gradient(270deg, rgba(255,255,255,0.3), rgba(150,150,150,0.100)) calc(100% - 6px) 50% / 4px 86% no-repeat,
+  linear-gradient(90deg, rgba(255,255,255,0.2), rgba(150,150,150,0.067)) 12px 50% / 4px 70% no-repeat, linear-gradient(270deg, rgba(255,255,255,0.2), rgba(150,150,150,0.067)) calc(100% - 12px) 50% / 4px 70% no-repeat,
+  linear-gradient(90deg, rgba(255,255,255,0.12), rgba(150,150,150,0.040)) 18px 50% / 4px 54% no-repeat, linear-gradient(270deg, rgba(255,255,255,0.12), rgba(150,150,150,0.040)) calc(100% - 18px) 50% / 4px 54% no-repeat; }
+
+/* 14 · BE (2020) — white page, a faint BE and the cover's handwritten lines. */
+.ac-skin-era-be { --e-text: 'BE EDITION'; --e-font: 'DM Sans', sans-serif; --e-wweight: 700;
+  --v-ink-1: #161616; --e-accent: #161616; --e-mark: #161616; --e-plate: #161616; --e-bar: #161616; --e-panel: rgba(0,0,0,.025);
+  background: #fbfbf9; border-color: #d9d9d4; }
+.ac-skin-era-be .ac-foil { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 150 46'%3E%3Cg fill='none' stroke='%238e8e8a' stroke-width='.9' stroke-linecap='round'%3E%3Cpath d='M4 8c6-6 8 4 14-2s6 4 12-1 8 3 14-1 6 4 12 0 10 3 16-1 6 3 12 0'/%3E%3Cpath d='M14 20c8-5 10 4 16-1s8 4 14 0 6 3 12-1 8 4 16 0 6 3 14-1 8 2 12 0'/%3E%3Cpath d='M8 32c6-5 9 4 15-1s7 4 13 0 8 3 14-1 6 3 12 0 8 3 14-1'/%3E%3Cpath d='M18 43c6-4 8 3 14-1s7 3 12 0 8 3 14-1'/%3E%3C/g%3E%3C/svg%3E") 12px calc(100% - 8px) / 84px no-repeat; opacity: .55; }
+.ac-skin-era-be .ac-foil::before { content: 'BE'; position: absolute; right: 8px; top: 44px; font: 500 150px/1 'DM Sans', sans-serif; letter-spacing: -.06em; color: rgba(22,22,22,.04); }
+
+/* 15 · D-2 (Agust D, 2020) — near-black, the cover's smeared, glitching type. */
+.ac-skin-era-d2 { --e-text: 'D-2 EDITION'; --e-font: var(--mono); --e-wweight: 400;
+  --e-accent: #e0e0e0; --e-mark: #afafaf; --e-line: rgba(255,255,255,.12); --e-panel: rgba(0,0,0,.32); --e-bar: linear-gradient(90deg, #393939, #afafaf 50%, #f0f0f0);
+  background: radial-gradient(75% 55% at 58% 36%, #3c3c3c, #222 50%, #121212 85%); border-color: rgba(175,175,175,.3); }
+.ac-skin-era-d2 .ac-foil { background: repeating-linear-gradient(0deg, rgba(0,0,0,.2) 0 1px, transparent 1px 3px),
+  linear-gradient(90deg, transparent, rgba(240,240,240,.16) 30%, rgba(240,240,240,.04)) 100% 17% / 52% 3px no-repeat,
+  linear-gradient(90deg, transparent, rgba(240,240,240,.1)) 100% 21% / 34% 7px no-repeat,
+  linear-gradient(90deg, rgba(240,240,240,.08), transparent) 0 71% / 40% 4px no-repeat, var(--grain-w-s) 0 0 / 160px; }
+.ac-skin-era-d2 .ac-foil::after { text-shadow: 3px 0 rgba(255,255,255,.22), -2px 0 rgba(255,255,255,.12); }
+
+/* 16 · MAP OF THE SOUL : 7 (2020) — white grid paper, the cover's brushed multicolour 7. */
+.ac-skin-era-mots7 { --e-psize: 9.5px; --e-wspace: .18em; --e-plate: #2a64c5; --e-text: 'MAP OF THE SOUL : 7 EDITION'; --e-sig: .85; --e-font: 'DM Sans', sans-serif; --e-wweight: 500;
+  --e-accent: #2a64c5; --e-mark: #2a64c5; --e-bar: linear-gradient(90deg, #2a64c5, #19b3c9 50%, #f6d22b);
+  background: #fbfbfb; border-color: #d2d2d2; }
+.ac-skin-era-mots7 .ac-foil { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 120'%3E%3Cg fill='none' stroke-linejoin='bevel'%3E%3Cpath d='M20 18H82L50 116' stroke='%23f6c4c0' stroke-width='10' transform='translate(-4 2)' opacity='.6'/%3E%3Cpath d='M20 18H82L50 116' stroke='%237cc4ec' stroke-width='12' transform='translate(3 -2)' opacity='.7'/%3E%3Cpath d='M20 18H82L50 116' stroke='%232a64c5' stroke-width='8' opacity='.85'/%3E%3Cpath d='M20 18H82L50 116' stroke='%2319b3c9' stroke-width='4' transform='translate(-3 3)' opacity='.7'/%3E%3C/g%3E%3Cpath d='M24 12H78' stroke='%23f6d22b' stroke-width='3'/%3E%3Cpath d='M46 118L52 104' stroke='%23f39a26' stroke-width='4'/%3E%3C/svg%3E") calc(100% + 30px) 44% / 100px no-repeat,
+  linear-gradient(90deg, #e8e8e8 1px, transparent 1px) 0 0 / 20% 100%, linear-gradient(#e8e8e8 1px, transparent 1px) 0 0 / 100% 56px; opacity: .55; }
+
+/* 17 · MAP OF THE SOUL : PERSONA (2019) — the cover's hot pink, white grid and white line heart. */
+.ac-skin-era-persona { --e-psize: 9.5px; --e-wspace: .18em; --e-plate: #4a0d27; --e-text: 'MAP OF THE SOUL : PERSONA EDITION'; --e-font: 'DM Sans', sans-serif; --e-wweight: 700;
+  --v-ink-1: #2d0b19; --v-ink-2: #4c1730; --v-ink-3: #5c1f3b; --e-accent: #4a0d27; --e-mark: #ffffff;
+  --e-panel: rgba(255,255,255,.26); --e-chip: rgba(255,255,255,.3); --e-line: rgba(255,255,255,.45); --e-track: rgba(74,13,39,.16); --e-bar: #ffffff;
+  background: #fa7ba2; border-color: rgba(255,255,255,.75); }
+.ac-skin-era-persona .ac-foil { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 120'%3E%3Cpath d='M50 30C46 12 22 8 14 24S22 52 38 66S56 92 46 120M50 30C54 14 78 8 86 24S78 52 62 66S44 92 54 120' fill='none' stroke='%23fff' stroke-width='1.3' stroke-linecap='round' opacity='.6'/%3E%3Ccircle cx='64' cy='26' r='1.3' fill='%23fff'/%3E%3Ccircle cx='36' cy='54' r='1.3' fill='%23fff'/%3E%3C/svg%3E") calc(100% + 96px) 64px / 210px no-repeat,
+  linear-gradient(90deg, rgba(255,255,255,.22) 1px, transparent 1px) 0 0 / 20% 100%, linear-gradient(rgba(255,255,255,.22) 1px, transparent 1px) 0 0 / 100% 56px; }
+
+/* 18 · mono. (RM, 2018) — blank off-white paper and the cover's small handwritten note. */
+.ac-skin-era-mono { --e-text: 'MONO. EDITION'; --e-font: 'Cormorant Garamond', serif; --e-wweight: 600; --e-wstyle: italic;
+  --e-accent: #4f4f4f; --e-mark: #8a8a8a; --e-plate: #404040; --e-bar: linear-gradient(90deg, #b5b5b5, #3b3b3b); --e-panel: rgba(255,255,255,.5);
+  background: #fbfaf6; border-color: #e3e0d6; }
+.ac-skin-era-mono .ac-foil { background: var(--grain-k-s) 0 0 / 180px; }
+.ac-skin-era-mono .ac-foil::before { content: 'RM playlist \A    mono.'; white-space: pre; position: absolute; right: 16px; bottom: 6px; transform: rotate(-8deg);
+  font: 400 13px/1.05 'La Belle Aurore', cursive; color: rgba(60,60,60,.5); }
+
+/* 19 · LOVE YOURSELF 結 Answer (2018) — the cover's pastel gradient and white flowing line. */
+.ac-skin-era-answer { --e-psize: 9.5px; --e-wspace: .18em; --e-plate: #4f2f78; --e-text: 'LOVE YOURSELF 結 ANSWER EDITION'; --e-font: 'DM Sans', sans-serif; --e-wweight: 600;
+  --v-ink-1: #2b1d36; --v-ink-2: #46355a; --v-ink-3: #5a4a6c; --e-accent: #5d3590; --e-mark: #ffffff;
+  --e-panel: rgba(255,255,255,.42); --e-chip: rgba(255,255,255,.45); --e-line: rgba(70,40,110,.14); --e-track: rgba(255,255,255,.45); --e-bar: linear-gradient(90deg, #8a5cc0, #5d3590);
+  background: linear-gradient(200deg, #a6cdf0 0%, #cbb4e6 35%, #eea8c8 68%, #f9c6b5 100%); border-color: rgba(255,255,255,.85); }
+.ac-skin-era-answer .ac-foil { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 140'%3E%3Cpath d='M0 30c18-8 38 2 40 18s-18 26-5 36 30 8 38-8 12-32-3-35-20 13-20 25-2 28 13 33 38 8 57 5M58 55c8-15 28-18 32-5s-10 28-28 38' fill='none' stroke='%23fff' stroke-width='1.3' stroke-linecap='round'/%3E%3C/svg%3E") -70px calc(100% + 10px) / 200px no-repeat; opacity: .6; }
+
+/* 20 · LOVE YOURSELF 轉 Tear (2018) — the cover's dark navy and pastel flowing line. */
+.ac-skin-era-tear { --e-psize: 9.5px; --e-wspace: .18em; --e-text: 'LOVE YOURSELF 轉 TEAR EDITION'; --e-font: 'Cormorant Garamond', serif; --e-wweight: 600; --e-wstyle: italic;
+  --e-accent: #d8c3ea; --e-mark: #f2c3b3; --e-line: rgba(216,195,234,.16); --e-bar: linear-gradient(90deg, #f2c3b3, #b9a7dc 50%, #a6c6f0);
+  background: linear-gradient(170deg, #20232f, #1b1d28 60%, #161822); border-color: rgba(216,195,234,.3); }
+.ac-skin-era-tear .ac-foil { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 200'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='1' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23a6c6f0'/%3E%3Cstop offset='.5' stop-color='%23d6b2e0'/%3E%3Cstop offset='1' stop-color='%23f2c3b3'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M120 8c-20-4-50 1-47 9s20 4 11 9-35 1-50 8-2 9 15 6 40 4 32 19-22 11-20 26c1 8 10 9 6 16s-12 5-12 15 6 8 5 15c-1 6-9 8-6 20s10 18 4 40' fill='none' stroke='url(%23g)' stroke-width='1.4' stroke-linecap='round'/%3E%3C/svg%3E") calc(100% + 56px) 0 / 140px 100% no-repeat; opacity: .55; }
+
+/* 21 · Hope World (j-hope, 2018) — the cover's red sky, cartoon clouds and candy rainbow. */
+.ac-skin-era-hopeworld { --e-text: 'HOPE WORLD EDITION'; --e-font: 'DM Sans', sans-serif; --e-wweight: 700; --e-plate: #e8f59a;
+  --v-ink-2: rgba(255,255,255,.88); --v-ink-3: rgba(255,255,255,.76); --e-accent: #e3f27a; --e-mark: #24c9be; --e-line: rgba(255,255,255,.22);
+  --e-panel: rgba(110,0,30,.3); --e-chip: rgba(255,255,255,.12); --e-bar: linear-gradient(90deg, #24c9be, #9ee35b, #ffd23f);
+  background: linear-gradient(180deg, #f2124a 0%, #d40f45 55%, #9c1450 100%); border-color: rgba(255,255,255,.4); }
+.ac-skin-era-hopeworld .ac-foil { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 26'%3E%3Cg fill='%23fff'%3E%3Ccircle cx='16' cy='16' r='9'/%3E%3Ccircle cx='28' cy='11' r='10'/%3E%3Ccircle cx='41' cy='15' r='8'/%3E%3Crect x='10' y='15' width='38' height='10' rx='5'/%3E%3C/g%3E%3C/svg%3E") -12px 50% / 52px no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 26'%3E%3Cg fill='%23fff'%3E%3Ccircle cx='16' cy='16' r='9'/%3E%3Ccircle cx='28' cy='11' r='10'/%3E%3Ccircle cx='41' cy='15' r='8'/%3E%3Crect x='10' y='15' width='38' height='10' rx='5'/%3E%3C/g%3E%3C/svg%3E") calc(100% + 18px) 31% / 64px no-repeat,
+  radial-gradient(circle at 100% 112%, transparent 0 46px, #8e5cf0 46px 51px, #24c9be 51px 56px, #9ee35b 56px 61px, #ffd23f 61px 66px, #ff7a2f 66px 71px, transparent 71px); opacity: .5; }
+
+/* 22 · LOVE YOURSELF 承 Her (2017) — pale page, the cover's pastel rose scribble. */
+.ac-skin-era-her { --e-psize: 9.5px; --e-wspace: .18em; --e-plate: #8d4679; --e-text: 'LOVE YOURSELF 承 HER EDITION'; --e-font: 'Cormorant Garamond', serif; --e-wweight: 600; --e-wstyle: italic;
+  --e-accent: #9b4f86; --e-mark: #eeaac4; --e-bar: linear-gradient(90deg, #9fc1ef, #c7aee0 50%, #f1b3c6);
+  background: #f4f6fb; border-color: #dcd6ea; }
+.ac-skin-era-her .ac-foil { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 70 150'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%239fc1ef'/%3E%3Cstop offset='.45' stop-color='%23c7aee0'/%3E%3Cstop offset='1' stop-color='%23f1b3c6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cg fill='none' stroke='url(%23g)' stroke-width='1.4' stroke-linecap='round'%3E%3Cpath d='M34 30c-10-6-1-16 9-12s10 12-1 14-17-7-8-14 23-1 21 10-18 11-22 3 6-17 16-11 3 14-8 11c-7-2-7-9 0-10'/%3E%3Cpath d='M40 36c-3 11 7 17 2 28s-12 10-8 19c3 8 10 9 7 18s-4 11-3 18M38 70c-10-8-17 0-11 6s12-1 11-6M0 118c24-1 30 8 40 0'/%3E%3C/g%3E%3C/svg%3E") calc(100% + 14px) 132px / 64px no-repeat; }
+
+/* 23 · YOU NEVER WALK ALONE (2017) — pale sky over sand, the cover's mint panel and red stacked words. */
+.ac-skin-era-ynwa { --e-psize: 9.5px; --e-wspace: .18em; --e-text: 'YOU NEVER WALK ALONE EDITION'; --e-font: 'DM Sans', sans-serif; --e-wweight: 700;
+  --e-accent: #3b6a82; --e-mark: #e8534f; --e-plate: #3b6a82; --e-bar: linear-gradient(90deg, #7fa1b6, #8fd3c5);
+  background: linear-gradient(180deg, #e8ecee 0%, #dfe6ea 58%, #d9d2c6 58.5%, #cfc6b8 100%); border-color: #c9d3d9; }
+.ac-skin-era-ynwa .ac-foil { background: repeating-linear-gradient(180deg, #e8534f 0 2px, transparent 2px 6px) 2px 16px / 7px 22px no-repeat, linear-gradient(#8fd3c5, #8fd3c5) 0 0 / 11px 100% no-repeat; }
+
+/* 24 · WINGS (2016) — white, black type, the cover's four circles. */
+.ac-skin-era-wings { --e-text: 'WINGS EDITION'; --e-font: 'DM Sans', sans-serif; --e-wweight: 700;
+  --v-ink-1: #121212; --v-ink-2: #3a3a3a; --v-ink-3: #575757; --e-accent: #121212; --e-mark: #121212; --e-plate: #121212;
+  --e-bar: linear-gradient(90deg, #7a7a7a, #121212); --e-panel: rgba(0,0,0,.03);
+  background: #fbfbfb; border-color: #cfcfcf; }
+.ac-skin-era-wings .ac-foil::before { content: ''; position: absolute; right: 12px; bottom: 10px; width: 46px; height: 10px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 58 13'%3E%3Cdefs%3E%3Cpattern id='s' width='3' height='3' patternUnits='userSpaceOnUse' patternTransform='rotate(-38)'%3E%3Crect width='3' height='3' fill='%23111'/%3E%3Crect y='1' width='3' height='1.1' fill='%23f4f4f4'/%3E%3C/pattern%3E%3CradialGradient id='a' cx='.35' cy='.3' r='.9'%3E%3Cstop offset='0' stop-color='%238a8a8a'/%3E%3Cstop offset='.5' stop-color='%231b1b1b'/%3E%3Cstop offset='1' stop-color='%23050505'/%3E%3C/radialGradient%3E%3CradialGradient id='m' cx='.55' cy='.45'%3E%3Cstop offset='0' stop-color='%233a3a3a'/%3E%3Cstop offset='1' stop-color='%230d0d0d'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='6.5' cy='6.5' r='6' fill='url(%23m)'/%3E%3Ccircle cx='21.5' cy='6.5' r='6' fill='url(%23s)'/%3E%3Ccircle cx='36.5' cy='6.5' r='6' fill='%239a9a9a'/%3E%3Ccircle cx='51.5' cy='6.5' r='6' fill='url(%23a)'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat; }
+
+/* 25 · Agust D (2016) — grey paper, heavy black type, the cover's redaction bars. */
+.ac-skin-era-agustd { --e-text: 'AGUST D EDITION'; --e-font: 'DM Sans', sans-serif; --e-wweight: 700;
+  --v-ink-1: #0a0a0a; --v-ink-2: #262626; --v-ink-3: #3a3a3a; --e-accent: #020202; --e-mark: #020202; --e-panel: rgba(255,255,255,.4);
+  --e-bar: linear-gradient(90deg, #494949, #020202);
+  background: linear-gradient(170deg, #d6d6d6, #bdbdbd 55%, #a8a8a8); border-color: rgba(0,0,0,.3); }
+.ac-skin-era-agustd .ac-head { border-bottom: 3px solid #020202; }
+.ac-skin-era-agustd .ac-foil { background: linear-gradient(#020202, #020202) 0 calc(100% - 12px) / 40px 4px no-repeat, linear-gradient(#020202, #020202) 0 calc(100% - 20px) / 22px 3px no-repeat,
+  linear-gradient(#020202, #020202) 100% calc(100% - 14px) / 54px 6px no-repeat, var(--grain-k-m) 0 0 / 160px; }
+
+/* 26 · HYYH Young Forever (2016) — white sky, the cover's checker hot-air balloon. */
+.ac-skin-era-yf { --e-text: 'YOUNG FOREVER EDITION'; --e-font: 'DM Sans', sans-serif; --e-wweight: 700;
+  --e-accent: #1d4f9e; --e-mark: #44b56e; --e-bar: linear-gradient(90deg, #f6d400, #9ccc3a 25%, #44b56e 45%, #1fa7b4 65%, #2a86d0 82%, #1d4f9e);
+  background: #f7f7f5; border-color: #dcdcd8; }
+.ac-skin-era-yf .ac-foil::before { content: ''; position: absolute; right: 12px; bottom: 7px; width: 17px; height: 24px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 40'%3E%3CclipPath id='b'%3E%3Cpath d='M14 1C22 1 27 7 27 13C27 21 20 25 18 30H10C8 25 1 21 1 13C1 7 6 1 14 1Z'/%3E%3C/clipPath%3E%3Cg clip-path='url(%23b)'%3E%3Crect x='0' y='0' width='4' height='4' fill='%23f6d400'/%3E%3Crect x='0' y='4' width='4' height='4' fill='%239ccc3a'/%3E%3Crect x='0' y='8' width='4' height='4' fill='%231fa7b4'/%3E%3Crect x='0' y='12' width='4' height='4' fill='%231d4f9e'/%3E%3Crect x='0' y='16' width='4' height='4' fill='%23f6d400'/%3E%3Crect x='0' y='20' width='4' height='4' fill='%239ccc3a'/%3E%3Crect x='0' y='24' width='4' height='4' fill='%231fa7b4'/%3E%3Crect x='0' y='28' width='4' height='4' fill='%231d4f9e'/%3E%3Crect x='4' y='0' width='4' height='4' fill='%2344b56e'/%3E%3Crect x='4' y='4' width='4' height='4' fill='%232a86d0'/%3E%3Crect x='4' y='8' width='4' height='4' fill='%23e2552b'/%3E%3Crect x='4' y='12' width='4' height='4' fill='%23d9df1c'/%3E%3Crect x='4' y='16' width='4' height='4' fill='%2344b56e'/%3E%3Crect x='4' y='20' width='4' height='4' fill='%232a86d0'/%3E%3Crect x='4' y='24' width='4' height='4' fill='%23e2552b'/%3E%3Crect x='4' y='28' width='4' height='4' fill='%23d9df1c'/%3E%3Crect x='8' y='0' width='4' height='4' fill='%231d4f9e'/%3E%3Crect x='8' y='4' width='4' height='4' fill='%23f6d400'/%3E%3Crect x='8' y='8' width='4' height='4' fill='%239ccc3a'/%3E%3Crect x='8' y='12' width='4' height='4' fill='%231fa7b4'/%3E%3Crect x='8' y='16' width='4' height='4' fill='%231d4f9e'/%3E%3Crect x='8' y='20' width='4' height='4' fill='%23f6d400'/%3E%3Crect x='8' y='24' width='4' height='4' fill='%239ccc3a'/%3E%3Crect x='8' y='28' width='4' height='4' fill='%231fa7b4'/%3E%3Crect x='12' y='0' width='4' height='4' fill='%23d9df1c'/%3E%3Crect x='12' y='4' width='4' height='4' fill='%2344b56e'/%3E%3Crect x='12' y='8' width='4' height='4' fill='%232a86d0'/%3E%3Crect x='12' y='12' width='4' height='4' fill='%23e2552b'/%3E%3Crect x='12' y='16' width='4' height='4' fill='%23d9df1c'/%3E%3Crect x='12' y='20' width='4' height='4' fill='%2344b56e'/%3E%3Crect x='12' y='24' width='4' height='4' fill='%232a86d0'/%3E%3Crect x='12' y='28' width='4' height='4' fill='%23e2552b'/%3E%3Crect x='16' y='0' width='4' height='4' fill='%231fa7b4'/%3E%3Crect x='16' y='4' width='4' height='4' fill='%231d4f9e'/%3E%3Crect x='16' y='8' width='4' height='4' fill='%23f6d400'/%3E%3Crect x='16' y='12' width='4' height='4' fill='%239ccc3a'/%3E%3Crect x='16' y='16' width='4' height='4' fill='%231fa7b4'/%3E%3Crect x='16' y='20' width='4' height='4' fill='%231d4f9e'/%3E%3Crect x='16' y='24' width='4' height='4' fill='%23f6d400'/%3E%3Crect x='16' y='28' width='4' height='4' fill='%239ccc3a'/%3E%3Crect x='20' y='0' width='4' height='4' fill='%23e2552b'/%3E%3Crect x='20' y='4' width='4' height='4' fill='%23d9df1c'/%3E%3Crect x='20' y='8' width='4' height='4' fill='%2344b56e'/%3E%3Crect x='20' y='12' width='4' height='4' fill='%232a86d0'/%3E%3Crect x='20' y='16' width='4' height='4' fill='%23e2552b'/%3E%3Crect x='20' y='20' width='4' height='4' fill='%23d9df1c'/%3E%3Crect x='20' y='24' width='4' height='4' fill='%2344b56e'/%3E%3Crect x='20' y='28' width='4' height='4' fill='%232a86d0'/%3E%3Crect x='24' y='0' width='4' height='4' fill='%239ccc3a'/%3E%3Crect x='24' y='4' width='4' height='4' fill='%231fa7b4'/%3E%3Crect x='24' y='8' width='4' height='4' fill='%231d4f9e'/%3E%3Crect x='24' y='12' width='4' height='4' fill='%23f6d400'/%3E%3Crect x='24' y='16' width='4' height='4' fill='%239ccc3a'/%3E%3Crect x='24' y='20' width='4' height='4' fill='%231fa7b4'/%3E%3Crect x='24' y='24' width='4' height='4' fill='%231d4f9e'/%3E%3Crect x='24' y='28' width='4' height='4' fill='%23f6d400'/%3E%3C/g%3E%3Cpath d='M10 30L11 34M18 30L17 34' stroke='%235e4a3a' stroke-width='.6'/%3E%3Crect x='10.5' y='34' width='7' height='5' rx='1' fill='%238a6440'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat; }
+
+/* 27 · HYYH Pt.2 (2015) — sky blue, blurred drifting petals, the cover's white square frame. */
+.ac-skin-era-hyyh2 { --e-text: '花樣年華 PT.2 EDITION'; --e-font: 'DM Sans', 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', 'Noto Sans TC', system-ui; --e-wweight: 700;
+  --v-ink-1: #12304a; --v-ink-2: #2e4e68; --v-ink-3: #46657e; --e-accent: #1b6fa6; --e-mark: #6fc2ee; --e-bar: linear-gradient(90deg, #6fc2ee, #2a95d3);
+  background: linear-gradient(180deg, #eef8fd, #cfeaf8 55%, #9fd6f2); border-color: #b3d9ee; }
+.ac-skin-era-hyyh2 .ac-foil { background: radial-gradient(9% 5% at 90% 40%, rgba(40,70,100,.34), transparent), radial-gradient(6% 4% at 8% 58%, rgba(40,70,100,.3), transparent),
+  radial-gradient(12% 6% at 22% 92%, rgba(40,70,100,.26), transparent), radial-gradient(7% 4% at 72% 96%, rgba(40,70,100,.28), transparent); }
+.ac-skin-era-hyyh2 .ac-foil::before { content: ''; position: absolute; right: 12px; bottom: 8px; width: 17px; height: 17px; border: 1.5px solid rgba(255,255,255,.95); box-shadow: 0 0 0 1px rgba(27,111,166,.18); }
+
+/* 28 · HYYH Pt.1 (2015) — blush white with the cover's giant faded 花樣年華. */
+.ac-skin-era-hyyh1 { --e-text: '花樣年華 PT.1 EDITION'; --e-font: 'DM Sans', 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', 'Noto Sans TC', system-ui; --e-wweight: 700;
+  --v-ink-1: #3a2321; --v-ink-2: #5a3d3a; --v-ink-3: #735450; --e-accent: #b9544c; --e-mark: #f2a29d; --e-bar: linear-gradient(90deg, #f5b8b2, #e07b72);
+  background: radial-gradient(40% 26% at 20% 70%, rgba(245,170,165,.35), transparent 70%), radial-gradient(35% 22% at 85% 30%, rgba(245,170,165,.28), transparent 70%), #fbf3f2; border-color: #efcfcb; }
+.ac-skin-era-hyyh1 .ac-foil::before { content: '花樣\A年華'; white-space: pre; position: absolute; right: -10px; top: 40px;
+  font: 900 118px/1.02 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', 'Noto Sans TC', system-ui; color: rgba(225,120,112,.1); }
+
+/* 29 · DARK & WILD (2014) — scratched black board, the cover's red marker loop. The last theme. */
+.ac-skin-era-dw { --e-text: 'DARK & WILD EDITION'; --e-font: var(--disp); --e-wweight: 800;
+  --e-accent: #ff4a3d; --e-mark: #e3141d; --e-line: rgba(255,255,255,.1); --e-panel: rgba(0,0,0,.4); --e-bar: linear-gradient(90deg, #9e0f15, #e3141d 60%, #ff5a4e);
+  background: radial-gradient(90% 70% at 50% 40%, #1f1f1f, #0b0b0b); border-color: rgba(227,20,29,.7); }
+.ac-skin-era-dw .ac-foil { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 60'%3E%3Cpath d='M14 34C6 16 58 6 92 12C116 16 114 44 82 50C58 54 30 52 18 44M82 50C72 55 58 58 46 59' fill='none' stroke='%23e3141d' stroke-width='2.4' stroke-linecap='round' opacity='.55'/%3E%3C/svg%3E") calc(100% + 44px) 72% / 180px no-repeat,
+  repeating-linear-gradient(107deg, transparent 0 37px, rgba(255,255,255,.05) 37px 38px, transparent 38px 61px),
+  repeating-linear-gradient(-71deg, transparent 0 53px, rgba(255,255,255,.035) 53px 54px, transparent 54px 89px), var(--grain-w-m) 0 0 / 150px; }
+
+/* ── Edit Card picker: Styles grid, then one scrolling row of era themes ── */
+.ep-group { margin-top: 12px; }
+.ep-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0 2px 7px; }
+.ep-head b { font: 600 12.5px var(--body); color: var(--v-ink-1); }
+.ep-head span { font-size: 11.5px; color: var(--v-ink-3); }
+.ep-next { margin: -2px 2px 8px; font-size: 11.5px; color: var(--v-ink-2); }
+.ep-next b { color: var(--v-gold); font-weight: 600; }
+.ep-row { display: flex; gap: 7px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 2px 2px 6px; scrollbar-width: none; }
+.ep-row::-webkit-scrollbar { display: none; }
+.ep-tile { position: relative; flex: none; width: 92px; scroll-snap-align: start; display: grid; gap: 3px; padding: 5px; border-radius: 12px; cursor: pointer;
+  text-align: left; border: 1px solid var(--v-line-1); background: rgba(255,255,255,.03); color: var(--v-ink-1); }
+.ep-sw { position: relative; display: block; height: 46px; border-radius: 8px; overflow: hidden; isolation: isolate; border: 1px solid rgba(255,255,255,.12); padding: 0 !important; box-shadow: none !important; }
+.ep-sw .ac-foil { position: absolute; inset: 0; z-index: 0; }
+.ep-sw .ac-foil::after { content: none !important; }
+.ep-sw[class*="ac-skin-era-"]::after { content: ''; position: absolute; left: 6px; bottom: 6px; width: 26px; height: 3px; border-radius: 2px; background: var(--e-bar); z-index: 1; }
+.ep-tile b { font: 600 10.5px/1.2 var(--body); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ep-tile small { display: inline-flex; align-items: center; gap: 3px; font-size: 9.5px; color: var(--v-ink-3); white-space: nowrap; }
+.ep-tile small .rl-i { width: 9px; height: 9px; }
+.ep-tile.is-on { border-color: var(--v-violet-hi); outline: 2px solid rgba(187,162,255,.25); }
+.ep-tile.is-locked .ep-sw { filter: grayscale(.85) brightness(.75); }
+.ep-tile.is-locked b { color: var(--v-ink-2); }

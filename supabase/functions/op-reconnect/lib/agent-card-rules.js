@@ -23,19 +23,65 @@ export const SKINS = [
   { id: 'gold', name: 'Gold Foil', unlock: { kind: 'championPro' }, hint: 'Champion Pro' },
   { id: 'restored', name: 'Restorer', unlock: { kind: 'restored', count: 20 }, hint: '20 districts' },
 ]
-const SKIN_IDS = new Set(SKINS.map((s) => s.id))
+
+/** BTS era themes, newest release first, Dark & Wild last. Theme n opens at
+ *  3n restored districts (ARIRANG 3 … DARK & WILD 87), from the same
+ *  restored count Restorer uses. Cosmetic only: CSS in agent-card-eras.css. */
+export const ERA_EVERY = 3
+export const ERAS = [
+  ['arirang', 'ARIRANG', 'BTS', 2026],
+  ['echo', 'Echo', 'Jin', 2025],
+  ['happy', 'Happy', 'Jin', 2024],
+  ['muse', 'MUSE', 'Jimin', 2024],
+  ['rpwp', 'Right Place, Wrong Person', 'RM', 2024],
+  ['hots', 'HOPE ON THE STREET VOL.1', 'j-hope', 2024],
+  ['golden', 'GOLDEN', 'Jung Kook', 2023],
+  ['layover', 'Layover', 'V', 2023],
+  ['dday', 'D-DAY', 'Agust D', 2023],
+  ['face', 'FACE', 'Jimin', 2023],
+  ['indigo', 'Indigo', 'RM', 2022],
+  ['jitb', 'Jack In The Box', 'j-hope', 2022],
+  ['proof', 'Proof', 'BTS', 2022],
+  ['be', 'BE', 'BTS', 2020],
+  ['d2', 'D-2', 'Agust D', 2020],
+  ['mots7', 'MAP OF THE SOUL : 7', 'BTS', 2020],
+  ['persona', 'MAP OF THE SOUL : PERSONA', 'BTS', 2019],
+  ['mono', 'mono.', 'RM', 2018],
+  ['answer', 'LOVE YOURSELF 結 Answer', 'BTS', 2018],
+  ['tear', 'LOVE YOURSELF 轉 Tear', 'BTS', 2018],
+  ['hopeworld', 'Hope World', 'j-hope', 2018],
+  ['her', 'LOVE YOURSELF 承 Her', 'BTS', 2017],
+  ['ynwa', 'YOU NEVER WALK ALONE', 'BTS', 2017],
+  ['wings', 'WINGS', 'BTS', 2016],
+  ['agustd', 'Agust D', 'Agust D', 2016],
+  ['yf', 'HYYH Young Forever', 'BTS', 2016],
+  ['hyyh2', 'HYYH Pt.2', 'BTS', 2015],
+  ['hyyh1', 'HYYH Pt.1', 'BTS', 2015],
+  ['dw', 'DARK & WILD', 'BTS', 2014],
+].map(([era, name, artist, year], i) => {
+  const count = (i + 1) * ERA_EVERY
+  return { id: `era-${era}`, era, name, artist, year, group: 'era', unlock: { kind: 'restored', count }, hint: `${count} restored` }
+})
+
+const ALL_SKINS = [...SKINS, ...ERAS]
+const SKIN_IDS = new Set(ALL_SKINS.map((s) => s.id))
 export const CHAMPION_PRO_PREFIX = 'achievement_card_champion_pro'
 
 export function isSkin(id) { return SKIN_IDS.has(String(id || '')) }
 
-/** Whether a style is open to an agent with these achievements. */
+/** Whether a style or era theme is open to an agent with these achievements. */
 export function skinUnlocked(id, { championPro = false, restored = 0 } = {}) {
-  const skin = SKINS.find((s) => s.id === id)
+  const skin = ALL_SKINS.find((s) => s.id === id)
   if (!skin) return false
   if (!skin.unlock) return true
   if (skin.unlock.kind === 'championPro') return !!championPro
   if (skin.unlock.kind === 'restored') return Number(restored) >= skin.unlock.count
   return false
+}
+
+/** The picker's list: styles first, then every era theme, each with `open`. */
+export function skinChoices(unlocks = {}) {
+  return ALL_SKINS.map((s) => ({ id: s.id, name: s.name, hint: s.hint || null, group: s.group || 'style', artist: s.artist || null, year: s.year || null, open: skinUnlocked(s.id, unlocks) }))
 }
 
 // Zero-width, bidi and other invisible format characters, and controls.

@@ -1,8 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import {
   normalizeBio, bioProblem, cardSerial, skinUnlocked, isSkin, cardLiveFor, cardLiveChanged,
-  liveStreak, publicCardView, cleanCardKey, BIO_MAX, inviteAvailability, ANY_DISTRICT,
+  liveStreak, publicCardView, cleanCardKey, BIO_MAX, inviteAvailability, ANY_DISTRICT, SKINS, ERAS, skinChoices,
 } from './agent-card-rules.js'
 
 const KEY = '3f2a9c1e-5b7d-4e2a-9c1e-5b7d4e2a9c1e'
@@ -52,6 +53,43 @@ test('skins: unlock rules', () => {
   assert.ok(!skinUnlocked('gold') && skinUnlocked('gold', { championPro: true }))
   assert.ok(!skinUnlocked('restored', { restored: 19 }) && skinUnlocked('restored', { restored: 20 }))
   assert.ok(!skinUnlocked('neon', { championPro: true, restored: 99 }))
+})
+
+test('era themes: 29, newest first, one every 3 restored, Dark & Wild last at 87', () => {
+  assert.equal(ERAS.length, 29)
+  assert.equal(ERAS[0].id, 'era-arirang')
+  assert.equal(ERAS[0].unlock.count, 3)
+  assert.equal(ERAS.at(-1).id, 'era-dw')
+  assert.equal(ERAS.at(-1).unlock.count, 87)
+  ERAS.forEach((e, i) => {
+    assert.equal(e.unlock.count, (i + 1) * 3)
+    if (i) assert.ok(e.year <= ERAS[i - 1].year, `${e.id} is not newer than ${ERAS[i - 1].id}`)
+  })
+  assert.ok(isSkin('era-golden') && !isSkin('era-nope') && !isSkin('golden'))
+  assert.ok(!skinUnlocked('era-arirang', { restored: 2 }) && skinUnlocked('era-arirang', { restored: 3 }))
+  assert.ok(!skinUnlocked('era-dw', { restored: 86, championPro: true }) && skinUnlocked('era-dw', { restored: 87 }))
+})
+
+test('era themes: the existing six styles and their rules are unchanged', () => {
+  assert.deepEqual(SKINS.map((s) => s.id), ['holo', 'bora', 'city', 'diary', 'gold', 'restored'])
+  const c = skinChoices({ restored: 16 })
+  assert.deepEqual(c.slice(0, 6).map((s) => [s.id, s.group, s.open]), [['holo', 'style', true], ['bora', 'style', true], ['city', 'style', true], ['diary', 'style', true], ['gold', 'style', false], ['restored', 'style', false]])
+  assert.equal(c.filter((s) => s.group === 'era' && s.open).length, 5)
+  assert.equal(c.length, 35)
+})
+
+test('era themes: the card_skin check accepts exactly the known ids', () => {
+  const sql = readFileSync(new URL('../../../migrations/20261209120000_rc_card_era_themes.sql', import.meta.url), 'utf8')
+  const ids = [...sql.matchAll(/'((?:era-)?[a-z0-9]+)'/g)].map((m) => m[1]).filter((x) => isSkin(x))
+  assert.deepEqual(new Set(ids), new Set([...SKINS, ...ERAS].map((s) => s.id)))
+})
+
+test('era themes: every id has CSS, and the stylesheet ships no images or fonts', () => {
+  const css = readFileSync(new URL('../../../../css/agent-card-eras.css', import.meta.url), 'utf8')
+  for (const e of ERAS) assert.ok(css.includes(`.ac-skin-${e.id} {`), `missing CSS for ${e.id}`)
+  const bare = css.replace(/url\("data:image\/svg\+xml,[^"]*"\)/g, '').replace(/\/\*[\s\S]*?\*\//g, '')
+  assert.ok(!/url\(/.test(bare), 'only inline SVG urls allowed')
+  assert.ok(!/@font-face|@import|@keyframes|animation\s*:|transition\s*:/.test(bare))
 })
 
 test('card_live: writes only on change or after 20 hours', () => {
