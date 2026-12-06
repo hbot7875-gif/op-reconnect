@@ -1937,9 +1937,18 @@ export async function canStartForTeam(supabase: SupabaseDB, content: any, agentN
     supabase.from('rc_players').select('mode').eq('agent_no', agentNo).maybeSingle(),
     activeLeave(supabase, agentNo),
   ])
-  if (!player || leave) return false
-  if ((rows || []).some((r: any) => r.status === 'active')) return false
-  const restored = new Set<string>((rows || []).filter((r: any) => r.status === 'restored').map((r: any) => r.district_id))
+  return startFitsTeam(content, districtId, goalId, rows || [], player, !!leave)
+}
+
+/** canStartForTeam's rule on rows already read: the invite path and the
+ *  bell (getMyInvites) decide "could start this district and join" the
+ *  same way. */
+function startFitsTeam(content: any, districtId: string, goalId: string, rows: any[], player: any, onLeave: boolean) {
+  const district = content?.districts?.find((d: any) => d.id === districtId)
+  if (!district || district.is_centerpiece) return false
+  if (!player || onLeave) return false
+  if (rows.some((r: any) => r.status === 'active')) return false
+  const restored = new Set<string>(rows.filter((r: any) => r.status === 'restored').map((r: any) => r.district_id))
   if (restored.has(districtId) || !openWards(content, restored).has(district.ward_id)) return false
   return (freezeGoals(content, player.mode, district)?.reconnect?.id || null) === goalId
 }
@@ -2856,24 +2865,59 @@ export async function getMyInvites(supabase: SupabaseDB, content: GameContent, a
   if (!rows.length) return { success: true, invites: [] }
 
   const missionIds = [...new Set(rows.map((r: any) => r.mission_id))]
-  const { data: missions } = await supabase.from('rc_reconnect_missions')
-    .select('id, district_id').in('id', missionIds)
-  const districtByMission = new Map((missions || []).map((m: any) => [m.id, m.district_id]))
+  const [{ data: missions }, { data: joinedRows }] = await Promise.all([
+    supabase.from('rc_reconnect_missions').select('id, district_id, goal_id, status, required_agents').in('id', missionIds),
+    supabase.from('rc_reconnect_participants').select('mission_id').in('mission_id', missionIds).eq('status', 'joined'),
+  ])
+  const joinedCount = new Map<string, number>()
+  for (const j of joinedRows || []) joinedCount.set(j.mission_id, (joinedCount.get(j.mission_id) || 0) + 1)
+  // Only invites Accept (respondReconnectInvite) would still take: the team
+  // is open with a free seat. A cancelled, expired, complete or full team's
+  // invite stops showing instead of staying a badge that can only fail.
+  const missionById = new Map<string, any>((missions || [])
+    .filter((m: any) => m.status === 'open' && (joinedCount.get(m.id) || 0) < (Number(m.required_agents) || 0))
+    .map((m: any) => [m.id, m]))
+  const live = rows.filter((r: any) => missionById.has(r.mission_id))
+  if (!live.length) return { success: true, invites: [] }
 
-  const inviterNos = [...new Set(rows.map((r: any) => r.invited_by))]
+  const inviterNos = [...new Set<string>(live.map((r: any) => String(r.invited_by)))]
   // Only read when there are invites to show: whether accepting needs a
-  // district start, and which districts' quests this agent already finished.
-  const districtIds = [...new Set([...districtByMission.values()])] as string[]
-  const [inviterIds, { data: active }, finished] = await Promise.all([
+  // district start, which districts' quests this agent already finished,
+  // and the goals' recruiting districts.
+  const districtIds = [...new Set(live.map((r: any) => missionById.get(r.mission_id).district_id))] as string[]
+  const goalIds = [...new Set(live.map((r: any) => missionById.get(r.mission_id).goal_id).filter(Boolean))] as string[]
+  const [inviterIds, { data: pdRows }, finished, { data: goals }] = await Promise.all([
     identityMap(supabase, inviterNos, { content }),
-    supabase.from('rc_player_districts').select('district_id').eq('agent_no', agentNo).eq('status', 'active').maybeSingle(),
+    supabase.from('rc_player_districts').select('district_id, status').eq('agent_no', agentNo),
     Promise.all(districtIds.map(async (d) => [d, (await finishedDistrictQuest(supabase, d, [agentNo])).size > 0] as const)),
+    goalIds.length ? supabase.from('rc_goals').select('id, config').in('id', goalIds) : Promise.resolve({ data: [] as any[] }),
   ])
   const done = new Set(finished.filter(([, f]) => f).map(([d]) => d))
+  const active = (pdRows || []).find((r: any) => r.status === 'active') || null
+  const helperFrom = new Map<string, string[]>((goals || []).map((g: any) => [g.id, g.config?.crossDistrictEligible || []]))
+  // Between districts: the same "could start it and join" rule the invite
+  // used (canStartForTeam), on rows read once for every invite.
+  let player: any = null
+  let onLeave = false
+  if (!active) {
+    const [{ data: p }, leave] = await Promise.all([
+      supabase.from('rc_players').select('mode').eq('agent_no', agentNo).maybeSingle(),
+      activeLeave(supabase, agentNo),
+    ])
+    player = p
+    onLeave = !!leave
+  }
+  const stillFits = (m: any) => {
+    if (!active) return startFitsTeam(content, m.district_id, m.goal_id, pdRows || [], player, onLeave)
+    // Busy elsewhere: only a quest that recruits from their district (as Accept checks).
+    const from = helperFrom.get(m.goal_id) || []
+    return active.district_id === m.district_id || from.includes(ANY_DISTRICT) || from.includes(active.district_id)
+  }
 
-  const invites = rows
+  const invites = live
+    .filter((r: any) => stillFits(missionById.get(r.mission_id)))
     .map((r: any) => {
-      const districtId = districtByMission.get(r.mission_id) || ''
+      const districtId = missionById.get(r.mission_id)?.district_id || ''
       const district = content.districts.find((d) => d.id === districtId)
       return {
         districtId,
