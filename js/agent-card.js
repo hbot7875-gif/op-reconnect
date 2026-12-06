@@ -19,6 +19,7 @@ import { socialLineHtml } from './social-line.js'
 import { isFramedArt } from './badge-frames.js'
 import { photoOnly, photoOnlyCached } from './badge-photo-only.js'
 import { districtPercent } from './district-progress.js'
+import { friendAct, friendErrText, forgetFriends } from './friends.js'
 import {
   BIO_MAX, SKINS, normalizeBio, bioProblem, BIO_PROBLEM_TEXT, REPORT_REASONS, cleanCardKey,
 } from '../supabase/functions/op-reconnect/lib/agent-card-rules.js'
@@ -53,7 +54,7 @@ const INVITE_ERRORS = {
   mission_complete: 'Your quest is already complete.',
   mission_expired: 'Your quest has ended.',
 }
-const inviteErrText = (code) => INVITE_ERRORS[code] || (String(code || '').startsWith('mission_') ? 'Your quest isn’t open for invites right now.' : errText(code))
+export const inviteErrText = (code) => INVITE_ERRORS[code] || (String(code || '').startsWith('mission_') ? 'Your quest isn’t open for invites right now.' : errText(code))
 
 /* ── Card markup ───────────────────────────────────────────────────────── */
 
@@ -72,7 +73,7 @@ function photoHtml(photo, { adjustable = false } = {}) {
 }
 
 function statusPill(card) {
-  if (card.between === true) return `<span class="ac-pill is-gold">${rcIcon('mapPin')}Between districts</span>`
+  if (card.between === true) return `<span class="ac-pill is-gold">${rcIcon('mapPin')}No active district</span>`
   return ''
 }
 
@@ -107,7 +108,7 @@ export function agentCardHtml(card, { adjustable = false } = {}) {
       <div><dt>Rank</dt><dd>${card.rank == null ? '—' : `#${esc(card.rank)}`}</dd></div>
       <div><dt>Streak</dt><dd>${card.streak == null ? '—' : `${esc(card.streak)}<small>d</small>`}</dd></div>
       <div><dt>Restored</dt><dd>${stat(card.restored)}</dd></div>
-      <div><dt>Mode</dt><dd class="ac-mode-v">${esc(MODE_LABEL[card.mode] || card.mode || '—')}</dd></div>
+      <div><dt>Mode</dt><dd class="ac-mode-v">${esc(MODE_LABEL[card.mode] || card.mode || '—').replace('/', '/<wbr>')}</dd></div>
     </dl>
     ${now}
     ${statusPill(card) ? `<footer class="ac-foot">${statusPill(card)}</footer>` : ''}
@@ -273,6 +274,7 @@ function paintOther(body, card) {
   const reported = card.relation?.reportedReasons || []
   const allReported = REPORT_REASONS.every((r) => reported.includes(r) || (r === 'bio' && !card.bio))
   body.innerHTML = `${agentCardHtml(card)}
+    ${friendHtml(card)}
     ${inviteHtml(card.invite)}
     <div class="ac-more">
       <button type="button" data-report ${allReported ? 'disabled' : ''}>${rcIcon('flag')}${allReported ? 'Reported' : 'Report'}</button>
@@ -289,6 +291,7 @@ function paintOther(body, card) {
       inv.innerHTML = `${rcIcon('check')}Invited`
     }
   }
+  wireFriend(body, card)
   const rep = body.querySelector('[data-report]')
   if (rep && !rep.disabled) rep.onclick = () => openReport(card)
   body.querySelector('[data-block]').onclick = () => confirmBlock(card)
@@ -302,13 +305,76 @@ function inviteHtml(invite) {
   const where = invite.districtName ? `<b>${esc(invite.districtName)}</b> ` : ''
   if (invite.state === 'busy') {
     return `<div class="ac-actions is-one"><button class="btn btn-ghost ac-act" type="button" disabled>${rcIcon('mapPin')}Restoring another district</button></div>
-      <p class="ac-note">They can join your ${where}quest once they’re between districts.</p>`
+      <p class="ac-note">They can join your ${where}quest once they have no active district.</p>`
   }
-  const note = invite.state === 'starts'
-    ? `They’re between districts, so accepting starts ${where || 'your district '}for them and seats them on your team.`
-    : `Invites them to your ${where}quest. They accept on their side.`
+  const note = `Invite this agent to your ${where}quest.`
   return `<div class="ac-actions is-one"><button class="btn btn-primary ac-act" type="button" data-invite>${rcIcon('handshake')}Invite to Quest</button></div>
     <p class="ac-note">${note}</p>`
+}
+
+/* ── Friends (Phase 2) ─────────────────────────────────────────────────── */
+
+/** The friend control above Invite to Quest: Add Friend, Request Sent,
+ *  an Accept / Decline box when they asked first, or Friends (tap to remove). */
+function friendHtml(card) {
+  const f = card.relation?.friend || 'none'
+  if (f === 'received') {
+    return `<div class="ac-req"><p>${esc(card.codename)} sent you a friend request.</p><div class="ac-actions">
+      <button class="btn btn-primary ac-act" type="button" data-friend="accept">${rcIcon('check')}Accept</button>
+      <button class="btn btn-ghost ac-act" type="button" data-friend="decline">${rcIcon('x')}Decline</button></div></div>`
+  }
+  const btn = f === 'friends' ? `<button class="btn btn-ghost ac-act is-friends" type="button" data-friend="remove-ask">${rcIcon('check')}Friends</button>`
+    : f === 'sent' ? `<button class="btn btn-ghost ac-act is-sent" type="button" disabled>${rcIcon('clock')}Request Sent</button>`
+      : `<button class="btn btn-ghost ac-act" type="button" data-friend="request">${rcIcon('userPlus')}Add Friend</button>`
+  return `<div class="ac-actions is-one ac-friend">${btn}</div>`
+}
+
+function wireFriend(body, card) {
+  const repaint = (state) => {
+    card.relation = { ...(card.relation || {}), friend: state }
+    const box = body.querySelector('.ac-friend, .ac-req')
+    if (!box) return
+    const tmp = document.createElement('div')
+    tmp.innerHTML = friendHtml(card)
+    box.replaceWith(tmp.firstElementChild)
+    wireFriend(body, card)
+  }
+  for (const b of body.querySelectorAll('[data-friend]')) {
+    b.onclick = async () => {
+      const action = b.dataset.friend
+      if (action === 'remove-ask') return confirmRemoveFriend(card, () => repaint('none'))
+      b.disabled = true
+      const res = await friendAct(card.cardKey, action)
+      if (!res?.success) {
+        toast(friendErrText(res?.error))
+        if (res?.state && res.state !== card.relation?.friend) repaint(res.state)
+        else b.disabled = false
+        return
+      }
+      if (res.state === 'friends') toast(`You and ${card.codename} are now friends`)
+      repaint(res.state)
+    }
+  }
+}
+
+function confirmRemoveFriend(card, done) {
+  const sheet = sheetShell()
+  sheet.setAttribute('aria-label', 'Remove friend')
+  sheet.querySelector('.ac-sheet-body').innerHTML = `<div class="eyebrow">Friends</div>
+    <p class="ac-note ac-confirm">Remove <b>${esc(card.codename)}</b> from your friends? They won't be notified, and you can add them again later.</p>
+    <div class="ac-actions"><button class="btn btn-ghost ac-act" type="button" data-cancel>Cancel</button><button class="btn btn-ghost ac-act is-danger" type="button" data-remove>Remove friend</button></div>`
+  const back = () => openAgentCard(card.cardKey)
+  sheet.querySelector('[data-cancel]').onclick = back
+  const rm = sheet.querySelector('[data-remove]')
+  rm.onclick = async () => {
+    rm.disabled = true
+    const res = await friendAct(card.cardKey, 'remove')
+    if (!res?.success) { toast(friendErrText(res?.error)); rm.disabled = false; return }
+    toast(`Removed ${card.codename} from your friends`)
+    done()
+    back()
+  }
+  showOverlay(sheet)
 }
 
 /* ── Report / block ────────────────────────────────────────────────────── */
@@ -357,6 +423,7 @@ function confirmBlock(card) {
     const res = await call('blockAgent', { agentNo: getAgentNo(), cardKey: card.cardKey }).catch(() => null)
     if (!res?.success) { toast(errText(res?.error)); e.target.disabled = false; return }
     hideOverlay()
+    forgetFriends()
     toast(`${card.codename} blocked`)
   }
 }
@@ -493,6 +560,13 @@ export async function openEditCard() {
 }
 
 /* ── Taps anywhere: [data-card] opens that agent's card ───────────────── */
+
+/** A teammate's name that opens their Agent Card (completed quests, so past
+ *  partners are easy to find and add as friends). Plain text without a key. */
+export function cardNameHtml(p) {
+  const name = esc(p?.codename || '')
+  return p?.cardKey ? `<button type="button" class="feed-who rc-who" data-card="${esc(p.cardKey)}">${name}</button>` : name
+}
 
 function cardTarget(e) {
   const t = e.target.closest('[data-card]')

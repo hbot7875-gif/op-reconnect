@@ -171,7 +171,8 @@ export function publicCardView({ player, board = null, place = null, levelName =
     district: showDistrict && district ? { name: district.name, ward: district.wardName || null, pct } : null,
     between: showDistrict ? !district : null,
     // Reasons this viewer already has open on this card (each can be sent once).
-    relation: { blockedByMe: !!relation.blockedByMe, reportedReasons: (relation.reportedReasons || []).filter((r) => REPORT_REASONS.includes(r)) },
+    relation: { blockedByMe: !!relation.blockedByMe, reportedReasons: (relation.reportedReasons || []).filter((r) => REPORT_REASONS.includes(r)),
+      friend: ['none', 'sent', 'received', 'friends'].includes(relation.friend) ? relation.friend : 'none' },
     invite: invite || null,
   }
 }
@@ -198,6 +199,8 @@ export const ANY_DISTRICT = '*'
 export function inviteAvailability(viewer, target) {
   const goal = viewer?.goal
   if (!viewer?.districtId || !goal || (goal.variant !== 'connect' && goal.variant !== 'invite')) return null
+  // Quest complete, or every seat on the caller's team taken: no invite.
+  if (viewer.closed === true) return null
   const pool = [viewer.districtId, ...((goal.config && goal.config.crossDistrictEligible) || [])]
   // An agent who hides what they're restoring is never hinted at (not
   // "between districts", not "somewhere else"): the tap decides.

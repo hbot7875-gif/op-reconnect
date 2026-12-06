@@ -32,6 +32,7 @@ import { el, esc, showOverlay, hideOverlay, getState, setState, toast } from './
 import { isFramedArt } from './badge-frames.js'
 import { photoOnlyCached } from './badge-photo-only.js'
 import { packAgentCard } from './agent-card.js'
+import { friendsSection } from './friends.js'
 import { getAgentNo } from './session.js'
 import { call } from './api.js'
 import { badgeDrawerSheet } from './badge-drawer.js'
@@ -414,6 +415,8 @@ export function renderResources(container, state) {
   const reconnectRow = packReconnectRow()
   if (reconnectRow) wrap.appendChild(reconnectRow)
   wrap.appendChild(packAgentCard(state, { onAdjust: adjustOwnPhoto }))
+  // Friends (Phase 2): counts now, the list only once it scrolls into view.
+  wrap.appendChild(friendsSection(state))
   wrap.appendChild(agentBag(state))
 
   // ── Merch — Backup Pass/Tickets now live in the case's front pocket

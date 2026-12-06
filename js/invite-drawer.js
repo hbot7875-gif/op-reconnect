@@ -37,9 +37,9 @@ function markSent(b) {
   b.innerHTML = `${rcIcon('check')}<span>Sent</span>`
 }
 
-function activity(c) {
+function activity(c, districtName = '') {
   if (c.online) return 'Online now'
-  if (c.startsHere) return 'Available to start this district'
+  if (c.startsHere) return districtName ? `Can start ${districtName}` : 'Can start this district'
   if (c.streamedDaysAgo != null) return streamedLabel(c.streamedDaysAgo)
   return 'Waiting for a partner'
 }
@@ -169,10 +169,22 @@ export function inviteDrawer({ d, res, mission, need, pending = [], preload = nu
     const pendingKeys = new Set(pending.map((p) => p.cardKey).filter(Boolean))
     const candidates = orderCandidates((res2.candidates || []).filter((c) => !pendingKeys.has(c.cardKey)))
     if (candidates.length) {
-      const wrap = node('div', 'rl-group')
-      wrap.appendChild(section('Available agents', candidates.length))
-      for (const c of candidates) wrap.appendChild(candidateRow(c))
-      body.appendChild(wrap)
+      // Friends (Phase 2) first, from the same eligible list: being a friend
+      // never makes anyone eligible, it only moves them up.
+      const friends = candidates.filter((c) => c.isFriend)
+      const others = candidates.filter((c) => !c.isFriend)
+      if (friends.length) {
+        const fw = node('div', 'rl-group')
+        fw.appendChild(section('Friends who can join', friends.length))
+        for (const c of friends) fw.appendChild(candidateRow(c))
+        body.appendChild(fw)
+      }
+      if (others.length) {
+        const wrap = node('div', 'rl-group')
+        wrap.appendChild(section('Available agents', others.length))
+        for (const c of others) wrap.appendChild(candidateRow(c))
+        body.appendChild(wrap)
+      }
     } else {
       body.appendChild(node('div', 'rl-inv-empty', `<span class="rl-empty-ic">${rcIcon('users')}</span><b>Nobody here can join right now</b><small>Share your link. Any ARMY who can play ${esc(d.name || 'here')} can join from it.</small>`))
     }
@@ -182,8 +194,9 @@ export function inviteDrawer({ d, res, mission, need, pending = [], preload = nu
 
   const candidateRow = (c) => {
     const row = node('div', `rl-inv-row${c.online ? ' is-online' : ''}`)
-    const sub = c.invitedYou ? 'Invited you' : esc(activity(c))
-    row.innerHTML = `<span class="rl-inv-av${c.online ? ' on' : ''}">${initial(c.codename)}</span><div><b>${esc(c.codename)}</b>${socialLineHtml(c.social, { codename: c.codename })}<span class="${c.online ? 'is-online' : ''}">${sub}</span></div>`
+    const sub = c.invitedYou ? 'Invited you' : esc(activity(c, d.name || ''))
+    const tag = c.isFriend ? `<span class="frd-tag">${rcIcon('users')}Friend</span>` : ''
+    row.innerHTML = `<span class="rl-inv-av${c.online ? ' on' : ''}">${initial(c.codename)}</span><div><b>${esc(c.codename)}${tag}</b>${socialLineHtml(c.social, { codename: c.codename })}<span class="${c.online ? 'is-online' : ''}">${sub}</span></div>`
     if (c.invitedYou) {
       const accept = pill('accept', 'Accept')
       accept.onclick = async () => {

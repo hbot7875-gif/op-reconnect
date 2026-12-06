@@ -10,6 +10,7 @@ import { call } from './api.js'
 import { getAgentNo } from './session.js'
 import { openProgressSheet } from './ui-hud.js'
 import { trackEngagement } from './engagement.js'
+import { cardNameHtml } from './agent-card.js'
 export { districtFraction } from './district-progress.js'
 
 /** One "stream this, n of m times" row — the whole game's core loop in a
@@ -371,7 +372,7 @@ export function renderBoard(board, d, opts = {}) {
       // saw — the data (reconnect.mission.participants) was always in the
       // response, just never read here.
       const others = (reconnect.mission?.participants || []).filter((p) => !p.isMe && p.status === 'joined')
-      const withWho = others.length ? `With ${others.map((p) => esc(p.codename)).join(' and ')}` : ''
+      const withWho = others.length ? `With ${others.map(cardNameHtml).join(' and ')}` : ''
       const doneCard = el('div', 'card goal-card')
       doneCard.appendChild(missionSection('handshake', 'ReConnect Quest', 1, 1))
       doneCard.appendChild(goalRow('🤝 ReConnect Quest', withWho, 1, 1, true))

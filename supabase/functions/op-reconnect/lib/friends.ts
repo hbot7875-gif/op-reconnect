@@ -1,0 +1,87 @@
+// Friends (Phase 2 of Agent Card · Friends · City Bulletin).
+//
+// Everything here runs only when an agent opens the Pack's Friends section,
+// pages through it, or taps a friend action. The bell needs nothing from
+// here: its counts are on the agent's own player row (friend_signal), which
+// the game poll already selects.
+//
+// Every friendship change is the SQL function rc_friend_action (mutual
+// acceptance, blocks, limits, cooldowns, one lock per pair). Clients name the
+// other agent by card key only; agent numbers never leave the server.
+import type { SupabaseDB, GameContent } from './config.ts'
+import { resolveEquippedBadges } from './badge-profile.ts'
+import { agentNoByCardKey } from './social-blocks.ts'
+import { cleanCardKey } from './agent-card-rules.js'
+import { activeQuest } from './agent-card.ts'
+import { friendView, requestView, cleanAction, cleanState, FRIENDS_PAGE } from './friends-rules.js'
+
+const agentOf = (p: any) => String(p?.agentNo || '').trim().toUpperCase()
+const fail = (error: string) => ({ success: false, error })
+
+/** Badge art for every row in one batched read (never per friend). */
+async function artFor(supabase: SupabaseDB, rows: any[]) {
+  const withBadge = rows.filter((r) => r.no && r.badgeId)
+  if (!withBadge.length) return new Map<string, any>()
+  return await resolveEquippedBadges(supabase, withBadge.map((r) => ({ agentNo: r.no, badgeId: r.badgeId }))).catch(() => new Map())
+}
+
+function namer(content: GameContent) {
+  const by = new Map<string, string>(content.districts.map((d: any) => [d.id, d.name]))
+  return (id: string) => by.get(id) || null
+}
+
+/** The Friends section: first load (friends page 1, requests, sent, counts,
+ *  and the order of everyone after page 1 as card keys) or, with
+ *  params.keys, the next batch of friends by those keys — so the order stays
+ *  as it was when the section opened and nobody is skipped. */
+export async function getFriends(supabase: SupabaseDB, content: GameContent, params: any) {
+  const me = agentOf(params)
+  const keys = Array.isArray(params.keys)
+    ? [...new Set(params.keys.slice(0, FRIENDS_PAGE).map((k: unknown) => cleanCardKey(k)).filter(Boolean))] as string[]
+    : null
+  const more = keys !== null
+  if (more && !keys.length) return { success: true, more: true, friends: [] }
+  const [res, quest] = await Promise.all([
+    more
+      ? supabase.rpc('rc_friends_by_keys', { p_me: me, p_keys: keys })
+      : supabase.rpc('rc_friends_view', { p_me: me, p_limit: FRIENDS_PAGE }),
+    activeQuest(supabase, me).catch(() => null),
+  ])
+  if (res.error) return fail('friends_unavailable')
+  const data: any = res.data || {}
+  const friends: any[] = more ? (Array.isArray(data) ? data : []) : (data.friends || [])
+  const received: any[] = more ? [] : (data.received || [])
+  const sent: any[] = more ? [] : (data.sent || [])
+  const art = await artFor(supabase, [...friends, ...received, ...sent])
+  const districtName = namer(content)
+  const out: any = {
+    success: true,
+    more,
+    friends: friends.map((r) => friendView(r, { art: art.get(r.no), districtName, viewerQuest: quest })),
+  }
+  if (!more) {
+    out.total = Number(data.total) || 0
+    // Card keys only (public ids), at most 300.
+    out.order = (Array.isArray(data.order) ? data.order : []).map((k: unknown) => cleanCardKey(k)).filter(Boolean)
+    out.received = received.map((r) => requestView(r, art.get(r.no)))
+    out.sent = sent.map((r) => requestView(r, art.get(r.no)))
+    // The Pack's quest strip: only while the caller's team quest has room.
+    const team = quest?.goal?.variant === 'connect' || quest?.goal?.variant === 'invite'
+    out.quest = quest && team && !quest.closed ? { districtName: districtName(quest.districtId), spots: quest.spots ?? null } : null
+  }
+  return out
+}
+
+/** Add / accept / decline / cancel / remove, by card key. Returns the
+ *  caller's new relation with that agent (none | sent | received | friends). */
+export async function friendAction(supabase: SupabaseDB, params: any) {
+  const me = agentOf(params)
+  const action = cleanAction(params.action)
+  if (!action) return fail('bad_action')
+  const other = await agentNoByCardKey(supabase, params.cardKey)
+  if (!other || other === me) return fail('not_found')
+  const { data, error } = await supabase.rpc('rc_friend_action', { p_me: me, p_other: other, p_action: action })
+  if (error) return fail('friend_failed')
+  const r: any = data || {}
+  return r.ok ? { success: true, state: cleanState(r.state) } : { success: false, error: String(r.error || 'friend_failed'), state: cleanState(r.state) }
+}

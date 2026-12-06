@@ -53,10 +53,38 @@ function districtOf(content: GameContent, districtId: string | null) {
 
 /** The viewer's active district and only the team-quest part of its frozen
  *  goals (goals->reconnect), in the one row the card already reads. */
-async function activeQuest(supabase: SupabaseDB, agentNo: string): Promise<{ districtId: string, goal: any } | null> {
+export async function activeQuest(supabase: SupabaseDB, agentNo: string): Promise<{ districtId: string, goal: any, closed?: boolean, spots?: number | null } | null> {
   const { data } = await supabase.from('rc_player_districts').select('district_id, reconnect:goals->reconnect')
     .eq('agent_no', agentNo).eq('status', 'active').limit(1).maybeSingle()
-  return data?.district_id ? { districtId: data.district_id as string, goal: (data as any).reconnect || null } : null
+  if (!data?.district_id) return null
+  const q = { districtId: data.district_id as string, goal: (data as any).reconnect || null }
+  const v = q.goal?.variant
+  if (v !== 'connect' && v !== 'invite') return q
+  // Nothing to invite to once the caller's quest here is complete or their
+  // team has every seat filled: Invite to Quest (card and Friends) is hidden.
+  // The tap still runs every real rule; this only stops offering it.
+  const seats = await questSeats(supabase, agentNo, q.districtId).catch(() => ({ closed: false, spots: null }))
+  return { ...q, ...seats }
+}
+
+/** closed: the caller's team here is complete, or open with no free seat.
+ *  spots: free seats on their open team (null before they have one). Two
+ *  small indexed reads (their joined seats, then that team's joined count). */
+async function questSeats(supabase: SupabaseDB, agentNo: string, districtId: string): Promise<{ closed: boolean, spots: number | null }> {
+  const { data: rows } = await supabase.from('rc_reconnect_participants')
+    .select('mission_id, mission:rc_reconnect_missions!inner(status, district_id, required_agents)')
+    .eq('agent_no', agentNo).eq('status', 'joined').eq('mission.district_id', districtId)
+    .in('mission.status', ['open', 'complete'])
+  const mine = (rows || []) as any[]
+  if (mine.some((r) => r.mission?.status === 'complete')) return { closed: true, spots: 0 }
+  const open = mine.find((r) => r.mission?.status === 'open')
+  if (!open) return { closed: false, spots: null }
+  const need = Number(open.mission.required_agents) || 0
+  if (!need) return { closed: false, spots: null }
+  const { count } = await supabase.from('rc_reconnect_participants').select('agent_no', { count: 'exact', head: true })
+    .eq('mission_id', open.mission_id).eq('status', 'joined')
+  const spots = Math.max(0, need - (count || 0))
+  return { closed: spots === 0, spots }
 }
 
 async function activeDistrictId(supabase: SupabaseDB, agentNo: string): Promise<string | null> {
@@ -122,7 +150,7 @@ export async function getAgentCard(supabase: SupabaseDB, content: GameContent, p
     return { success: true, card: { cardKey: player.card_key, serial: cardSerial(player.card_key), codename: player.codename, blocked: true } }
   }
 
-  const [districtId, favMap, reportedReasons, unlocks] = await Promise.all([
+  const [districtId, favMap, reportedReasons, unlocks, friend] = await Promise.all([
     activeDistrictId(supabase, target),
     player.card_fav_badge
       ? resolveEquippedBadges(supabase, [{ agentNo: target, badgeId: player.card_fav_badge }]).catch(() => new Map())
@@ -135,6 +163,9 @@ export async function getAgentCard(supabase: SupabaseDB, content: GameContent, p
           .filter((x: any) => x.reason !== 'bio' || x.bio_snapshot === player.card_bio)
           .map((x: any) => x.reason as string)),
     isSelf ? unlocksFor(supabase, target) : Promise.resolve(null),
+    // Friends (Phase 2): one indexed call in the same wave, no extra round trip.
+    isSelf ? Promise.resolve('none')
+      : Promise.resolve(supabase.rpc('rc_friend_state', { p_me: viewer, p_other: target })).then((r: any) => (r?.error ? 'none' : String(r?.data || 'none'))).catch(() => 'none'),
   ])
   const invite = isSelf ? null : inviteOption(content, viewerQuest, districtId, player.card_show_district !== false)
 
@@ -146,7 +177,7 @@ export async function getAgentCard(supabase: SupabaseDB, content: GameContent, p
     levelName: board.row ? (levelFor(content, xp).name || '') : '',
     district: districtOf(content, districtId),
     favBadge: favMap.get(target) || null,
-    relation: { reportedReasons },
+    relation: { reportedReasons, friend },
     invite,
   })
   if (isSelf) {

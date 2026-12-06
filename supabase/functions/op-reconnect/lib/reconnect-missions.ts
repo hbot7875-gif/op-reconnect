@@ -34,7 +34,7 @@
 // district's own reward, same as any other goal here.
 
 import { cardField, identityMap, socialField } from './social-identity.ts'
-import { blockedBetween, blockedSet, agentNoByCardKey } from './social-blocks.ts'
+import { blockedBetween, blockedSet, agentNoByCardKey, friendNos } from './social-blocks.ts'
 import type { SupabaseDB, GameContent } from './config.ts'
 import { restorationDays } from './config.ts'
 import type { FrozenReconnectGoal } from './districts.ts'
@@ -2123,8 +2123,14 @@ export async function getInviteCandidates(supabase: SupabaseDB, content: GameCon
   // Blocked either way (Agent Card): never offered. Read only here, when the
   // drawer opens — never on the game poll's match-alert check.
   if (candidates.length) {
-    const blocked = await blockedSet(supabase, agentNo).catch(() => new Set<string>())
+    // Friends (Phase 2) are tagged so the drawer can list them first; read
+    // alongside the block list, so no extra round trip.
+    const [blocked, friends] = await Promise.all([
+      blockedSet(supabase, agentNo).catch(() => new Set<string>()),
+      friendNos(supabase, agentNo).catch(() => new Set<string>()),
+    ])
     if (blocked.size) candidates = candidates.filter((c: any) => !blocked.has(c.agentNo))
+    if (friends.size) candidates = candidates.map((c: any) => (friends.has(c.agentNo) ? { ...c, isFriend: true } : c))
   }
   // Home Base takes helpers from any district. Tag them, so the "also
   // waiting" card only suggests agents sitting alone at Home Base itself.

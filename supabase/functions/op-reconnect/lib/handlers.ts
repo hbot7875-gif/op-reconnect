@@ -752,6 +752,11 @@ async function buildStateInner(supabase: SupabaseDB, content: GameContent, agent
         skin: player.card_skin || 'holo',
         showDistrict: player.card_show_district !== false,
       },
+      // Friends (Phase 2): counts for the bell and the Pack header, kept on
+      // this same row by rc_friend_action — no extra read. {f friends, r
+      // requests waiting, rAt latest, s sent, acc recent accepts [{k card
+      // key, c codename, at}]}: never an agent number.
+      friendSignal: player.friend_signal || null,
       // BOTZ redesign Phase 2 — see charge-economy.ts / magic-shop.ts.
       chargeCells: walletCells,
       wings: player.wings || 0,

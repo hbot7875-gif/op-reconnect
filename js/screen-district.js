@@ -6,6 +6,8 @@
 
 import { socialLineHtml } from './social-line.js'
 import { el, esc, setState, getState, toast, unlockAfter, showOverlay, hideOverlay } from './state.js'
+import { cardNameHtml } from './agent-card.js'
+import { takeInviteDrawer } from './invite-intent.js'
 import { call } from './api.js'
 import { questExitRow } from './quest-skip.js'
 import { getAgentNo } from './session.js'
@@ -1124,7 +1126,7 @@ function paintMissionPanel(box, d, res) {
     // invite anyone but it's completed"). Saying who they teamed up with
     // makes the other half of the flow visible after the fact.
     const others = (m.participants || []).filter((p) => !p.isMe && p.status === 'joined')
-    const withWho = others.length ? ` with ${others.map((p) => esc(p.codename)).join(' and ')}` : ''
+    const withWho = others.length ? ` with ${others.map(cardNameHtml).join(' and ')}` : ''
     const missionBody = m.sharedTrack
       ? `Team up and take ${esc(m.sharedTrack.label)} to ${m.sharedTrack.target} combined plays.${m.warOfCards ? ' Then everyone plays one game of War of Cards.' : ''}`
       : m.checklist
@@ -1135,7 +1137,7 @@ function paintMissionPanel(box, d, res) {
             ? `All ${m.requiredAgents} of you completed ${m.eraCards.perMember} different Era Cards.`
             : 'Complete this district ReConnect Quest together.'
     box.appendChild(reconnectMissionBlock(d.reconnect?.label || 'ReConnect Quest', missionBody))
-    box.appendChild(reconnectTeamBlock(`${esc(m.participants.filter((p) => p.status === 'joined').map((p) => p.isMe ? 'You' : p.codename).join(' + ') || 'Team complete')}`))
+    box.appendChild(reconnectTeamBlock(m.participants.filter((p) => p.status === 'joined').map((p) => (p.isMe ? 'You' : cardNameHtml(p))).join(' + ') || 'Team complete'))
     const completeScoreline = el('section', 'reconnect-coop-progress reconnect-complete-progress')
     const joinedCount = m.participants.filter((p) => p.status === 'joined').length
     const completeScores = el('div', 'reconnect-scoreline')
@@ -1688,7 +1690,10 @@ function paintMissionPanel(box, d, res) {
         onChanged: (o) => { if (!o?.quiet) refresh(); else setTimeout(refresh, 600) },
       })
       findBtn.onclick = openPicker
+      // From the Pack's Friends strip (Invite friends): open once the list is in.
+      const fromFriends = takeInviteDrawer(d.id)
       call('getInviteCandidates', { agentNo: me, districtId: d.id }).then((res2) => {
+        if (fromFriends && findBtn.isConnected) { if (res2?.success) loaded = res2; openPicker() }
         if (!findBtn.isConnected || !res2?.success) return
         loaded = res2
         const n = res2.candidates?.length || 0

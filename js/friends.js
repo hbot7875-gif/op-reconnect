@@ -1,0 +1,311 @@
+// Friends (Phase 2 of Agent Card · Friends · City Bulletin).
+//
+// The Pack's Friends section, right under the Agent Card, plus the small
+// pieces the Agent Card and the bell share. Nothing here polls: the header
+// counts and the bell come from the agent's own player row on the game poll
+// (state.player.friendSignal); the list itself is one call (getFriends), made
+// only when the section scrolls into view, then 30 more at a time. Rows open
+// that agent's card through agent-card.js's [data-card] taps. Other agents
+// are named by card key only.
+import { el, esc, getState, toast } from './state.js'
+import { call } from './api.js'
+import { getAgentNo } from './session.js'
+import { rcIcon } from './reconnect-icons.js'
+import { isFramedArt } from './badge-frames.js'
+import { photoOnly, photoOnlyCached } from './badge-photo-only.js'
+import { goDistrict, goResources } from './router.js'
+import { wantInviteDrawer } from './invite-intent.js'
+import { inviteErrText } from './agent-card.js'
+
+/* ── Shared: actions, errors, the poll's counts ────────────────────────── */
+
+const FRIEND_ERRORS = {
+  not_available: 'This agent card isn’t available.',
+  not_found: 'This agent card isn’t available.',
+  resend_later: 'You can resend a request after 7 days if it was cancelled or declined.',
+  too_many_friends: 'You’ve reached 300 friends. Remove someone to add more.',
+  their_list_full: 'Their friends list is full.',
+  too_many_pending: 'You have 50 requests waiting. Cancel some to send more.',
+  too_many_today: 'You’ve sent 20 friend requests today. Try again tomorrow.',
+  no_request: 'That request isn’t there any more.',
+}
+export const friendErrText = (code) => FRIEND_ERRORS[code] || 'Something went wrong. Try again.'
+
+/** request | accept | decline | cancel | remove, by card key. Tells any open
+ *  Friends section to refresh. Returns the server's answer. */
+export async function friendAct(cardKey, action) {
+  const res = await call('friendAction', { agentNo: getAgentNo(), cardKey, action }).catch(() => null)
+  if (res?.success) {
+    cache = null
+    window.dispatchEvent(new CustomEvent('rc:friends-changed', { detail: { cardKey, state: res.state } }))
+  }
+  return res
+}
+
+/** Something outside Friends changed them (a block removes the friendship
+ *  and requests server-side): drop the cached lists and refresh an open
+ *  section. */
+export function forgetFriends() {
+  cache = null
+  window.dispatchEvent(new CustomEvent('rc:friends-changed', { detail: {} }))
+}
+
+const WEEK = 7 * 86400000
+export function friendSignal(state) {
+  const s = state?.player?.friendSignal || {}
+  const acc = (Array.isArray(s.acc) ? s.acc : []).filter((a) => a?.k && Date.now() - Date.parse(a.at) < WEEK)
+  return { f: Number(s.f) || 0, r: Number(s.r) || 0, rAt: s.rAt || null, s: Number(s.s) || 0, acc }
+}
+
+/* Bell "seen" marks live on this device, like ARMY Connect's. */
+const REQ_SEEN = 'rc_friend_req_seen:'
+const ACC_SEEN = 'rc_friend_acc_seen:'
+const seenAt = (k) => { try { return localStorage.getItem(k + getAgentNo()) } catch { return null } }
+const markSeen = (k, at) => { try { if (at) localStorage.setItem(k + getAgentNo(), at) } catch { /* no storage */ } }
+
+/** Friend requests waiting that the bell hasn't shown yet: all of them once
+ *  a newer one arrives, otherwise none. */
+export function unseenFriendRequests(state) {
+  const s = friendSignal(state)
+  if (!s.r || !s.rAt) return 0
+  const seen = seenAt(REQ_SEEN)
+  return !seen || Date.parse(s.rAt) > Date.parse(seen) ? s.r : 0
+}
+/** Accepted requests (last 7 days) not yet seen: [{ k card key, c codename, at }]. */
+export function unseenFriendAccepts(state) {
+  const seen = Date.parse(seenAt(ACC_SEEN) || '') || 0
+  return friendSignal(state).acc.filter((a) => Date.parse(a.at) > seen)
+}
+export function markFriendRequestsSeen(state) { markSeen(REQ_SEEN, friendSignal(state).rAt) }
+export function markFriendAcceptsSeen(state) {
+  const latest = friendSignal(state).acc.map((a) => a.at).sort().pop()
+  markSeen(ACC_SEEN, latest)
+}
+
+/** "Purple Ocean", "Purple Ocean and Dynamite", "Purple Ocean and 2 others". */
+export function namesLine(names) {
+  if (names.length <= 1) return names[0] || ''
+  if (names.length === 2) return `${names[0]} and ${names[1]}`
+  return `${names[0]} and ${names.length - 1} others`
+}
+
+/* ── Pack section ──────────────────────────────────────────────────────── */
+
+const BATCH = 30 // friends per Show more
+let cache = null // { at, sig, data, tab } for this page life
+let wantTab = null // set by the bell's View requests
+
+/** The bell's View requests: open the Pack on the Requests tab. */
+export function openFriendRequests() {
+  wantTab = 'requests'
+  goResources()
+  setTimeout(() => document.querySelector('.frd-sec')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 350)
+}
+
+const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
+function headCount(s) {
+  return `${plural(s.f, 'friend')}${s.r ? ` · ${plural(s.r, 'request')}` : ''}`
+}
+
+function ago(at) {
+  const ms = Date.now() - Date.parse(at || '')
+  if (!Number.isFinite(ms)) return ''
+  const h = Math.floor(ms / 3600000)
+  if (h < 1) return 'just now'
+  if (h < 24) return `${h}h ago`
+  const d = Math.floor(h / 24)
+  return d === 1 ? 'yesterday' : `${d}d ago`
+}
+const age = (at) => {
+  const d = Math.floor((Date.now() - Date.parse(at || '')) / 86400000)
+  return Number.isFinite(d) ? (d < 1 ? 'today' : `${d}d`) : ''
+}
+
+function avatar(row) {
+  const p = row.photo
+  const initial = esc([...(row.codename || '?')][0] || '?').toUpperCase()
+  if (!p?.artworkUrl) return `<span class="frd-av" aria-hidden="true">${initial}</span>`
+  const frame = isFramedArt(p.artFrame) ? p.artFrame : null
+  const src = frame ? (photoOnlyCached(p.artworkUrl, frame) || p.artworkUrl) : p.artworkUrl
+  const c = p.crop || {}
+  const n = (v, d) => (Number.isFinite(Number(v)) && v !== null && v !== '' ? Number(v) : d)
+  const style = frame && src === p.artworkUrl ? '' : ` style="object-position:${n(c.x, 50)}% ${n(c.y, 50)}%;transform:scale(${n(c.zoom, 1)})"`
+  return `<span class="frd-av" aria-hidden="true"><img src="${esc(src)}" alt="" loading="lazy"${style}${frame && src === p.artworkUrl ? ` data-frame="${esc(frame)}" data-full="${esc(p.artworkUrl)}" data-crop='${esc(JSON.stringify(c))}'` : ''}></span>`
+}
+/** Polaroid art: swap in the cut photo once it's ready (as the card does). */
+function settleAvatars(root) {
+  for (const img of root.querySelectorAll('.frd-av img[data-frame]')) {
+    const frame = img.dataset.frame
+    if (!frame) continue
+    img.dataset.frame = ''
+    photoOnly(img.dataset.full, frame).then((src) => {
+      if (!src || !img.isConnected) return
+      let c = {}
+      try { c = JSON.parse(img.dataset.crop || '{}') } catch { /* default crop */ }
+      img.src = src
+      img.style.objectPosition = `${c.x ?? 50}% ${c.y ?? 50}%`
+      img.style.transform = `scale(${c.zoom ?? 1})`
+    })
+  }
+}
+
+function whereHtml(f) {
+  if (f.hidden) return '<span class="frd-where is-private"><span>District hidden</span></span>'
+  if (!f.district) return '<span class="frd-where is-between"><span>No active district</span></span>'
+  const pct = f.district.pct
+  return `<span class="frd-where"><span>${esc(f.district.name)}</span>${pct != null ? `<b>${pct}%</b>` : ''}</span>${pct != null ? `<span class="frd-bar"><i style="width:${pct}%"></i></span>` : ''}`
+}
+
+const rowAttrs = (r) => `data-card="${esc(r.cardKey)}" role="button" tabindex="0" aria-label="Open ${esc(r.codename)}'s Agent Card"`
+const canInvite = (f) => f.invite === 'ready' || f.invite === 'starts'
+
+function friendRow(f) {
+  const act = canInvite(f)
+    ? `<button type="button" class="rl-act is-invite" data-inv="${esc(f.cardKey)}">${rcIcon('handshake')}<span>Invite</span></button>`
+    : rcIcon('chevronDown').replace('class="rl-i', 'class="rl-i frd-go')
+  return `<div class="frd-row" ${rowAttrs(f)}>${avatar(f)}<span class="frd-mid"><span class="frd-name">${esc(f.codename)}</span>${whereHtml(f)}</span>${act}</div>`
+}
+function requestRow(r) {
+  return `<div class="frd-row" ${rowAttrs(r)}>${avatar(r)}<span class="frd-mid"><span class="frd-name">${esc(r.codename)}</span><span class="frd-where"><span>Sent ${esc(ago(r.at))}</span></span></span>
+    <span class="frd-pair"><button type="button" class="rl-act is-accept" data-accept="${esc(r.cardKey)}"><span>Accept</span></button><button type="button" class="rl-act is-x" data-decline="${esc(r.cardKey)}" aria-label="Decline ${esc(r.codename)}'s request">${rcIcon('x')}</button></span></div>`
+}
+function sentRow(r) {
+  return `<div class="frd-row" ${rowAttrs(r)}>${avatar(r)}<span class="frd-mid"><span class="frd-name">${esc(r.codename)}</span><span class="frd-where is-between"><span>Pending · ${esc(age(r.at))}</span></span></span>
+    <button type="button" class="rl-act is-quiet" data-cancel="${esc(r.cardKey)}"><span>Cancel</span></button></div>`
+}
+
+/** The section element for renderResources. Header now; list when seen. */
+export function friendsSection(state) {
+  const sec = el('section', 'frd-sec')
+  sec.setAttribute('aria-label', 'Friends')
+  const sig = friendSignal(state)
+  const sigKey = `${sig.f}|${sig.r}|${sig.s}`
+  const head = `<div class="frd-head"><span class="ps-title">${rcIcon('users')}Friends</span><span class="ps-count">${esc(headCount(sig))}</span></div>`
+  if (!sig.f && !sig.r && !sig.s) {
+    sec.innerHTML = `${head}<div class="frd-empty"><b>Find friends to restore with</b><small>Open an agent's card and tap <b>Add Friend</b>. Once they accept, you can easily find them and invite them to quests.</small></div>`
+    return sec
+  }
+  let tab = wantTab || cache?.tab || (sig.r && !sig.f ? 'requests' : 'friends')
+  wantTab = null
+  let data = cache && cache.sig === sigKey && Date.now() - cache.at < 5 * 60000 ? cache.data : null
+  const counts = () => ({
+    friends: data ? data.total : sig.f,
+    requests: data ? data.received.length : sig.r,
+    sent: data ? data.sent.length : sig.s,
+  })
+
+  const paint = () => {
+    const c = counts()
+    const t = (k, label) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${tab === k}">${label}<i class="${k === 'requests' && c.requests ? 'is-new' : ''}">${c[k]}</i></button>`
+    let body
+    if (!data) body = '<div class="frd-list" aria-busy="true"><div class="frd-skel"></div><div class="frd-skel"></div><div class="frd-skel"></div></div>'
+    else if (data.error) body = `<div class="frd-empty"><b>Couldn’t load your friends</b><small><button type="button" class="rl-link" data-retry>Try again</button></small></div>`
+    else if (tab === 'requests') {
+      body = data.received.length ? `<div class="frd-list">${data.received.map(requestRow).join('')}</div>`
+        : '<div class="frd-empty"><small>No friend requests right now.</small></div>'
+    } else if (tab === 'sent') {
+      body = `${data.sent.length ? `<div class="frd-list">${data.sent.map(sentRow).join('')}</div>` : '<div class="frd-empty"><small>No pending requests.</small></div>'}
+        <p class="frd-limit">You can resend a request after 7 days if it was cancelled or declined.</p>`
+    } else if (!data.friends.length) {
+      body = `<div class="frd-empty"><b>Find friends to restore with</b><small>Open an agent's card and tap <b>Add Friend</b>. Once they accept, you can easily find them and invite them to quests.</small></div>`
+    } else {
+      const q = data.quest
+      const joinable = data.friends.filter(canInvite).length
+      const strip = q && joinable
+        ? `<div class="frd-quest"><div><b>Your ${esc(q.districtName || '')} quest${q.spots ? ` · ${plural(q.spots, 'spot')} open` : ''}</b><small>${plural(joinable, 'friend')} can join now</small></div><button type="button" class="rl-act is-accept" data-invite-friends>${rcIcon('userPlus')}<span>Invite friends</span></button></div>`
+        : ''
+      const more = pendingKeys().length ? `<button type="button" class="frd-more" data-more>Show more</button>` : ''
+      body = `${strip}<div class="frd-list">${data.friends.map(friendRow).join('')}${more}</div>`
+    }
+    sec.innerHTML = `${head}<div class="frd-tabs" role="tablist" aria-label="Friends lists">${t('friends', 'Friends')}${t('requests', 'Requests')}${t('sent', 'Sent')}</div>${body}`
+    settleAvatars(sec)
+  }
+
+  const save = () => { cache = { at: Date.now(), sig: sigKey, data, tab } }
+  const load = async () => {
+    const res = await call('getFriends', { agentNo: getAgentNo() }).catch(() => null)
+    data = res?.success ? { ...res, friends: res.friends || [], received: res.received || [], sent: res.sent || [] } : { error: true }
+    if (!data.error) save()
+    if (sec.isConnected) paint()
+  }
+  // Later batches by card key, in the order the section opened with (the
+  // server's `order`): friends who open the app meanwhile don't move.
+  const pendingKeys = () => {
+    const have = new Set(data.friends.map((f) => f.cardKey))
+    return (data.order || []).filter((k) => !have.has(k))
+  }
+  const loadMore = async (btn) => {
+    const keys = pendingKeys().slice(0, BATCH)
+    if (!keys.length) return
+    btn.disabled = true
+    btn.textContent = 'Loading…'
+    const res = await call('getFriends', { agentNo: getAgentNo(), keys }).catch(() => null)
+    if (!res?.success) { btn.disabled = false; btn.textContent = 'Show more'; toast('Couldn’t load more friends. Try again.'); return }
+    const have = new Set(data.friends.map((f) => f.cardKey))
+    data.friends = data.friends.concat((res.friends || []).filter((f) => !have.has(f.cardKey)))
+    // Anyone no longer a friend (removed meanwhile) just drops out of the order.
+    const back = new Set((res.friends || []).map((f) => f.cardKey))
+    data.order = (data.order || []).filter((k) => !keys.includes(k) || back.has(k))
+    save()
+    paint()
+  }
+
+  // Buttons inside a row act; the row itself opens the card (agent-card.js).
+  sec.addEventListener('click', async (e) => {
+    const b = e.target.closest('button')
+    if (!b || !sec.contains(b)) return
+    if (b.dataset.tab) { tab = b.dataset.tab; if (data) save(); paint(); return }
+    if (b.hasAttribute('data-retry')) { data = null; paint(); load(); return }
+    if (b.hasAttribute('data-more')) return loadMore(b)
+    if (b.hasAttribute('data-invite-friends')) {
+      const d = getState()?.activeDistrict
+      if (!d?.id) return
+      wantInviteDrawer(d.id)
+      goDistrict(d.wardId, d.id)
+      return
+    }
+    const key = b.dataset.inv || b.dataset.accept || b.dataset.decline || b.dataset.cancel
+    if (!key) return
+    b.disabled = true
+    if (b.dataset.inv) {
+      const res = await call('inviteByCard', { agentNo: getAgentNo(), cardKey: key }).catch(() => null)
+      if (!res?.success) { toast(inviteErrText(res?.error)); b.disabled = false; return }
+      toast(`Invited ${res.inviteeCodename || ''}`.trim())
+      b.innerHTML = `${rcIcon('check')}<span>Invited</span>`
+      return
+    }
+    const action = b.dataset.accept ? 'accept' : b.dataset.decline ? 'decline' : 'cancel'
+    const res = await friendAct(key, action)
+    if (!res?.success) { toast(friendErrText(res?.error)); b.disabled = false; return }
+    if (action === 'accept') toast('You’re now friends')
+    // friendAct cleared the cache; reload this section's lists in place.
+    data = null
+    paint()
+    load()
+  })
+
+  paint()
+  if (data) return sec
+  // Load only once the section is actually on screen.
+  const io = typeof IntersectionObserver === 'function'
+    ? new IntersectionObserver((entries) => {
+      if (!entries.some((x) => x.isIntersecting)) return
+      io.disconnect()
+      load()
+    }, { rootMargin: '120px' })
+    : null
+  if (io) requestAnimationFrame(() => (sec.isConnected ? io.observe(sec) : load()))
+  else load()
+  return sec
+}
+
+// A friend action elsewhere (the Agent Card) refreshes an open section.
+if (typeof window !== 'undefined' && !window.__friendsChanged) {
+  window.__friendsChanged = true
+  window.addEventListener('rc:friends-changed', () => {
+    const old = document.querySelector('.frd-sec')
+    if (!old) return
+    const fresh = friendsSection(getState())
+    old.replaceWith(fresh)
+  })
+}

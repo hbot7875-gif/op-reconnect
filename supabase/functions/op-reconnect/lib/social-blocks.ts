@@ -40,3 +40,12 @@ export async function agentNoByCardKey(sb: SupabaseDB, cardKey: unknown): Promis
   const { data } = await sb.from('rc_players').select('agent_no').eq('card_key', key).maybeSingle()
   return (data?.agent_no as string) || null
 }
+
+/** Agent numbers of an agent's friends (Friends, Phase 2), for tagging the
+ *  Find teammates list. One primary-key range read, only when that drawer
+ *  opens; never sent to the client (the drawer gets isFriend flags). */
+export async function friendNos(sb: SupabaseDB, agentNo: string): Promise<Set<string>> {
+  const { data, error } = await sb.from('rc_friends').select('friend_no').eq('agent_no', agentNo).limit(400)
+  if (error) return new Set()
+  return new Set((data || []).map((r: any) => r.friend_no as string))
+}

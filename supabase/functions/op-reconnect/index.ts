@@ -51,6 +51,7 @@ import {
   getAgentCard, saveAgentCard, reportAgentCard, inviteByCard, blockAgent, unblockAgent, listBlockedAgents,
   adminCardReports, adminModerateCard,
 } from './lib/agent-card.ts'
+import { getFriends, friendAction } from './lib/friends.ts'
 import {
   isBadgeEditor, amIBadgeEditor, getBadgeVault, addBadgeArt, setBadgeArtActive,
   deleteBadgeArt, undoBadgeArtUpload,
@@ -251,6 +252,9 @@ const ROUTES: Record<string, Route> = {
   blockAgent: { auth: 'agent', handler: (sb, p) => blockAgent(sb, p) },
   unblockAgent: { auth: 'agent', handler: (sb, p) => unblockAgent(sb, p) },
   listBlockedAgents: { auth: 'agent', handler: (sb, p) => listBlockedAgents(sb, p) },
+  // Friends (lib/friends.ts): loaded only when the Pack's Friends section is shown.
+  getFriends: { auth: 'agent', handler: async (sb, p) => getFriends(sb, await loadContent(sb), p) },
+  friendAction: { auth: 'agent', handler: (sb, p) => friendAction(sb, p) },
 
   // ── Badge Vault (badge-admin.html) ──
   amIBadgeEditor:   { auth: 'agent', handler: (sb, p) => amIBadgeEditor(sb, p) },

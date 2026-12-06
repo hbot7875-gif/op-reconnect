@@ -36,6 +36,8 @@ import { openHelp, openHelpInbox } from './help.js'
 import { paintHelpFab } from './help-fab.js'
 import { photoOnly, photoOnlyCached } from './badge-photo-only.js'
 import { hasMoonReview } from './moon-review-dot.js'
+import { unseenFriendRequests, unseenFriendAccepts, markFriendRequestsSeen, markFriendAcceptsSeen, friendSignal, namesLine, openFriendRequests } from './friends.js'
+import { openAgentCard } from './agent-card.js'
 
 /** { multiplier, minsLeft } while state.player.boost is live, else null. */
 function activeBoost(boost) {
@@ -247,7 +249,10 @@ export function renderHud(container, state) {
   const libTeamGc = libTeamUnread()
   // Each add counts; new usernames count once, however many.
   const connectSignal = connectAddsUnseen(state).length + (connectNewUnseen(state).length ? 1 : 0) + (connectReminder(state) ? 1 : 0)
-  const signalCount = invites.length + reconnectAlerts.length + unreadTotal + backupSignal + chestSignal + (teamChat?.unread || 0) + libTeamGc + helpSignal + connectSignal + (state.savedInviteAlert ? 1 : 0)
+  // Friends (Phase 2): requests waiting + accepted requests, from the
+  // player row this poll already read (friendSignal), seen per device.
+  const friendsBell = unseenFriendRequests(state) + unseenFriendAccepts(state).length
+  const signalCount = invites.length + reconnectAlerts.length + unreadTotal + backupSignal + chestSignal + (teamChat?.unread || 0) + libTeamGc + helpSignal + connectSignal + friendsBell + (state.savedInviteAlert ? 1 : 0)
   // The sticky ReConnect banner was removed everywhere (2026-11-08): the
   // quest card carries the status, and unread Team Chat messages count on
   // the bell (reconnectTeamChat) as well as the card's Team Chat button.
@@ -471,6 +476,8 @@ function invitesSheet(state) {
   const connectNew = connectAddsUnseen(state)
   const connectJoined = connectNewUnseen(state)
   const connectRemindNow = connectReminder(state)
+  const friendReqs = friendSignal(state).r
+  const friendAccepts = unseenFriendAccepts(state)
   // A saved invite whose team (or another team there) has a spot now.
   const savedAlert = state.savedInviteAlert || null
   if (savedAlert) {
@@ -498,10 +505,43 @@ function invitesSheet(state) {
     block.appendChild(actions)
     sheet.appendChild(block)
   }
-  if (!savedAlert && !invites.length && !alerts.length && !unreadSignals.length && !backupNew && !chestsNew && !teamChat && !libTeamGc && !helpReplies && !helpOpen && !connectNew.length && !connectJoined.length && !connectRemindNow) {
+  if (!savedAlert && !invites.length && !alerts.length && !unreadSignals.length && !backupNew && !chestsNew && !teamChat && !libTeamGc && !helpReplies && !helpOpen && !connectNew.length && !connectJoined.length && !connectRemindNow && !friendReqs && !friendAccepts.length) {
     sheet.appendChild(el('p', 'muted', "No messages, invites or partner alerts. If another agent signals you, it shows up here."))
   }
 
+  // Friends: requests waiting (shown while any wait; counted on the bell
+  // only until seen) and requests that were accepted this week.
+  if (friendReqs) {
+    const block = el('div', 'bd-block')
+    block.innerHTML = `
+      <div class="bd-block-head">Friend requests</div>
+      <p class="muted invite-body">${friendReqs === 1 ? 'An agent sent you a friend request.' : `${friendReqs} agents sent you friend requests.`}</p>
+    `
+    const actions = el('div', 'invite-actions')
+    const view = el('button', 'btn btn-primary', 'View requests')
+    view.onclick = () => { markFriendRequestsSeen(state); hideOverlay(); openFriendRequests() }
+    const later = el('button', 'btn btn-ghost', 'Later')
+    later.onclick = () => { markFriendRequestsSeen(state); hideOverlay(); setState(state) }
+    actions.append(view, later)
+    block.appendChild(actions)
+    sheet.appendChild(block)
+  }
+  if (friendAccepts.length) {
+    const block = el('div', 'bd-block')
+    const names = friendAccepts.map((a) => a.c || 'An agent')
+    block.innerHTML = `
+      <div class="bd-block-head">New friend${friendAccepts.length === 1 ? '' : 's'}</div>
+      <p class="muted invite-body">${esc(namesLine(names))} accepted your friend request.</p>
+    `
+    const actions = el('div', 'invite-actions')
+    const view = el('button', 'btn btn-primary', 'View card')
+    view.onclick = () => { markFriendAcceptsSeen(state); hideOverlay(); openAgentCard(friendAccepts[0].k) }
+    const ok = el('button', 'btn btn-ghost', 'OK')
+    ok.onclick = () => { markFriendAcceptsSeen(state); hideOverlay(); setState(state) }
+    actions.append(view, ok)
+    block.appendChild(actions)
+    sheet.appendChild(block)
+  }
   // ARMY Connect: someone added this agent's username.
   if (connectNew.length || connectJoined.length || connectRemindNow) {
     const block = el('div', 'bd-block')
