@@ -34,7 +34,7 @@
 // district's own reward, same as any other goal here.
 
 import { cardField, identityMap, socialField } from './social-identity.ts'
-import { blockedBetween, blockedSet } from './social-blocks.ts'
+import { blockedBetween, blockedSet, agentNoByCardKey } from './social-blocks.ts'
 import type { SupabaseDB, GameContent } from './config.ts'
 import { restorationDays } from './config.ts'
 import type { FrozenReconnectGoal } from './districts.ts'
@@ -811,7 +811,11 @@ async function shape(
     sharedTracks: m.sharedTracksProgress || null,
     // Only present when the frozen goal carries warOfCards — stage two of a
     // two-stage quest (reconnect-war-stage.js): who has finished a game.
-    warOfCards: m.warOfCardsProgress || null,
+    // Members carry the card key too, so the client matches them to
+    // participants without agent numbers (Agent Card).
+    warOfCards: m.warOfCardsProgress
+      ? { ...m.warOfCardsProgress, members: (m.warOfCardsProgress.members || []).map((w: any) => ({ ...w, ...cardField(ids.get(w.agentNo)) })) }
+      : null,
     // Only present for an Era Explorers quest: { perMember, progress, goal }.
     // Each teammate's own count rides on `streams`, their cards on `eraCards`.
     eraCards: m.eraCardsProgress || null,
@@ -2294,7 +2298,12 @@ export async function openReconnectMission(supabase: SupabaseDB, content: unknow
 export async function inviteReconnectMission(supabase: SupabaseDB, content: unknown, params: any) {
   const districtId = String(params.districtId || '')
   const agentNo = String(params.agentNo || '').trim().toUpperCase()
-  const inviteeAgentNo = String(params.inviteeAgentNo || '').trim().toUpperCase()
+  // Clients name the invitee by card key (Agent Card); inviteeAgentNo is
+  // still read for app versions loaded before that, logged so we can tell
+  // when none are left and stop sending agent numbers in lobby lists.
+  let inviteeAgentNo = String(params.inviteeAgentNo || '').trim().toUpperCase()
+  if (params.inviteeCardKey) inviteeAgentNo = (await agentNoByCardKey(supabase, params.inviteeCardKey)) || ''
+  else if (inviteeAgentNo) console.log('legacy_agent_no_param inviteReconnectMission')
   if (!inviteeAgentNo) return { success: false, error: 'invitee_required' }
   if (inviteeAgentNo === agentNo) return { success: false, error: 'cannot_invite_self' }
   // A block in either direction refuses the invite (Agent Card). The blocked
@@ -2553,7 +2562,11 @@ export async function answerReconnectSharedTrack(supabase: SupabaseDB, params: a
 export async function removeReconnectParticipant(supabase: SupabaseDB, content: unknown, params: any) {
   const districtId = String(params.districtId || '')
   const agentNo = String(params.agentNo || '').trim().toUpperCase()
-  const targetAgentNo = String(params.targetAgentNo || '').trim().toUpperCase()
+  // targetCardKey for a teammate (Agent Card); targetAgentNo for yourself
+  // (leaving) and for app versions loaded before card keys (logged).
+  let targetAgentNo = String(params.targetAgentNo || '').trim().toUpperCase()
+  if (params.targetCardKey) targetAgentNo = (await agentNoByCardKey(supabase, params.targetCardKey)) || ''
+  else if (targetAgentNo && targetAgentNo !== agentNo) console.log('legacy_agent_no_param removeReconnectParticipant')
   if (!targetAgentNo) return { success: false, error: 'target_required' }
   // Removing YOURSELF is leaving, and is always allowed. It used to be
   // refused outright, which — combined with "only the creator may remove

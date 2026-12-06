@@ -44,9 +44,11 @@ create table if not exists public.rc_social_blocks (
 );
 create index if not exists rc_social_blocks_blocked_idx on public.rc_social_blocks (blocked_no);
 
--- Reports on an Agent Card (bio, name, photo). One open report per
--- reporter per agent. Three open reports hide the bio until an admin
--- decides (agent-card.ts).
+-- Reports on an Agent Card (bio, codename, photo, harassment, other). One
+-- open report per reporter, per agent, per reason, so repeating a report
+-- never adds to a count. Three DIFFERENT agents with open reports about the
+-- CURRENT bio (reason 'bio', bio_snapshot = the bio) hide it until an admin
+-- decides (agent-card.ts); other reasons never hide anything by themselves.
 create table if not exists public.rc_card_reports (
   id            bigint generated always as identity primary key,
   target_no     text not null references public.rc_agents (agent_no) on delete cascade,
@@ -57,11 +59,11 @@ create table if not exists public.rc_card_reports (
   created_at    timestamptz not null default now(),
   resolved_at   timestamptz,
   resolved_by   text,
-  resolution    text check (resolution is null or resolution in ('dismissed', 'bio_cleared', 'bio_restored', 'bio_locked')),
+  resolution    text check (resolution is null or resolution in ('dismissed', 'handled', 'bio_cleared', 'bio_restored', 'bio_locked', 'codename_changed', 'photo_reset')),
   constraint rc_card_reports_not_self check (target_no <> reporter)
 );
 create unique index if not exists rc_card_reports_open_once
-  on public.rc_card_reports (target_no, reporter) where resolved_at is null;
+  on public.rc_card_reports (target_no, reason, reporter) where resolved_at is null;
 create index if not exists rc_card_reports_open_idx
   on public.rc_card_reports (created_at desc) where resolved_at is null;
 create index if not exists rc_card_reports_reporter_idx on public.rc_card_reports (reporter, created_at desc);

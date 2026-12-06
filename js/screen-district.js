@@ -39,6 +39,10 @@ import { questShareSheet } from './quest-share.js'
 import { openInviteDrawer, suggestionCard } from './invite-drawer.js'
 import { warmShareArtwork } from './share-scene-image.js'
 
+// A teammate is named to the server by card key; your own row (leaving)
+// and any row without one still use the agent number.
+const targetRef = (p) => (p?.cardKey && !p.isMe ? { targetCardKey: p.cardKey } : { targetAgentNo: p?.isMe ? getAgentNo() : p?.agentNo })
+
 let teardown = null
 let sceneFor = null
 // The restore moment playing on this page (restore-pending.js): the hero
@@ -623,10 +627,10 @@ function warStageBlock(war, m, myRow) {
     block.appendChild(el('p', 'muted', `Unlocks when your team reaches ${m.sharedTrack?.target || ''} ${esc(m.sharedTrack?.label || '')} streams. Then all ${war.total} of you can play War of Cards for this quest — no album needed.`))
     return block
   }
-  const names = new Map(m.participants.map((p) => [p.agentNo, p]))
+  const names = new Map(m.participants.filter((p) => p.cardKey).map((p) => [p.cardKey, p]))
   const list = el('ul', 'rws-list')
   for (const member of war.members) {
-    const p = names.get(member.agentNo)
+    const p = names.get(member.cardKey)
     const who = p?.isMe ? 'You' : esc(p?.codename || 'Teammate')
     list.appendChild(el('li', member.played ? 'is-done' : '', `<span aria-hidden="true">${member.played ? '✓' : '○'}</span><b>${who}</b><i>${member.played ? 'Played' : 'Not yet'}</i>`))
   }
@@ -1420,12 +1424,12 @@ function paintMissionPanel(box, d, res) {
     b.onclick = () => (openPicker ? openPicker() : openInviteDrawer({ d, res, mission: m, need, pending, onChanged: () => refresh() }))
   }
   for (const b of seatsHost.querySelectorAll('[data-seat-cancel]')) {
-    const p = m.participants.find((x) => x.agentNo === b.dataset.seatCancel)
+    const p = m.participants.find((x) => x.cardKey && x.cardKey === b.dataset.seatCancel)
     if (!p) continue
     b.onclick = async () => {
       if (!window.confirm(`Cancel the invite to ${p.codename}?\n\nThey will no longer count toward this ReConnect team.`)) return
       b.disabled = true
-      const r = await call('removeReconnectParticipant', { agentNo: me, districtId: d.id, targetAgentNo: p.agentNo })
+      const r = await call('removeReconnectParticipant', { agentNo: me, districtId: d.id, ...targetRef(p) })
       if (r.success) { toast(`Cancelled the invite to ${p.codename}`); refresh() }
       else { toast(reconnectError(r.error)); b.disabled = false }
     }
@@ -1433,12 +1437,12 @@ function paintMissionPanel(box, d, res) {
   box.appendChild(seatsHost)
   noteMissionOpen(m.id)
   const joinedOthers = m.participants.filter((p) => p.status === 'joined' && !p.isMe && !p.leftDistrict)
-  const fresh = newlyJoined(m.id, joinedOthers.map((p) => p.agentNo))
+  const fresh = newlyJoined(m.id, joinedOthers.map((p) => p.cardKey).filter(Boolean))
   if (fresh.length) {
     const seatOrder = lobbySeats(m.participants, m.requiredAgents, seatInfo)
     const tiles = seatsHost.querySelectorAll('.rl-seat')
-    seatOrder.forEach((seat, i) => { if (fresh.includes(seat.agentNo)) tiles[i]?.classList.add('is-new') })
-    const names = joinedOthers.filter((p) => fresh.includes(p.agentNo)).map((p) => p.codename)
+    seatOrder.forEach((seat, i) => { if (seat.cardKey && fresh.includes(seat.cardKey)) tiles[i]?.classList.add('is-new') })
+    const names = joinedOthers.filter((p) => fresh.includes(p.cardKey)).map((p) => p.codename)
     toast(`${names.join(' and ')} joined the team! 💜`)
     try { navigator.vibrate?.(20) } catch (_) {}
   }
@@ -1616,7 +1620,7 @@ function paintMissionPanel(box, d, res) {
         removeBtn.disabled = true
         msg.textContent = ''
         msg.classList.remove('is-error')
-        const r = await call('removeReconnectParticipant', { agentNo: me, districtId: d.id, targetAgentNo: p.agentNo })
+        const r = await call('removeReconnectParticipant', { agentNo: me, districtId: d.id, ...targetRef(p) })
         if (r.success) {
           toast(p.inviteExpired ? `Cleared the expired invite to ${p.codename}`
             : p.status === 'invited' ? `Cancelled the invite to ${p.codename}` : `Removed ${p.codename}`)

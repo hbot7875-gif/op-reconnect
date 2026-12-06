@@ -170,7 +170,8 @@ export function publicCardView({ player, board = null, place = null, levelName =
       : null,
     district: showDistrict && district ? { name: district.name, ward: district.wardName || null, pct } : null,
     between: showDistrict ? !district : null,
-    relation: { blockedByMe: !!relation.blockedByMe, reported: !!relation.reported },
+    // Reasons this viewer already has open on this card (each can be sent once).
+    relation: { blockedByMe: !!relation.blockedByMe, reportedReasons: (relation.reportedReasons || []).filter((r) => REPORT_REASONS.includes(r)) },
     invite: invite || null,
   }
 }
@@ -179,4 +180,30 @@ export function publicCardView({ player, board = null, place = null, levelName =
 export function cleanCardKey(v) {
   const s = String(v ?? '').trim().toLowerCase()
   return CARD_KEY_RE.test(s) ? s : null
+}
+
+/** What Invite to Quest can say on a card, from what the card already
+ *  knows: the viewer's active district and its frozen team-quest goal, and
+ *  the other agent's active district. No eligibility queries; the real
+ *  invite (reconnect-missions.ts) still checks everything on tap.
+ *
+ *  viewer: { districtId, goal } — goal is pd.goals.reconnect, or null
+ *  target: { districtId, showsDistrict }
+ *  Returns null (no invite section), or { state, districtId } where state is
+ *    'ready'   restoring a district your quest takes (or district hidden:
+ *              nothing to say, so the server decides)
+ *    'starts'  between districts: accepting starts your district for them
+ *    'busy'    restoring a district your quest can't take them from */
+export const ANY_DISTRICT = '*'
+export function inviteAvailability(viewer, target) {
+  const goal = viewer?.goal
+  if (!viewer?.districtId || !goal || (goal.variant !== 'connect' && goal.variant !== 'invite')) return null
+  const pool = [viewer.districtId, ...((goal.config && goal.config.crossDistrictEligible) || [])]
+  // An agent who hides what they're restoring is never hinted at (not
+  // "between districts", not "somewhere else"): the tap decides.
+  if (target?.showsDistrict === false) return { state: 'ready', districtId: viewer.districtId }
+  const theirs = target?.districtId || null
+  if (!theirs) return { state: 'starts', districtId: viewer.districtId }
+  if (pool.includes(ANY_DISTRICT) || pool.includes(theirs)) return { state: 'ready', districtId: viewer.districtId }
+  return { state: 'busy', districtId: viewer.districtId }
 }

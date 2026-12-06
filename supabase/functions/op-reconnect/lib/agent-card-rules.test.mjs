@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   normalizeBio, bioProblem, cardSerial, skinUnlocked, isSkin, cardLiveFor, cardLiveChanged,
-  liveStreak, publicCardView, cleanCardKey, BIO_MAX,
+  liveStreak, publicCardView, cleanCardKey, BIO_MAX, inviteAvailability, ANY_DISTRICT,
 } from './agent-card-rules.js'
 
 const KEY = '3f2a9c1e-5b7d-4e2a-9c1e-5b7d4e2a9c1e'
@@ -113,4 +113,24 @@ test('public card: district % only when card_live matches the district', () => {
   assert.equal(card.district.pct, null)
   const free = publicCardView({ player: PLAYER, board: BOARD, district: null })
   assert.equal(free.between, true)
+})
+
+test('public card: relation lists only real report reasons', () => {
+  const v = publicCardView({ player: PLAYER, relation: { reportedReasons: ['bio', 'nope', 'name'] } })
+  assert.deepEqual(v.relation.reportedReasons, ['bio', 'name'])
+  assert.deepEqual(publicCardView({ player: PLAYER }).relation.reportedReasons, [])
+})
+
+test('invite availability: from known district status only', () => {
+  const quest = { districtId: 'd1', goal: { variant: 'connect', config: { crossDistrictEligible: ['d2'] } } }
+  assert.equal(inviteAvailability(null, {}), null, 'no quest of your own: no invite button')
+  assert.equal(inviteAvailability({ districtId: 'd1', goal: { variant: 'sotd' } }, {}), null, 'solo quests invite nobody')
+  assert.equal(inviteAvailability(quest, { districtId: null }).state, 'starts')
+  assert.equal(inviteAvailability(quest, { districtId: 'd1' }).state, 'ready')
+  assert.equal(inviteAvailability(quest, { districtId: 'd2' }).state, 'ready', 'cross-district helpers allowed')
+  assert.equal(inviteAvailability(quest, { districtId: 'd9' }).state, 'busy')
+  assert.equal(inviteAvailability(quest, { districtId: 'd9', showsDistrict: false }).state, 'ready', 'a hidden district is never hinted at')
+  const open = { districtId: 'd1', goal: { variant: 'invite', config: { crossDistrictEligible: [ANY_DISTRICT] } } }
+  assert.equal(inviteAvailability(open, { districtId: 'd9' }).state, 'ready')
+  assert.equal(inviteAvailability(quest, {}).districtId, 'd1')
 })

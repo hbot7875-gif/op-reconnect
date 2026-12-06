@@ -20,7 +20,6 @@ export function lobbySeats(participants = [], requiredAgents = 0, seats = null) 
     kind: p.status === 'invited' ? 'invited' : p.idle ? 'quiet' : 'ready',
     name: p.isMe ? 'You' : String(p.codename || 'Agent'),
     isMe: !!p.isMe,
-    agentNo: p.agentNo || null,
     // Opens their Agent Card (agent-card.js); never set on your own seat.
     cardKey: !p.isMe && p.cardKey ? String(p.cardKey) : null,
     removable: !!p.removable,
@@ -89,8 +88,8 @@ export function lobbySeatsHtml(seats, { canInvite = false, canCancel = false, lo
         : `<div class="rl-seat is-empty is-static"><span class="rl-avatar" aria-hidden="true">${rcIcon('users')}</span><b>Open</b><small>${escHtml(openNote)}</small>${from(s)}</div>`
     }
     const initial = escHtml(s.isMe ? 'You'.charAt(0) : [...s.name][0] || '?').toUpperCase()
-    const cancel = canCancel && s.kind === 'invited' && s.removable && s.agentNo
-      ? `<button class="rl-cancel" type="button" data-seat-cancel="${escHtml(s.agentNo)}" aria-label="Cancel invite to ${escHtml(s.name)}">×</button>`
+    const cancel = canCancel && s.kind === 'invited' && s.removable && s.cardKey
+      ? `<button class="rl-cancel" type="button" data-seat-cancel="${escHtml(s.cardKey)}" aria-label="Cancel invite to ${escHtml(s.name)}">×</button>`
       : ''
     const countText = seatCountLabel(s.count, { unit: countUnit, of: countOf })
     const count = countText ? `<span class="rl-count">${escHtml(countText)}</span>` : ''
@@ -119,11 +118,13 @@ const readJson = (store, key) => { try { return JSON.parse(store?.getItem(key) ?
 const writeJson = (store, key, v) => { try { store?.setItem(key, JSON.stringify(v)) } catch (_) {} }
 
 /** Teammates who joined since this device last looked at the mission. */
-export function newlyJoined(missionId, agentNos, store = safeStore()) {
-  const key = `rc_lobby_joined:${missionId}`
+// Keyed by card key since Agent Card (v2 key, so an old list of agent
+// numbers is never compared against card keys and no one shows as new).
+export function newlyJoined(missionId, keys, store = safeStore()) {
+  const key = `rc_lobby_joined2:${missionId}`
   const seen = readJson(store, key)
-  writeJson(store, key, agentNos)
-  return Array.isArray(seen) ? agentNos.filter((a) => !seen.includes(a)) : []
+  writeJson(store, key, keys)
+  return Array.isArray(seen) ? keys.filter((a) => !seen.includes(a)) : []
 }
 
 export const MILESTONES = Object.freeze([25, 50, 75])

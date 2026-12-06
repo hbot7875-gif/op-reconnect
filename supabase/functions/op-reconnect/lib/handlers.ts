@@ -78,7 +78,7 @@ const bareIdentity = (s: string) => String(s || '').toLowerCase().replace(/[^\p{
 // any time after) — one place for what makes a codename acceptable, so the
 // two entry points can never quietly drift apart on the rule. Returns an
 // error code, or null if `codename` is fine.
-function validateCodename(codename: string, agentNo: string, handle: string | null): string | null {
+export function validateCodename(codename: string, agentNo: string, handle: string | null): string | null {
   if (!/^[\p{L}\p{N} ._-]{3,24}$/u.test(codename)) return 'codename_invalid'
   if (/^\d+$/.test(codename) || /^agent\s*\d+$/i.test(codename)) return 'codename_invalid'
   // The codename is public — every other agent sees it. The agent number and
@@ -116,7 +116,20 @@ export function wardStates(content: GameContent, restored: Set<string>) {
 // measured. Never emitted for a real agent.
 const TIMING_AGENT = 'AGENT001'
 
+// One write to the player row per poll: last_seen_at (the "online now"
+// signal, feed.ts markOnline) carries the Agent Card snapshot with it when
+// that changed, at the end of the poll. If the poll fails first, the plain
+// online write still goes out, as it always did.
 async function buildState(supabase: SupabaseDB, content: GameContent, agent: any, player: any, manualSync = false) {
+  const online = { done: false }
+  try {
+    return await buildStateInner(supabase, content, agent, player, manualSync, online)
+  } finally {
+    if (!online.done) markOnline(supabase, player.agent_no).catch(() => {})
+  }
+}
+
+async function buildStateInner(supabase: SupabaseDB, content: GameContent, agent: any, player: any, manualSync: boolean, online: { done: boolean }) {
   const timing: Record<string, number> | null = player.agent_no === TIMING_AGENT ? {} : null
   let tPrev = Date.now()
   const mark = (label: string) => { if (timing) { const now = Date.now(); timing[label] = now - tPrev; tPrev = now } }
@@ -126,10 +139,9 @@ async function buildState(supabase: SupabaseDB, content: GameContent, agent: any
   const allowlist: string[] = content.config.bts_artists || []
   const today = todayKst()
   // The real "online now" signal — see feed.ts's markOnline for why this,
-  // not raw_streams, is what makes "who's here right now" trustworthy.
-  // Fire-and-forget: a failed write here should never fail the poll it
-  // rides on, and nothing below depends on it having landed yet.
-  markOnline(supabase, player.agent_no).catch(() => {})
+  // not raw_streams, is what makes "who's here right now" trustworthy. It is
+  // written at the END of the poll now, in the same update as the Agent
+  // Card snapshot (see buildState), never as a separate write.
 
   // A level-up's timed personal boost, if still active — the only
   // multiplier real XP still gets (the ARMY Bomb's shared community
@@ -691,15 +703,19 @@ async function buildState(supabase: SupabaseDB, content: GameContent, agent: any
 
   // Agent Card: what OTHER agents' cards show for this agent (streak and
   // district %), stored from the numbers this poll has just computed, so a
-  // card never recomputes anyone's streak or progress. Written only when a
-  // value changes (or once a day for the freshness stamp): no read, and no
-  // write at all on most polls.
+  // card never recomputes anyone's streak or progress. It rides on the
+  // poll's existing last_seen_at write (one row update either way, no read,
+  // no extra write), and only when a value changed or once a day.
+  // Fire-and-forget, like the online write always was.
+  const nowIso = new Date().toISOString()
   const cardLive = cardLiveFor(streak.current, stillActive ? activePd?.district_id : null,
-    stillActive && activeDistrict ? districtPercent(activeDistrict) : null, new Date().toISOString())
-  if (cardLiveChanged(player.card_live, cardLive)) {
-    await timed('cardLive', Promise.resolve(supabase.from('rc_players').update({ card_live: cardLive }).eq('agent_no', player.agent_no)))
-      .catch((e: unknown) => console.error('card_live write failed:', e instanceof Error ? e.message : e))
-  }
+    stillActive && activeDistrict ? districtPercent(activeDistrict) : null, nowIso)
+  const seen: Record<string, unknown> = { last_seen_at: nowIso }
+  if (cardLiveChanged(player.card_live, cardLive)) seen.card_live = cardLive
+  online.done = true
+  Promise.resolve(supabase.from('rc_players').update(seen).eq('agent_no', player.agent_no))
+    .then((r: any) => { if (r?.error) console.error('last_seen/card_live write failed:', r.error.message) })
+    .catch((e: unknown) => console.error('last_seen/card_live write failed:', e instanceof Error ? e.message : e))
 
   return {
     success: true,

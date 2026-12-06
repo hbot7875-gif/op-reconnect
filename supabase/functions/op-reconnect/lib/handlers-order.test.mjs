@@ -14,7 +14,8 @@ function bodyOf(name) {
   const start = src.indexOf(`function ${name}(`)
   assert.ok(start > -1, `${name} not found`)
   let depth = 0
-  for (let i = src.indexOf('{', start); i < src.length; i++) {
+  // The body's brace, not one in a parameter type such as { done: boolean }.
+  for (let i = src.indexOf(') {', start) + 2; i < src.length; i++) {
     if (src[i] === '{') depth++
     else if (src[i] === '}' && --depth === 0) return src.slice(start, i + 1)
   }
@@ -51,7 +52,7 @@ test('getGameState batches its three independent reads and keeps the guard order
 })
 
 test('buildState keeps every dependency that only ordering enforces', () => {
-  const body = bodyOf('buildState')
+  const body = bodyOf('buildStateInner')
 
   const chargeAt = body.indexOf('getAgentChargeView(')
   const pdAt = body.indexOf("from('rc_player_districts').select('*')")
@@ -72,7 +73,7 @@ test('buildState keeps every dependency that only ordering enforces', () => {
 })
 
 test('nothing that writes or refreshes shared state is run concurrently', () => {
-  const blocks = parallelBlocks(bodyOf('buildState'))
+  const blocks = parallelBlocks(bodyOf('buildStateInner'))
   assert.ok(blocks.length >= 1, 'expected the Batch 1 Promise.all')
   const forbidden = [
     'rc_player_districts', 'ensureDailyRollups(', 'getBombView(',
@@ -88,7 +89,7 @@ test('nothing that writes or refreshes shared state is run concurrently', () => 
 })
 
 test('the Batch 1 members are exactly the four independent reads', () => {
-  const blocks = parallelBlocks(bodyOf('buildState'))
+  const blocks = parallelBlocks(bodyOf('buildStateInner'))
   const batch = blocks.find((b) => b.includes('getAgentChargeView('))
   assert.ok(batch, 'Batch 1 not found')
   for (const call of ['getAgentChargeView(', 'getEraTimeline(', 'getMyInvites(', 'getReconnectMatchAlerts(']) {
@@ -99,4 +100,17 @@ test('the Batch 1 members are exactly the four independent reads', () => {
   for (const call of ['getAgentChargeView(', 'getEraTimeline(']) {
     assert.equal(batch.split(call).length - 1, 1, `${call} should appear once`)
   }
+})
+
+// The poll's one write to the player row: last_seen_at, carrying the Agent
+// Card snapshot only when it changed. No separate card_live write, and the
+// online write still happens when the poll throws first.
+test('a poll writes the player row once: online stamp + card snapshot together', () => {
+  const inner = bodyOf('buildStateInner')
+  assert.doesNotMatch(inner, /markOnline\(/, 'no second, early online write')
+  assert.equal((inner.match(/from\('rc_players'\)\.update\(/g) || []).length, 1, 'one rc_players update per poll')
+  assert.match(inner, /seen: Record<string, unknown> = \{ last_seen_at: nowIso \}/)
+  assert.match(inner, /if \(cardLiveChanged\(player\.card_live, cardLive\)\) seen\.card_live = cardLive/)
+  const outer = bodyOf('buildState')
+  assert.match(outer, /finally \{\s*if \(!online\.done\) markOnline\(/)
 })

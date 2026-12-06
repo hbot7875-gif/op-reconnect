@@ -20,10 +20,11 @@ test('seats: you first, then teammates, invited agents, then open spots', () => 
 })
 
 test('seat tiles: escaped names, cancel only where allowed, invite only when offered', () => {
-  const seats = lobbySeats([me, { agentNo: 'A3', codename: '<b>R</b>', status: 'invited', removable: true }], 3)
+  const seats = lobbySeats([me, { agentNo: 'A3', cardKey: 'k-3', codename: '<b>R</b>', status: 'invited', removable: true }], 3)
   const html = lobbySeatsHtml(seats, { canInvite: true, canCancel: true })
   assert.match(html, /&lt;b&gt;R&lt;\/b&gt;/)
-  assert.match(html, /data-seat-cancel="A3"/)
+  assert.match(html, /data-seat-cancel="k-3"/, 'cancel names the card key')
+  assert.doesNotMatch(html, /A3/, 'no teammate agent number is never rendered')
   assert.match(html, /data-seat-invite="2"/)
   const viewer = lobbySeatsHtml(seats)
   assert.doesNotMatch(viewer, /data-seat-cancel|data-seat-invite/)

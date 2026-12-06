@@ -67,3 +67,33 @@ test('a block is checked both ways before a real invite; opening a card runs no 
   assert.doesNotMatch(fn('getAgentCard'), /inviteReconnectMission\(/, 'a card view never runs (or advances) the quest invite path')
   assert.match(fn('inviteByCard'), /inviteReconnectMission\(supabase, content, \{/)
 })
+
+test('a bio hides only on three different agents reporting that same bio', () => {
+  const sql = read('../../../migrations/20261207120000_rc_agent_card.sql')
+  assert.match(sql, /\(target_no, reason, reporter\)\s+where resolved_at is null/, 'one open report per reporter and reason')
+  const body = fn('reportAgentCard')
+  assert.match(body, /if \(reason !== 'bio'\) return \{ success: true \}/, 'only bio reports count toward hiding')
+  assert.match(body, /\.eq\('reason', 'bio'\)\.eq\('bio_snapshot', target\.card_bio\)\.is\('resolved_at', null\)/, 'counted against the current bio')
+  assert.match(body, /\.eq\('card_bio', target\.card_bio\)\.is\('card_bio_hidden_at', null\)/, 'never hides a bio changed meanwhile')
+  assert.match(body, /error\?\.code === '23505'/, 'a repeat report is answered without counting')
+})
+
+test('codename and photo reports have their own moderation actions', () => {
+  const body = card.slice(card.indexOf('const MODERATION'))
+  for (const a of ['rename_codename', 'reset_photo', 'handled', 'dismiss', 'clear_bio']) assert.match(body, new RegExp(a))
+  assert.match(body, /validateCodename\(/, 'renames follow the Settings codename rules')
+  assert.match(body, /\.in\('reason', reasons\)/, 'an action closes only its own kind of report')
+})
+
+test('quest lobbies and Find teammates act by card key; agent numbers are legacy only', () => {
+  const missions = read('./reconnect-missions.ts')
+  assert.match(missions, /params\.inviteeCardKey[\s\S]{0,200}agentNoByCardKey\(/)
+  assert.match(missions, /params\.targetCardKey[\s\S]{0,200}agentNoByCardKey\(/)
+  assert.match(missions, /legacy_agent_no_param/, 'old open tabs still work, and are logged')
+  const drawer = readFileSync(new URL('../../../../js/invite-drawer.js', import.meta.url), 'utf8')
+  assert.match(drawer, /inviteeCardKey: c\.cardKey/)
+  const lobby = readFileSync(new URL('../../../../js/reconnect-lobby.js', import.meta.url), 'utf8')
+  assert.doesNotMatch(lobby, /data-seat-cancel="\$\{esc\(s\.agentNo/)
+  const sd = readFileSync(new URL('../../../../js/screen-district.js', import.meta.url), 'utf8')
+  assert.match(sd, /targetCardKey: p\.cardKey/)
+})

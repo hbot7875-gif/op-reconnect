@@ -8705,9 +8705,18 @@ select.rc-multi-native {
   border-radius: 7px; background: rgba(10,8,20,.72); color: #fff; font-size: 12px; cursor: pointer; }
 .ac-id { min-width: 0; }
 .ac-codename { font-family: var(--disp); font-weight: 800; font-size: 16px; line-height: 1.2; letter-spacing: .03em; text-transform: uppercase;
-  overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  overflow: hidden; overflow-wrap: normal; word-break: normal; hyphens: none; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+/* A single word still too wide at 12px (agent-card.js fitCodenames). */
+.ac-codename.is-clip { display: block; white-space: nowrap; text-overflow: ellipsis; }
 .ac-title { margin-top: 2px; font-size: 12.5px; line-height: 1.3; color: var(--v-ink-2); }
-.ac-id .rc-social { margin-top: 5px; font-size: 12px; }
+.ac-social { margin-top: 10px; }
+.ac-social .rc-social { flex-wrap: wrap; gap: 6px; }
+.ac-social .rc-dot { display: none; }
+.ac-social .rc-soc { max-width: none; min-height: 28px; padding: 0 10px; border-radius: 99px; font-size: 12.5px; font-weight: 600;
+  color: var(--v-ink-1); background: rgba(255,255,255,.05); border: 1px solid var(--v-line-1); text-decoration: none; }
+.ac-social .rc-soc span { overflow: visible; text-overflow: clip; white-space: nowrap; }
+.ac-social .rc-soc svg { width: 13px; height: 13px; opacity: .9; }
+.ac-social .rc-soc::after { inset: -4px -2px; }
 .ac-fav { margin: 0; width: 58px; display: grid; justify-items: center; gap: 4px; }
 .ac-fav img { width: 46px; height: 46px; border-radius: 50%; object-fit: cover; border: 2px solid var(--v-gold); }
 .ac-fav.ac-r-rare img, .ac-fav.ac-r-epic img { border-color: var(--v-violet-hi); }
@@ -8774,6 +8783,8 @@ select.rc-multi-native {
 .ac-reason { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--v-line-1);
   background: rgba(255,255,255,.03); font-size: 13.5px; color: var(--v-ink-1); cursor: pointer; }
 .ac-reason:has(input:checked) { border-color: var(--v-violet-hi); background: var(--v-tint-violet); }
+.ac-reason.is-off { opacity: .5; cursor: default; }
+.ac-reason small { margin-left: auto; font-size: 11.5px; color: var(--v-ink-3); }
 .ac-reason input { accent-color: var(--v-violet); margin: 0; width: 16px; height: 16px; min-height: 0; flex: none; }
 .ac-blocked { list-style: none; margin: 10px 0 0; padding: 0; }
 .ac-blocked li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 2px; font-size: 13.5px; }

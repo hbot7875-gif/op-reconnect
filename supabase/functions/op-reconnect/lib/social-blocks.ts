@@ -31,3 +31,12 @@ export async function blockedSet(supabase: SupabaseDB, agentNo: string): Promise
     ...(theirs.data || []).map((r: any) => r.agent_no as string),
   ])
 }
+
+/** The agent behind a card key (the only id other agents' clients hold),
+ *  or null. One unique-index read. */
+export async function agentNoByCardKey(sb: SupabaseDB, cardKey: unknown): Promise<string | null> {
+  const key = String(cardKey ?? '').trim().toLowerCase()
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(key)) return null
+  const { data } = await sb.from('rc_players').select('agent_no').eq('card_key', key).maybeSingle()
+  return (data?.agent_no as string) || null
+}

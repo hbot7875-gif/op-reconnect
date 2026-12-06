@@ -11,6 +11,10 @@ import { streamedLabel, INVITE_ACTIVE_DAYS } from '../supabase/functions/op-reco
 import { questShareText } from '../supabase/functions/op-reconnect/lib/quest-invite-rules.js'
 import { inviteErrorText } from './quest-invite-copy.js'
 
+// Who to invite: the card key (the only id other agents' clients should
+// hold). The agent number is a fallback while it is still sent.
+export const inviteeRef = (c) => (c?.cardKey ? { inviteeCardKey: c.cardKey } : { inviteeAgentNo: c?.agentNo })
+
 const node = (tag, cls, html) => el(tag, cls, html)
 const HOURS = 3600000
 const initial = (name) => esc([...String(name || '?')][0].toUpperCase())
@@ -161,8 +165,9 @@ export function inviteDrawer({ d, res, mission, need, pending = [], preload = nu
       return
     }
     // Someone already invited is shown once, under Pending.
-    const pendingNos = new Set(pending.map((p) => p.agentNo))
-    const candidates = orderCandidates((res2.candidates || []).filter((c) => !pendingNos.has(c.agentNo)))
+    // Matched by card key: lobby lists stop carrying agent numbers (Agent Card).
+    const pendingKeys = new Set(pending.map((p) => p.cardKey).filter(Boolean))
+    const candidates = orderCandidates((res2.candidates || []).filter((c) => !pendingKeys.has(c.cardKey)))
     if (candidates.length) {
       const wrap = node('div', 'rl-group')
       wrap.appendChild(section('Available agents', candidates.length))
@@ -196,7 +201,7 @@ export function inviteDrawer({ d, res, mission, need, pending = [], preload = nu
     invite.onclick = async () => {
       invite.disabled = true
       status.textContent = ''
-      const r = await call('inviteReconnectMission', { agentNo: me, districtId: d.id, inviteeAgentNo: c.agentNo })
+      const r = await call('inviteReconnectMission', { agentNo: me, districtId: d.id, ...inviteeRef(c) })
       if (r?.success) {
         markSent(invite)
         open = Math.max(0, open - 1)
@@ -286,7 +291,7 @@ export function suggestionCard({ d, res2, onChanged }) {
       b.disabled = true
       const r = c.invitedYou
         ? await call('respondReconnectInvite', { agentNo: getAgentNo(), districtId: d.id, accept: true })
-        : await call('inviteReconnectMission', { agentNo: getAgentNo(), districtId: d.id, inviteeAgentNo: c.agentNo })
+        : await call('inviteReconnectMission', { agentNo: getAgentNo(), districtId: d.id, ...inviteeRef(c) })
       if (r?.success) {
         if (c.invitedYou) { toast(`You teamed up with ${c.codename}`); onChanged?.(); return }
         markSent(b)

@@ -32,6 +32,8 @@ const ERRORS = {
   badge_locked: 'Pick a badge you’ve earned.',
   too_many_reports: 'You’ve sent a lot of reports today. Try again tomorrow.',
   too_many_blocks: 'You’ve reached the block limit.',
+  no_bio: 'They don’t have a bio to report.',
+  bad_reason: 'Pick what you’re reporting.',
   invitee_not_eligible: 'They can’t join your quest right now.',
   already_in_mission: 'They’re already on a team for this quest.',
   mission_full: 'Your team is already full.',
@@ -82,6 +84,8 @@ export function agentCardHtml(card, { adjustable = false } = {}) {
     ? `<div class="ac-now"><div class="ac-now-row"><span class="ac-k">Restoring</span><b>${esc(card.district.name)}</b>${pct != null ? `<span class="ac-pct">${pct}%</span>` : ''}</div>${pct != null ? `<div class="ac-bar"><i style="width:${pct}%"></i></div>` : ''}</div>`
     : ''
   const stat = (v, suffix = '') => (v == null ? '—' : `${esc(v)}${suffix}`)
+  // Usernames get their own full-width row: whole, and each one a link.
+  const social = socialLineHtml(card.social, { codename: card.codename })
   return `
   <article class="ac-card ac-skin-${esc(card.skin || 'holo')}" aria-label="Agent Card: ${esc(card.codename)}">
     <span class="ac-foil" aria-hidden="true"></span>
@@ -92,12 +96,12 @@ export function agentCardHtml(card, { adjustable = false } = {}) {
     <div class="ac-main">
       ${photoHtml(card.photo, { adjustable })}
       <div class="ac-id">
-        <div class="ac-codename">${esc(card.codename)}</div>
+        <div class="ac-codename" title="${esc(card.codename)}">${esc(card.codename)}</div>
         <div class="ac-title">${card.title ? `${esc(card.title)} · ` : ''}Level ${stat(card.level)}</div>
-        ${socialLineHtml(card.social, { codename: card.codename })}
       </div>
       ${fav?.artworkUrl ? `<figure class="ac-fav ac-r-${esc(fav.rarity || 'common')}" title="Favourite badge"><img src="${esc(fav.artworkUrl)}" alt=""><figcaption>${esc(fav.name || '')}</figcaption></figure>` : ''}
     </div>
+    ${social ? `<div class="ac-social">${social}</div>` : ''}
     ${card.bio ? `<p class="ac-bio">${esc(card.bio)}</p>` : ''}
     <dl class="ac-stats">
       <div><dt>Rank</dt><dd>${card.rank == null ? '—' : `#${esc(card.rank)}`}</dd></div>
@@ -108,6 +112,35 @@ export function agentCardHtml(card, { adjustable = false } = {}) {
     ${now}
     ${statusPill(card) ? `<footer class="ac-foot">${statusPill(card)}</footer>` : ''}
   </article>`
+}
+
+/** A codename never breaks inside a word. Spaces may wrap it to a second
+ *  line; a single word too wide for its column steps down in size (to
+ *  12px), and only past that ends in an ellipsis (the full name stays in
+ *  the title and the sheet's label). Runs once laid out, again when the
+ *  display font finishes loading. */
+function fitCodenames(root) {
+  const run = () => {
+    for (const n of root.querySelectorAll('.ac-codename')) {
+      if (!n.isConnected) continue
+      n.classList.remove('is-clip')
+      n.style.fontSize = ''
+      let size = parseFloat(getComputedStyle(n).fontSize) || 16
+      // Too wide (one long word) or more than the two lines it may use.
+      const over = () => n.scrollWidth > n.clientWidth + 1 || n.scrollHeight > n.clientHeight + 1
+      while (over() && size > 12) { size -= 1; n.style.fontSize = `${size}px` }
+      if (n.scrollWidth > n.clientWidth + 1) n.classList.add('is-clip')
+    }
+  }
+  requestAnimationFrame(run)
+  document.fonts?.ready?.then(() => requestAnimationFrame(run)).catch(() => {})
+  // Again once a sheet's open animation has settled the column width.
+  setTimeout(run, 450)
+}
+
+function settle(root) {
+  settlePhotos(root)
+  fitCodenames(root)
 }
 
 /** Swap a Polaroid for its cut-out photo once ready (same as the old ID card). */
@@ -166,7 +199,7 @@ export function packAgentCard(state, { onAdjust } = {}) {
     wrap.innerHTML = `${agentCardHtml(ownCardFromState(s, ownCache), { adjustable: !!onAdjust })}
       ${s?.player?.card?.bioHidden ? `<p class="ac-own-note">${rcIcon('flag')}Your bio is hidden while the HT team reviews reports.</p>` : ''}
       <div class="ac-own-actions"><button class="ac-btn" type="button" data-ac-edit>${rcIcon('book')}Edit Card</button></div>`
-    settlePhotos(wrap)
+    settle(wrap)
     wrap.querySelector('[data-ac-edit]').onclick = () => openEditCard()
     const adj = wrap.querySelector('.ac-photo-adjust')
     if (adj) adj.onclick = (e) => { e.stopPropagation(); onAdjust?.() }
@@ -217,19 +250,19 @@ function paintOther(body, card) {
   }
   if (card.self) {
     body.innerHTML = `${agentCardHtml(card)}<div class="ac-actions is-one"><button class="btn btn-primary ac-act" type="button" data-edit>${rcIcon('book')}Edit Card</button></div>`
-    settlePhotos(body)
+    settle(body)
     body.querySelector('[data-edit]').onclick = () => openEditCard()
     return
   }
-  const invite = card.invite
+  const reported = card.relation?.reportedReasons || []
+  const allReported = REPORT_REASONS.every((r) => reported.includes(r) || (r === 'bio' && !card.bio))
   body.innerHTML = `${agentCardHtml(card)}
-    ${invite ? `<div class="ac-actions is-one"><button class="btn btn-primary ac-act" type="button" data-invite>${rcIcon('handshake')}Invite to Quest</button></div>
-      <p class="ac-note">Invites them to your ${invite.districtName ? `<b>${esc(invite.districtName)}</b> ` : ''}quest. They accept on their side; the usual quest rules apply.</p>` : ''}
+    ${inviteHtml(card.invite)}
     <div class="ac-more">
-      <button type="button" data-report ${card.relation?.reported ? 'disabled' : ''}>${rcIcon('flag')}${card.relation?.reported ? 'Reported' : 'Report'}</button>
+      <button type="button" data-report ${allReported ? 'disabled' : ''}>${rcIcon('flag')}${allReported ? 'Reported' : 'Report'}</button>
       <button type="button" data-block>${rcIcon('lock')}Block</button>
     </div>`
-  settlePhotos(body)
+  settle(body)
   const inv = body.querySelector('[data-invite]')
   if (inv) {
     inv.onclick = async () => {
@@ -245,16 +278,40 @@ function paintOther(body, card) {
   body.querySelector('[data-block]').onclick = () => confirmBlock(card)
 }
 
+/** Invite to Quest, worded from what the card knows (server inviteOption):
+ *  ready / starts → the button; busy → a disabled one that says why. The
+ *  tap still runs every real check on the server. */
+function inviteHtml(invite) {
+  if (!invite) return ''
+  const where = invite.districtName ? `<b>${esc(invite.districtName)}</b> ` : ''
+  if (invite.state === 'busy') {
+    return `<div class="ac-actions is-one"><button class="btn btn-ghost ac-act" type="button" disabled>${rcIcon('mapPin')}Restoring another district</button></div>
+      <p class="ac-note">They can join your ${where}quest once they’re between districts.</p>`
+  }
+  const note = invite.state === 'starts'
+    ? `They’re between districts, so accepting starts ${where || 'your district '}for them and seats them on your team.`
+    : `Invites them to your ${where}quest. They accept on their side.`
+  return `<div class="ac-actions is-one"><button class="btn btn-primary ac-act" type="button" data-invite>${rcIcon('handshake')}Invite to Quest</button></div>
+    <p class="ac-note">${note}</p>`
+}
+
 /* ── Report / block ────────────────────────────────────────────────────── */
 
 const REASON_TEXT = { bio: 'Their bio', name: 'Their codename', photo: 'Their photo', harassment: 'Harassment or bullying', other: 'Something else' }
 
 function openReport(card) {
+  const done = card.relation?.reportedReasons || []
+  const reasons = REPORT_REASONS
+  const first = reasons.find((r) => !done.includes(r) && !(r === 'bio' && !card.bio))
   const sheet = sheetShell('ac-report')
   const body = sheet.querySelector('.ac-sheet-body')
   body.innerHTML = `<div class="eyebrow">Report ${esc(card.codename)}</div>
     <p class="ac-note">Reports go to the HT team. ${esc(card.codename)} isn’t told who reported them.</p>
-    <div class="ac-reasons" role="radiogroup">${REPORT_REASONS.map((r, i) => `<label class="ac-reason"><input type="radio" name="acr" value="${r}" ${i === 0 ? 'checked' : ''}><span>${esc(REASON_TEXT[r])}</span></label>`).join('')}</div>
+    <div class="ac-reasons" role="radiogroup">${reasons.map((r) => {
+      const off = done.includes(r) || (r === 'bio' && !card.bio)
+      const on = !off && r === first
+      return `<label class="ac-reason${off ? ' is-off' : ''}"><input type="radio" name="acr" value="${r}" ${on ? 'checked' : ''} ${off ? 'disabled' : ''}><span>${esc(REASON_TEXT[r])}</span>${done.includes(r) ? '<small>Reported</small>' : ''}</label>`
+    }).join('')}</div>
     <label class="ed-label" for="acrNote">Anything else <small>optional</small></label>
     <div class="ed-field"><textarea id="acrNote" rows="2" maxlength="200"></textarea></div>
     <div class="ed-actions"><button class="btn btn-ghost" type="button" data-cancel>Cancel</button><button class="btn btn-primary" type="button" data-send>Send report</button></div>`
@@ -265,6 +322,7 @@ function openReport(card) {
     const reason = body.querySelector('input[name="acr"]:checked')?.value
     const res = await call('reportAgentCard', { agentNo: getAgentNo(), cardKey: card.cardKey, reason, note: body.querySelector('#acrNote').value }).catch(() => null)
     if (!res?.success) { toast(errText(res?.error)); e.target.disabled = false; return }
+    card.relation = { ...(card.relation || {}), reportedReasons: [...done, reason] }
     hideOverlay()
     toast('Thanks. The HT team will take a look.')
   }
@@ -367,7 +425,7 @@ export async function openEditCard() {
   const save = body.querySelector('[data-save]')
   const refresh = () => {
     preview.innerHTML = agentCardHtml(previewCard())
-    settlePhotos(preview)
+    settle(preview)
     const n = normalizeBio(draft.bio)
     count.textContent = `${n ? Array.from(n).length : 0}/${BIO_MAX}`
     const problem = locked ? 'locked' : bioProblem(n)
