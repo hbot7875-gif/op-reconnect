@@ -172,3 +172,13 @@ test('invite availability: from known district status only', () => {
   assert.equal(inviteAvailability(open, { districtId: 'd9' }).state, 'ready')
   assert.equal(inviteAvailability(quest, {}).districtId, 'd1')
 })
+
+test('era themes: each theme ground outranks the default card background', () => {
+  // Vite links the era CSS before reconnect.css (shared chunk), so a bare
+  // .ac-skin-era-x rule ties with .ac-card and loses: the card stayed purple.
+  const css = readFileSync(new URL('../../../../css/agent-card-eras.css', import.meta.url), 'utf8')
+  for (const e of ERAS) {
+    assert.ok(css.includes(`:is(.ac-card, .ep-sw).${'ac-skin-' + e.id} {`), `${e.id} ground rule is qualified`)
+    assert.ok(!new RegExp(`^\.ac-skin-${e.id} \{`, 'm').test(css), `${e.id} has no bare ground rule`)
+  }
+})

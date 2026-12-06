@@ -476,9 +476,9 @@ function skinPickerHtml(skins, current, restored) {
   const need = next ? Number(String(next.hint || '').match(/\d+/)?.[0]) || 0 : 0
   const nextHtml = next
     ? `Next: <b>${esc(next.name)}</b> at ${need} restored${need > restored ? ` (${need - restored} to go)` : ''}`
-    : 'Every era theme unlocked.'
+    : 'Every BTS era theme unlocked.'
   return `${stylesHtml}
-    <div class="ep-group"><div class="ep-head"><b>Era themes</b><span>${open} of ${eras.length} unlocked</span></div>
+    <div class="ep-group"><div class="ep-head"><b>BTS era themes</b><span>${open} of ${eras.length} unlocked</span></div>
       <p class="ep-next">${nextHtml}</p>
       <div class="ep-row">${eras.map((s) => `<button type="button" class="ep-tile${s.id === current ? ' is-on' : ''}${s.open ? '' : ' is-locked'}" data-skin="${esc(s.id)}" ${s.open ? '' : 'disabled'} aria-label="${esc(s.name)}${s.open ? '' : `, locked, ${esc(s.hint || '')}`}"><span class="ep-sw ac-skin-${esc(s.id)}"><span class="ac-foil"></span></span><b>${esc(s.name)}</b><small>${s.open ? `${esc(s.artist || '')}${s.year ? ` · ${esc(s.year)}` : ''}` : `${lock}${esc(s.hint || '')}`}</small></button>`).join('')}</div></div>`
 }
@@ -519,7 +519,7 @@ export async function openEditCard() {
     <p class="ed-err" role="alert" hidden></p>
     <div class="ed-label">Favourite badge <small>${badges.length ? 'earned badges only' : 'earn a badge to show one here'}</small></div>
     <div class="ed-badges">${badges.length ? `<button type="button" class="ed-badge is-none${draft.favBadgeId ? '' : ' is-on'}" data-badge="" aria-label="No favourite badge">${rcIcon('x')}</button>` : ''}${badges.map((b) => `<button type="button" class="ed-badge${b.badgeId === draft.favBadgeId ? ' is-on' : ''}" data-badge="${esc(b.badgeId)}" aria-label="${esc(b.name)}"><img src="${esc(b.artworkUrl)}" alt="" loading="lazy"></button>`).join('')}</div>
-    <div class="ed-label">Card style</div>
+    <div class="ed-label">Classic themes</div>
     ${skinPickerHtml(skins, draft.skin, restored)}
     <button type="button" class="ed-toggle" data-district aria-pressed="${draft.showDistrict}"><span><b>Show what I’m restoring</b><small>District and progress on your card</small></span><span class="ed-switch${draft.showDistrict ? ' is-on' : ''}"><i></i></span></button>
     <div class="ed-actions"><button class="btn btn-ghost" type="button" data-cancel>Cancel</button><button class="btn btn-primary" type="button" data-save>Save card</button></div>`
