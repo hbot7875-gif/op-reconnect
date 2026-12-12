@@ -44,6 +44,7 @@ import { activeLeave, leaveStatus, frozenDistrictDates } from './leave.ts'
 import { awardCollectibleXp, questKeys } from './collectible-rewards.ts'
 import { cardLiveFor, cardLiveChanged, cardSerial } from './agent-card-rules.js'
 import { districtPercent } from '../../../../js/district-progress.js'
+import { bulletinFreshAt } from './bulletin-fresh.ts'
 
 
 // rc_agents (migration 016) is this season's own account table — a clean
@@ -138,6 +139,9 @@ async function buildStateInner(supabase: SupabaseDB, content: GameContent, agent
   const cap = PERSONAL_COUNT_CAP
   const allowlist: string[] = content.config.bts_artists || []
   const today = todayKst()
+  // City Bulletin map dot: shared cached list, started now so it overlaps
+  // the other reads (see bulletin-fresh.ts). Never throws.
+  const bulletinFreshP = bulletinFreshAt(supabase, player.agent_no)
   // The real "online now" signal — see feed.ts's markOnline for why this,
   // not raw_streams, is what makes "who's here right now" trustworthy. It is
   // written at the END of the poll now, in the same update as the Agent
@@ -759,6 +763,9 @@ async function buildStateInner(supabase: SupabaseDB, content: GameContent, agent
       friendSignal: player.friend_signal || null,
       // City Bulletin bell: [{i, k, e, at, d, n}] per open post with activity.
       bulletinSignal: player.bulletin_signal || null,
+      // City Bulletin map dot: newest post another agent made that this one
+      // may see (creation time only; the device keeps its own seen mark).
+      bulletinNewAt: await bulletinFreshP,
       // BOTZ redesign Phase 2 — see charge-economy.ts / magic-shop.ts.
       chargeCells: walletCells,
       wings: player.wings || 0,

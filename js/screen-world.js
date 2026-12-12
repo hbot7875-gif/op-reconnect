@@ -61,7 +61,7 @@ import { eraSymbol } from './era-symbols.js'
 import { serendipityRoomArt } from './serendipity-room-scene.js'
 import { birthdayPopupCard, birthdayPopupCopy, birthdayPopupSeen, markBirthdayPopupSeen, birthdayGiftContents, specialErasPopup, specialEraSectionHtml, SPECIAL_ERAS_POPUP_ID } from './birthday-era-popup.js'
 import { getAgentNo } from './session.js'
-import { bulletinUnseen } from './bulletin-signal.js'
+import { bulletinUnseen, bulletinFreshNew } from './bulletin-signal.js'
 import { playlistMakerKnown, isPlaylistMaker, openPlaylistMaker } from './maker-shortcut.js'
 
 export function renderWorld(container, state) {
@@ -391,7 +391,7 @@ function cityPlan(state) {
       arirangPartyIsCounting(),
     ] : [null, false, null, false, false]),
     { ...backupMapOpts(state), onRunArmy: () => openRunArmy(), runArmyNew: runArmyIsNew(), onGda: (origin) => goGda(origin),
-      onBulletin: (origin) => goBulletin(origin), bulletinNew: bulletinUnseen(state).total > 0,
+      onBulletin: (origin) => goBulletin(origin), bulletinNew: bulletinUnseen(state).total > 0, bulletinFresh: bulletinFreshNew(state),
       ...(!LIB_ARCHIVED && libMapVenue() ? { lib: libMapVenue() } : {}),
       ...(dj ? { onDjBooth: () => openPlaylistMaker() } : {}), ...(jiminRoom ? { birthdayIcon: '🌙', birthdayLabel: 'Jimin Day Party', birthdayAtTop: true } : {}),
       // MAMA 2026: on the map exactly while the server sends its summary

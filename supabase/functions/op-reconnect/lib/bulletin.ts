@@ -16,6 +16,7 @@
 import type { SupabaseDB, GameContent } from './config.ts'
 import { resolveEquippedBadges } from './badge-profile.ts'
 import { blockedWithTeam } from './social-blocks.ts'
+import { refreshBulletinFresh } from './bulletin-fresh.ts'
 import { activeLeave } from './leave.ts'
 import { freezeGoals } from './districts.ts'
 import { openWards } from './quest-invite-rules.js'
@@ -288,6 +289,7 @@ export async function postBulletin(supabase: SupabaseDB, content: GameContent, p
     p_agent: me, p_kind: kind, p_district: districtId, p_mission: missionId, p_topic: topic, p_body: body,
   })
   if (error) return fail('post_failed')
+  if (data?.ok) refreshBulletinFresh(supabase)
   return data?.ok ? { success: true, id: data.id } : fail(data?.error || 'post_failed')
 }
 
@@ -315,6 +317,7 @@ export async function removeBulletinPost(supabase: SupabaseDB, params: any) {
   if (!id) return fail('not_found')
   const { data, error } = await supabase.rpc('rc_bulletin_remove', { p_agent: agentOf(params), p_post: id })
   if (error) return fail('remove_failed')
+  if (data?.ok) refreshBulletinFresh(supabase)
   return data?.ok ? { success: true } : fail(data?.error || 'remove_failed')
 }
 
@@ -633,6 +636,7 @@ export async function adminModerateBulletin(supabase: SupabaseDB, params: any) {
     const { error } = await supabase.from('rc_players').update({ bulletin_paused_until: until }).eq('agent_no', target)
     if (error) return fail('moderation_failed')
     await supabase.from('rc_social_audit').insert({ actor: 'admin', action: `bulletin_${action}`, target_no: target, detail: { until } })
+    refreshBulletinFresh(supabase)
     return { success: true }
   }
   const type = params.type === 'reply' ? 'reply' : params.type === 'post' ? 'post' : null
@@ -659,6 +663,7 @@ export async function adminModerateBulletin(supabase: SupabaseDB, params: any) {
   const { data: owner } = await supabase.from('rc_bulletin_posts').select('agent_no').eq('id', postId).maybeSingle()
   if (owner?.agent_no) await supabase.rpc('rc_bulletin_signal_refresh', { p_agent: owner.agent_no })
   await supabase.from('rc_social_audit').insert({ actor: 'admin', action: `bulletin_${action}`, target_no: item.agent_no, detail: { type, id: String(id) } })
+  if (type === 'post') refreshBulletinFresh(supabase)
   return { success: true }
 }
 

@@ -392,3 +392,10 @@
 .blt-tabs button.is-on .rl-i { color: var(--v-violet-hi); }
 .blt-tabsub { margin: 0 4px 8px; color: rgba(230,214,196,.62); }
 @media (max-width: 370px) { .blt-tabs button { padding: 0 6px; gap: 5px; font-size: 11.5px; } }
+
+/* City map: lavender dot on the Bulletin marker for other agents' new posts.
+   A gentle 2s pulse; a still dot when the player prefers reduced motion. */
+.cm-tool-fresh { fill: #d9ccff; stroke: #0a0910; stroke-width: .4; pointer-events: none;
+  transform-box: fill-box; transform-origin: center; animation: blt-fresh 2s ease-in-out infinite; }
+@keyframes blt-fresh { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .7; transform: scale(.85); } }
+@media (prefers-reduced-motion: reduce) { .cm-tool-fresh { animation: none; } }

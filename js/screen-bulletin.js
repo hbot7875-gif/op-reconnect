@@ -19,7 +19,7 @@ import { goWorld } from './router.js'
 import { avatar, settleAvatars } from './friends.js'
 import { inviteErrText, confirmBlock } from './agent-card.js'
 import { openHelp } from './help.js'
-import { bulletinUnseen, markBulletinSeen } from './bulletin-signal.js'
+import { bulletinUnseen, markBulletinSeen, markBoardSeen } from './bulletin-signal.js'
 import {
   BODY_MAX, REPLY_MAX, NOTE_MAX, LINK_NAME_MAX, ASK_TOPICS, PLATFORMS, STALE_TEXT,
   cleanText, textProblem, parsePlaylistLink, looksLikeHelp, errorText,
@@ -88,6 +88,8 @@ export function renderBulletin(scene, state, scr = {}) {
   // A poll repaint on the same screen keeps the board as it is.
   if (root?.isConnected && scene.contains(root)) { paintTabs(); return }
   teardownBulletin()
+  // Opening the board clears the City map's lavender dot.
+  markBoardSeen(state?.bulletinNewAt)
   kind = FILTERS.some((c) => c.id === scr.bulletinKind) ? scr.bulletinKind : 'all'
   scene.innerHTML = ''
   root = el('section', 'blt-screen')
@@ -141,6 +143,7 @@ async function load(k, { append = false } = {}) {
   }
   counts = res.counts || counts
   openKinds = res.open || openKinds
+  markBoardSeen(...(res.posts || []).map((p) => p.createdAt))
   boards[k] = append && prev
     ? { ...prev, posts: [...prev.posts, ...res.posts.filter((p) => !prev.posts.some((q) => q.id === p.id))], next: res.next }
     : { posts: res.posts, next: res.next, mine: res.mine || null }

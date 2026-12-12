@@ -44,3 +44,27 @@ export function markBulletinSeen(postId, e) {
 export function markAllBulletinSeen(state) {
   for (const x of bulletinSignal(state)) markBulletinSeen(x.i, x.e)
 }
+
+// Map dot: other agents' new posts. The server sends the creation time of
+// the newest post this agent may see (state.bulletinNewAt); the device keeps
+// when it last opened the board. Nothing is written to the server.
+const boardKey = () => `rc_blt_board_seen:${getAgentNo() || ''}`
+const ms = (v) => { const t = Date.parse(v || ''); return Number.isFinite(t) ? t : 0 }
+
+/** A post newer than the last board visit (the lavender map dot). */
+export function bulletinFreshNew(state) {
+  const at = ms(state?.bulletinNewAt)
+  if (!at) return false
+  let seen = 0
+  try { seen = ms(localStorage.getItem(boardKey())) } catch { /* private mode */ }
+  return at > seen
+}
+
+/** Opening the board clears the dot up to the newest post it knows of. */
+export function markBoardSeen(...times) {
+  const best = Math.max(0, ...times.map(ms))
+  if (!best) return
+  try {
+    if (best > ms(localStorage.getItem(boardKey()))) localStorage.setItem(boardKey(), new Date(best).toISOString())
+  } catch { /* private mode */ }
+}
