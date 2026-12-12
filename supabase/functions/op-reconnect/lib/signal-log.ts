@@ -7,7 +7,7 @@ import type { SupabaseDB } from './config.ts'
 import { loadContent, limits, trackArtistOverrides } from './config.ts'
 import { fetchStreamRows, streamFreshness } from './streams.ts'
 import type { StreamRow } from './streams.ts'
-import { normalizeKey, normKeyFull, countedArtistPlays } from './text.ts'
+import { normalizeKey, normKeyFull, countedArtistPlays, bucketArtist } from './text.ts'
 import { todayKst, kstDateOf, kstDayBounds } from './kst.ts'
 import { districtProgress } from './districts.ts'
 import { getBackupOverlay } from './backup-pass.ts'
@@ -108,13 +108,15 @@ export async function getSignalLog(supabase: SupabaseDB, params: Record<string, 
 
   const allStreams: any[] = canonical.rows.map((r) => {
     const key = normKeyFull(r.track_name)
-    const eligible = countedArtistPlays({ [normalizeKey(r.artist_name || '')]: 1 }, allowlist, key, overrides) > 0
+    const artistKey = bucketArtist(r.track_name, r.artist_name)
+    const eligible = countedArtistPlays({ [artistKey]: 1 }, allowlist, key, overrides) > 0
     return {
       track: r.track_name,
       artist: r.artist_name || null,
       album: r.album_name || null,
       at: r.listened_at,
       key,
+      artistKey,
       eligible,
       reason: eligible ? null : 'artist_not_eligible',
       source: botzSourceSetup(agentRow).source,

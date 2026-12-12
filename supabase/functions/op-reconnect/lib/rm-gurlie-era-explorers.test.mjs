@@ -12,7 +12,8 @@ import { pathToFileURL } from 'node:url'
 import { freezeGoals, goalTargetForMode } from './districts.ts'
 import { goalKeys } from './transmission.ts'
 import { countedGoalStreams } from './derive.ts'
-import { normKeyFull, goalKeyPlays, artistOnlyKey, splitGoalKey } from './text.ts'
+import { normKeyFull, goalKeyPlays, artistOnlyKey, splitGoalKey, bucketArtist } from './text.ts'
+import { bucketRows } from './derive.ts'
 import { weekPlays } from './collectible-rewards.ts'
 import { eraCardsConfig, memberEraCards, eraCardsTeamProgress, eraCardId, eraCardName } from './reconnect-era-cards.ts'
 import { refreshMission } from './reconnect-missions.ts'
@@ -54,6 +55,35 @@ test('White Christmas counts only plays credited to V (not Bing Crosby, Bublé, 
   assert.equal(goalKeyPlays({}, key), 0)
   assert.equal(goalKeyPlays({ 'white christmas': { n: 2, a: { '뷔': 2 } } }, key), 0, 'raw Hangul never reaches a bucket; keys are normalized')
   assert.equal(goalKeyPlays({ 'white christmas': { n: 2, a: { [normKeyFull('뷔')]: 2 } } }, key), 2, 'normalized 뷔 credit counts')
+})
+
+test('"White Christmas (with V of BTS)" credited only to Bing Crosby counts for V; his own original does not', () => {
+  const key = goalKeys(WC)[0]
+  // Stats.fm's spelling (174 plays / 15 agents by 2026-12-12) gains V.
+  assert.equal(bucketArtist('White Christmas (with V of BTS)', 'Bing Crosby'), 'bing crosby v')
+  assert.equal(bucketArtist('White Christmas (with V of BTS)', ''), 'v')
+  // Already credited to V: unchanged, never doubled.
+  assert.equal(bucketArtist('White Christmas (with V of BTS)', 'V, Bing Crosby'), 'v bing crosby')
+  assert.equal(bucketArtist('White Christmas (with V of BTS)', 'V'), 'v')
+  // No bracket naming V: Bing Crosby's 1942 recording, Bublé, etc. stay out.
+  assert.equal(bucketArtist('White Christmas', 'Bing Crosby'), 'bing crosby')
+  assert.equal(bucketArtist('White Christmas (Remastered 2019)', 'Bing Crosby'), 'bing crosby')
+  assert.equal(bucketArtist('White Christmas', 'Michael Bublé'), 'michael buble')
+  // Instrumentals key apart, so the credit never reaches the goal's title.
+  assert.equal(normKeyFull('White Christmas (with V of BTS) (Instrumental)'), 'white christmas instrumental')
+  // Only White Christmas is singled out.
+  assert.equal(bucketArtist('Angel Pt. 1 (feat. Jimin of BTS, JVKE & Muni Long)', 'JVKE'), 'jvke')
+  assert.equal(bucketArtist('Dynamite', 'BTS'), 'bts')
+
+  const t = Date.parse('2026-12-10T03:00:00Z') / 1000
+  const day = [...bucketRows([
+    { track_name: 'White Christmas (with V of BTS)', artist_name: 'Bing Crosby', listened_at: t },
+    { track_name: 'White Christmas (with V of BTS)', artist_name: 'V, Bing Crosby', listened_at: t + 200 },
+    { track_name: 'White Christmas', artist_name: 'Bing Crosby', listened_at: t + 400 },
+    { track_name: 'White Christmas (with V of BTS) (Instrumental)', artist_name: 'Bing Crosby', listened_at: t + 600 },
+  ]).values()][0].bucket
+  assert.equal(goalKeyPlays(day, key), 2, 'both V-version plays count; the original and the instrumental do not')
+  assert.equal(day['white christmas'].n, 3)
 })
 
 test('White Christmas instrumentals never count (owner 2026-12-06); other songs keep their keys', () => {

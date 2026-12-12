@@ -5,6 +5,21 @@
  * This module only spends those remaining counters chronologically; it does
  * not decide which tracks, targets, aliases, or artists are valid.
  */
+// A goal key is either a plain title key or, for an artist-only goal
+// (rc_goals.config.artistOnly, e.g. White Christmas = V's version only),
+// "<title key>@@<artist token>|<artist token>" (see text.ts artistOnlyKey).
+// The artist-only kind matches a play of that title whose credited artist
+// contains one of the tokens, the same word-boundary rule goal progress uses.
+function slotKeysMatch(keys, row) {
+  return (keys || []).some((key) => {
+    const sep = key.indexOf('@@')
+    if (sep < 0) return key === row.key
+    if (key.slice(0, sep) !== row.key) return false
+    const artist = ` ${row.artistKey || ''} `
+    return key.slice(sep + 2).split('|').some((token) => token && artist.includes(` ${token} `))
+  })
+}
+
 export function annotateBotzStreams(rows, context = {}, out = {}) {
   const district = context.district ? structuredClone(context.district) : null
   // The counters after every row is spent, so the caller can say what the
@@ -26,7 +41,7 @@ export function annotateBotzStreams(rows, context = {}, out = {}) {
     if (row.recelebrate) row.attributions.push({ kind: 'recelebrate', ...row.recelebrate })
 
     if (birthday && row.at >= birthday.activeFrom && row.at <= birthday.activeTo) {
-      const matchingSlots = birthday.slots.filter((candidate) => candidate.keys.includes(row.key))
+      const matchingSlots = birthday.slots.filter((candidate) => slotKeysMatch(candidate.keys, row))
       const slot = matchingSlots.find((candidate) => candidate.credited < candidate.limit)
       if (slot) {
         slot.credited++
@@ -38,7 +53,7 @@ export function annotateBotzStreams(rows, context = {}, out = {}) {
       let helped = false
       let matchedDistrictGoal = false
       for (const slot of district.trackSlots || []) {
-        if (!slot.keys.includes(row.key)) continue
+        if (!slotKeysMatch(slot.keys, row)) continue
         matchedDistrictGoal = true
         if (slot.remaining > 0) {
           slot.remaining--
@@ -46,7 +61,7 @@ export function annotateBotzStreams(rows, context = {}, out = {}) {
         }
       }
       for (const album of district.albums || []) {
-        const matchingSlots = album.slots.filter((candidate) => candidate.keys.includes(row.key))
+        const matchingSlots = album.slots.filter((candidate) => slotKeysMatch(candidate.keys, row))
         if (!matchingSlots.length) continue
         matchedDistrictGoal = true
         const ownPasses = Math.min(...album.slots.map((slot) => slot.have), album.cap)
@@ -61,7 +76,7 @@ export function annotateBotzStreams(rows, context = {}, out = {}) {
       else if (matchedDistrictGoal) matchedFilledGoal = true
     } else if (district) {
       matchedBeforeStart = [...(district.trackSlots || []), ...(district.albums || []).flatMap((album) => album.slots || [])]
-        .some((slot) => slot.keys.includes(row.key))
+        .some((slot) => slotKeysMatch(slot.keys, row))
     }
 
     if (!row.attributions.length) {

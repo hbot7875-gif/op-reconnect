@@ -18,7 +18,7 @@
 //     with its own counter in meta, so a second recount of the same day pays
 //     only for plays added since, and nothing is ever paid twice.
 
-import { normKeyFull, normalizeKey, countedArtistPlays, splitGoalKey } from './text.ts'
+import { normKeyFull, normalizeKey, countedArtistPlays, splitGoalKey, bucketArtist } from './text.ts'
 import { kstDayBounds } from './kst.ts'
 import type { DayBucket } from './transmission.ts'
 import type { FrozenGoals } from './districts.ts'
@@ -97,7 +97,7 @@ export function eligibleAddedPlays(
     total.set(key, (total.get(key) || 0) + 1)
     const live = windows.some((w) => r.listened_at >= w.from && r.listened_at <= w.to && w.keys.has(key))
     if (!live) continue
-    const artist = normalizeKey(r.artist_name || '')
+    const artist = bucketArtist(r.track_name, r.artist_name)
     if (countedArtistPlays({ [artist]: 1 }, allowlist, key, overrides) < 1) continue
     eligible.set(key, (eligible.get(key) || 0) + 1)
   }

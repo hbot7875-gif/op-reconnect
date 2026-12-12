@@ -3,7 +3,7 @@
 // happens at read time. Deleting a rollup row and re-calling getGameState
 // reproduces it exactly; the XP ledger's unique dedup keys absorb recomputes.
 
-import { normKeyFull, normalizeKey, countedArtistPlays, goalKeyEntry, splitGoalKey } from './text.ts'
+import { normKeyFull, normalizeKey, countedArtistPlays, goalKeyEntry, splitGoalKey, bucketArtist } from './text.ts'
 import { kstDateOf, todayKst, kstDayBounds, addDaysStr, kstDatesBetween } from './kst.ts'
 import { fetchStreamRows } from './streams.ts'
 import type { AgentSourceRow } from './streams.ts'
@@ -112,7 +112,7 @@ export function bucketRows(rows: { track_name: string; artist_name: string; list
     if (!key) continue
     const b = entry.bucket[key] || (entry.bucket[key] = { n: 0, a: {} })
     b.n++
-    const artist = normalizeKey(r.artist_name || '')
+    const artist = bucketArtist(r.track_name, r.artist_name)
     b.a[artist] = (b.a[artist] || 0) + 1
   }
   return byDay

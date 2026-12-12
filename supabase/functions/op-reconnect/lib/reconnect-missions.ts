@@ -43,7 +43,7 @@ import { activeLeave } from './leave.ts'
 import { openWards } from './quest-invite-rules.js'
 import { kstDateOf, todayKst, addDaysStr, kstDayBounds } from './kst.ts'
 import { ONLINE_WINDOW_MS } from './feed.ts'
-import { normKeyFull, normalizeKey, goalKeyPlays, ARTIST_KEY_SEP } from './text.ts'
+import { normKeyFull, normalizeKey, goalKeyPlays, ARTIST_KEY_SEP, bucketArtist } from './text.ts'
 import { safeText, messageProblem, selectionProblem, publicQuest } from './quest-share-rules.js'
 import {
   sharedTracksConfig, pooledTrackPlays, memberSharedPlays, sharedTracksView, sharedTracksDone, publicSharedTracks,
@@ -347,7 +347,7 @@ export async function contributionTotals(
         const key = normKeyFull(row.track_name)
         if (key) totals.set(key, (totals.get(key) || 0) + 1)
         if (key && qualified.length) {
-          const one = { [key]: { n: 1, a: { [normalizeKey(row.artist_name || '')]: 1 } } }
+          const one = { [key]: { n: 1, a: { [bucketArtist(row.track_name, row.artist_name)]: 1 } } }
           for (const q of qualified) if (goalKeyPlays(one, q)) totals.set(q, (totals.get(q) || 0) + 1)
         }
       }

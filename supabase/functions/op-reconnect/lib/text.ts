@@ -75,6 +75,28 @@ export function normKeyFull(s: string): string {
   return symbols || normalizeKey(s)
 }
 
+// Some sources credit a collab only to the other artist even though the
+// title names the BTS member: Stats.fm reports "White Christmas (with V of
+// BTS)" as Bing Crosby alone (174 plays from 15 agents in the week to
+// 2026-12-12), so V's own artist-only goal never saw them. For the titles
+// listed here only, a title bracket that names the member adds that member
+// to the play's credited artist. A bare "White Christmas" credited to Bing
+// Crosby is his own 1942 recording and stays exactly as it was.
+const BRACKET_MEMBER_CREDIT: Record<string, { bracket: RegExp; member: string }> = {
+  'white christmas': { bracket: /[([（【][^)\]）】]*\bv of bts\b[^)\]）】]*[)\]）】]/i, member: 'v' },
+}
+
+/** The artist a play is bucketed under: the normalized reported artist, plus
+ *  the named member for a BRACKET_MEMBER_CREDIT title whose bracket names
+ *  them and whose credit leaves them out. Everything else is unchanged. */
+export function bucketArtist(trackName: string | null | undefined, artistName: string | null | undefined): string {
+  const artist = normalizeKey(artistName || '')
+  const rule = BRACKET_MEMBER_CREDIT[normKeyFull(trackName || '')]
+  if (!rule || !rule.bracket.test(String(trackName || ''))) return artist
+  if (` ${artist} `.includes(` ${rule.member} `)) return artist
+  return artist ? `${artist} ${rule.member}` : rule.member
+}
+
 /** Spotify free-tier ad fingerprint — never store or count these. */
 export function isAdScrobble(trackName: string | null | undefined, artistName: string | null | undefined): boolean {
   const t = (trackName || '').trim().toLowerCase()

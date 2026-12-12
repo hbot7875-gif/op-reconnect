@@ -86,3 +86,20 @@ test('still-needed is empty once every goal is filled', () => {
   assert.deepEqual(botzDistrictStillNeeded(district), { items: [], total: 0 })
   assert.deepEqual(botzDistrictStillNeeded(null), { items: [], total: 0 })
 })
+
+test('artist-only goal keys (White Christmas = V only) credit by title AND artist', () => {
+  const key = 'white christmas@@v|kim taehyung'
+  const district = { id: 'rmg', label: 'RM Gurlie Gallery', activeFrom: 0, trackSlots: [{ keys: [key], remaining: 5 }], albums: [] }
+  const vJam = { track: 'White Christmas (with V of BTS)', key: 'white christmas', artistKey: 'bing crosby v', at: 1, eligible: true }
+  const bing = { track: 'White Christmas', key: 'white christmas', artistKey: 'bing crosby', at: 2, eligible: true }
+  const vantae = { track: 'White Christmas', key: 'white christmas', artistKey: 'vantae', at: 3, eligible: true }
+  const rows = [vJam, bing, vantae]
+  annotateBotzStreams(rows, { district })
+  assert.equal(vJam.attributions[0]?.kind, 'district')
+  assert.deepEqual(bing.attributions, [])
+  assert.deepEqual(vantae.attributions, [])
+  // Plain keys still match by title alone.
+  const plain = [jam('SWIM', 4)]
+  annotateBotzStreams(plain, { district: { ...district, trackSlots: [{ keys: ['swim'], remaining: 1 }] } })
+  assert.equal(plain[0].attributions[0]?.kind, 'district')
+})
