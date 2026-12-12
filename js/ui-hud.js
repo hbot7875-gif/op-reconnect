@@ -36,7 +36,7 @@ import { openHelp, openHelpInbox } from './help.js'
 import { paintHelpFab } from './help-fab.js'
 import { photoOnly, photoOnlyCached } from './badge-photo-only.js'
 import { hasMoonReview } from './moon-review-dot.js'
-import { unseenFriendRequests, unseenFriendAccepts, markFriendRequestsSeen, markFriendAcceptsSeen, friendSignal, namesLine, openFriendRequests, friendSignalCards, signalContext, markFriendSignalsSeen, thankFriends } from './friends.js'
+import { unseenFriendRequests, unseenFriendAccepts, markFriendRequestsSeen, markFriendAcceptsSeen, friendSignal, namesLine, openFriendRequests, friendSignalCards, signalContext, markFriendSignalsSeen, thankFriends, friendInviteCards, markInviteDone, endsLine, joinFriendRoom } from './friends.js'
 import { openAgentCard } from './agent-card.js'
 import { bulletinUnseen, markBulletinSeen, markAllBulletinSeen } from './bulletin-signal.js'
 
@@ -253,7 +253,7 @@ export function renderHud(container, state) {
   // Friends (Phase 2): requests waiting + accepted requests, from the
   // player row this poll already read (friendSignal), seen per device.
   // Friend Signals (Friends Phase 2) count once per card (grouped).
-  const friendsBell = unseenFriendRequests(state) + unseenFriendAccepts(state).length + friendSignalCards(state).length
+  const friendsBell = unseenFriendRequests(state) + unseenFriendAccepts(state).length + friendSignalCards(state).length + friendInviteCards(state).length
   // City Bulletin: one per post with something new (asks or replies).
   const bulletinBell = bulletinUnseen(state).posts.length
   const signalCount = invites.length + reconnectAlerts.length + unreadTotal + backupSignal + chestSignal + (teamChat?.unread || 0) + libTeamGc + helpSignal + connectSignal + friendsBell + bulletinBell + (state.savedInviteAlert ? 1 : 0)
@@ -483,6 +483,7 @@ function invitesSheet(state) {
   const friendReqs = friendSignal(state).r
   const friendAccepts = unseenFriendAccepts(state)
   const friendCards = friendSignalCards(state)
+  const friendInvites = friendInviteCards(state)
   const bulletinNew = bulletinUnseen(state).posts
   // A saved invite whose team (or another team there) has a spot now.
   const savedAlert = state.savedInviteAlert || null
@@ -511,7 +512,7 @@ function invitesSheet(state) {
     block.appendChild(actions)
     sheet.appendChild(block)
   }
-  if (!savedAlert && !invites.length && !alerts.length && !unreadSignals.length && !backupNew && !chestsNew && !teamChat && !libTeamGc && !helpReplies && !helpOpen && !connectNew.length && !connectJoined.length && !connectRemindNow && !friendReqs && !friendAccepts.length && !friendCards.length && !bulletinNew.length) {
+  if (!savedAlert && !invites.length && !alerts.length && !unreadSignals.length && !backupNew && !chestsNew && !teamChat && !libTeamGc && !helpReplies && !helpOpen && !connectNew.length && !connectJoined.length && !connectRemindNow && !friendReqs && !friendAccepts.length && !friendCards.length && !friendInvites.length && !bulletinNew.length) {
     sheet.appendChild(el('p', 'muted', "No messages, invites or partner alerts. If another agent signals you, it shows up here."))
   }
 
@@ -546,6 +547,51 @@ function invitesSheet(state) {
     ok.onclick = () => { markFriendAcceptsSeen(state); hideOverlay(); setState(state) }
     actions.append(view, ok)
     block.appendChild(actions)
+    sheet.appendChild(block)
+  }
+  // Friends Phase 3: War of Cards invites and Backup Pass asks, one card
+  // each. Not now / Decline only clears it here; the sender isn't told.
+  if (friendInvites.length) {
+    const block = el('div', 'bd-block frd-sigs')
+    block.innerHTML = `<div class="bd-block-head">Friend invites</div>`
+    for (const c of friendInvites) {
+      const card = el('div', `frd-sig-card is-${c.kind}`)
+      const x = c.ctx || {}
+      const detail = c.kind === 'backup'
+        ? `<dl class="frd-ask">
+            <div><dt>District</dt><dd>${esc(x.d || '')}</dd></div>
+            <div><dt>${x.k === 'album' ? 'Album' : 'Track'}</dt><dd>${esc(x.g || '')}</dd></div>
+            <div><dt>Still to go</dt><dd>${esc(String(x.r ?? ''))} stream${x.r === 1 ? '' : 's'}</dd></div>
+            <div><dt>Deadline</dt><dd>${esc(endsLine(x.e))}</dd></div></dl>`
+        : ''
+      card.innerHTML = `<p class="frd-sig-text">${esc(c.text)}</p>${detail}`
+      const row = el('div', 'frd-sig-acts')
+      const yes = el('button', 'btn btn-primary btn-sm', c.kind === 'woc' ? 'Join room' : 'Accept')
+      const no = el('button', 'btn btn-ghost btn-sm frd-thanks', c.kind === 'woc' ? 'Not now' : 'Decline')
+      no.onclick = () => { markInviteDone(c.id); card.remove(); if (!block.querySelector('.frd-sig-card')) block.remove(); setState(state) }
+      yes.onclick = async () => {
+        if (c.kind === 'woc') {
+          markInviteDone(c.id)
+          hideOverlay(); joinFriendRoom(x.code)
+          return
+        }
+        yes.disabled = true
+        const res = await call('joinBackupRequest', { agentNo: getAgentNo(), requestId: x.rq }).catch(() => null)
+        if (!res?.success) {
+          const why = { not_open: 'Another agent is already helping with this one.', expired: 'This Backup Pass has ended.', not_found: 'This Backup Pass isn’t available any more.',
+            already_helping_elsewhere: 'You’re already helping another agent.', already_paired_this_goal: 'You’ve already helped them with this goal.' }
+          toast(why[res?.error] || 'Couldn’t join right now. Try again.')
+          if (['not_open', 'expired', 'not_found'].includes(res?.error)) { markInviteDone(c.id); card.remove() } else yes.disabled = false
+          return
+        }
+        markInviteDone(c.id)
+        toast(`You’re helping ${c.name} with ${x.g || 'their goal'}`)
+        hideOverlay(); setState(state)
+      }
+      row.append(yes, no)
+      card.appendChild(row)
+      block.appendChild(card)
+    }
     sheet.appendChild(block)
   }
   // Friend Signals: one card per kind (cheers / congrats per district).

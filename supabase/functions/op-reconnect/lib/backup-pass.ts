@@ -253,7 +253,12 @@ export async function listOpenBackupRequests(supabase: SupabaseDB, content: Game
     .select('id, owner_agent_no, district_id, goal_kind, goal_ref, original_target, boosted_target, expires_at')
     .eq('status', 'open').neq('owner_agent_no', agentNo).order('opened_at', { ascending: true }).limit(30)
 
-  const live = (rows || []).filter((r: any) => new Date(r.expires_at).getTime() > Date.now())
+  // Blocked either way: neither sees the other's request (rc_backup_join
+  // refuses the same pairs). One read of this agent's blocks.
+  const { data: blocks } = await supabase.from('rc_social_blocks').select('agent_no, blocked_no')
+    .or(`agent_no.eq.${agentNo},blocked_no.eq.${agentNo}`)
+  const blocked = new Set<string>((blocks || []).map((b: any) => (b.agent_no === agentNo ? b.blocked_no : b.agent_no)))
+  const live = (rows || []).filter((r: any) => new Date(r.expires_at).getTime() > Date.now() && !blocked.has(r.owner_agent_no))
   const ownerNos = [...new Set(live.map((r: any) => r.owner_agent_no))]
   // Codename + chosen Instagram / X, one query (social-identity.ts).
   const names = await identityMap(supabase, ownerNos, { content })

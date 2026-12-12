@@ -25,7 +25,7 @@ import { el, esc, toast, showOverlay, hideOverlay, getState } from './state.js'
 import { call } from './api.js'
 import { getAgentNo } from './session.js'
 import { goDistrict } from './router.js'
-import { openBackupPassFlow, markBackupHelpSeen } from './backup-pass.js'
+import { openBackupPassFlow, markBackupHelpSeen, openAskFriends } from './backup-pass.js'
 
 const JOIN_ERRORS = {
   not_found: 'That request is no longer available.',
@@ -183,6 +183,13 @@ function ownPassBlock(o, api) {
   }
 
   const row = el('div', 'hz-links')
+  // Friends Phase 3: still waiting for anyone, so friends can be asked.
+  if (!helped) {
+    const ask = el('button', 'hz-link', 'Ask a friend')
+    ask.type = 'button'
+    ask.onclick = () => openAskFriends()
+    row.appendChild(ask)
+  }
   const go = el('button', 'hz-link', 'View the goal ↗')
   go.type = 'button'
   go.onclick = () => {

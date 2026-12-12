@@ -13,7 +13,7 @@ import { getAgentNo } from './session.js'
 import { rcIcon } from './reconnect-icons.js'
 import { isFramedArt } from './badge-frames.js'
 import { photoOnly, photoOnlyCached } from './badge-photo-only.js'
-import { goDistrict, goResources, goBulletin } from './router.js'
+import { goDistrict, goResources, goBulletin, goRunAmi } from './router.js'
 import { wantInviteDrawer } from './invite-intent.js'
 import { inviteErrText } from './agent-card.js'
 
@@ -91,7 +91,11 @@ const SIGNAL_COPY = {
   cheer: { one: (n) => `${n} is cheering you on! You’ve got this!`, many: (n) => `${n} are cheering you on! You’ve got this!` },
   congrats: { one: (n, d) => `${n} congratulates you on restoring ${d}! 🎉`, many: (n, d) => `${n} congratulate you on restoring ${d}! 🎉` },
   thanks: { one: (n) => `${n} sent you a 💜`, many: (n) => `${n} sent you a 💜` },
+  // Phase 3 invites: one card each (never grouped), shown until answered.
+  woc: { one: (n) => `${n} is inviting you to a round of War of Cards!` },
+  backup: { one: (n, d) => `${n} needs your help with ${d}!` },
 }
+const INVITE_KINDS = ['woc', 'backup']
 /** "EZZY", "EZZY and Mochi", "EZZY and 2 friends". */
 const sendersLine = (names) => (names.length <= 1 ? names[0] || 'A friend'
   : names.length === 2 ? `${names[0]} and ${names[1]}` : `${names[0]} and ${names.length - 1} friends`)
@@ -100,7 +104,7 @@ export function friendSignalCards(state) {
   const seen = Date.parse(seenAt(SIG_SEEN) || '') || 0
   const groups = new Map()
   for (const s of friendSignal(state).sig) {
-    if (Date.parse(s.at) <= seen) continue
+    if (INVITE_KINDS.includes(s.k) || Date.parse(s.at) <= seen) continue
     // Charge, check-in and thanks: one card per kind, however many friends
     // sent one (no spam). Cheers / congrats: one card per district.
     const key = s.k === 'cheer' || s.k === 'congrats' ? `${s.k}|${s.x?.d || ''}` : s.k
@@ -123,9 +127,109 @@ export function signalContext(card) {
   return [card.ctx.d, card.ctx.p != null ? `${card.ctx.p}%` : null, card.ctx.h ? `${card.ctx.h}h left` : null].filter(Boolean).join(' · ')
 }
 export function markFriendSignalsSeen(state) {
-  const latest = friendSignal(state).sig.map((s) => s.at).sort().pop()
+  const latest = friendSignal(state).sig.filter((s) => !INVITE_KINDS.includes(s.k)).map((s) => s.at).sort().pop()
   markSeen(SIG_SEEN, latest)
 }
+
+/* Phase 3: War of Cards invites and Backup Pass asks. Each is its own card
+   until it's answered here (Join / Accept / Not now / Decline) or the server
+   drops it (room invite older than 30 min; request joined, closed or
+   expired). Answered ids are kept on this device; the sender never learns. */
+const INV_DONE = 'rc_friend_inv_done:'
+function doneIds() { try { return JSON.parse(localStorage.getItem(INV_DONE + getAgentNo()) || '[]') } catch { return [] } }
+export function markInviteDone(id) {
+  try { localStorage.setItem(INV_DONE + getAgentNo(), JSON.stringify([...doneIds(), id].slice(-40))) } catch { /* no storage */ }
+}
+/** [{ id, kind, name, cardKey, text, ctx }] newest first. */
+export function friendInviteCards(state) {
+  const done = new Set(doneIds())
+  return friendSignal(state).sig
+    .filter((s) => INVITE_KINDS.includes(s.k) && !done.has(s.i) && s.x)
+    .filter((s) => s.k !== 'woc' || Date.now() - Date.parse(s.at) < 30 * 60000)
+    .map((s) => ({ id: s.i, kind: s.k, name: s.c || 'A friend', cardKey: s.ck, ctx: s.x, text: SIGNAL_COPY[s.k].one(s.c || 'A friend', s.x?.d || 'a goal') }))
+}
+/** A friend's room invite: open the game screen, which joins with this
+ *  code (every normal join check, Bomb included). */
+export function joinFriendRoom(code) {
+  try { sessionStorage.setItem('rc_runami_join', String(code || '')) } catch { /* no storage */ }
+  goRunAmi()
+}
+/** "Ends Dec 17" / "Ends today" for a Backup Pass card. */
+export function endsLine(iso) {
+  const t = Date.parse(iso || '')
+  if (!Number.isFinite(t)) return ''
+  const h = Math.round((t - Date.now()) / 3600000)
+  if (h <= 24) return h <= 1 ? 'Ends within the hour' : `Ends in ${h}h`
+  return `Ends ${new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`
+}
+
+/* ── Phase 3: the friend picker (War of Cards room, Backup Pass) ───────── */
+
+/** A sheet listing friends from load(); each ready row has a text button
+ *  (Invite / Ask). send(cardKey) returns the server's answer. */
+export function openFriendPicker({ eyebrow, title, note, actionLabel, sentLabel, stateLabel = {}, load, send, errText, limitNote = null }) {
+  const sheet = el('div', 'sheet ac-sheet frd-pick')
+  sheet.setAttribute('aria-label', title)
+  sheet.innerHTML = `<div class="ac-sheet-body"><div class="eyebrow">${esc(eyebrow)}</div><h3 class="frd-pick-title">${esc(title)}</h3>
+    <p class="ac-note">${esc(note)}</p><p class="frd-pick-limit" hidden></p>
+    <div class="frd-list frd-pick-list" aria-busy="true"><div class="frd-skel"></div><div class="frd-skel"></div></div>
+    <div class="ac-actions is-one"><button class="btn btn-ghost ac-act" type="button" data-close>Done</button></div></div>`
+  sheet.querySelector('[data-close]').onclick = hideOverlay
+  const list = sheet.querySelector('.frd-pick-list')
+  const limit = sheet.querySelector('.frd-pick-limit')
+  let left = null
+  const paint = (friends) => {
+    list.removeAttribute('aria-busy')
+    if (limitNote && left != null) { limit.hidden = false; limit.textContent = limitNote(left) }
+    if (!friends.length) { list.innerHTML = '<div class="frd-empty"><small>No friends can be asked right now.</small></div>'; return }
+    list.innerHTML = friends.map((f) => {
+      const ready = f.state === 'ready' && (left == null || left > 0)
+      const btn = ready
+        ? `<button type="button" class="rl-act is-accept" data-ask="${esc(f.cardKey)}"><span>${esc(actionLabel)}</span></button>`
+        : `<span class="frd-pick-state">${f.state === 'sent' || f.state === 'asked' ? `${rcIcon('check')}${esc(sentLabel)}` : esc(stateLabel[f.state] || (f.state === 'ready' ? 'Limit reached' : ''))}</span>`
+      return `<div class="frd-row is-static">${avatar(f)}<span class="frd-mid"><span class="frd-name">${esc(f.codename)}</span></span>${btn}</div>`
+    }).join('')
+    settleAvatars(list)
+  }
+  let friends = []
+  ;(async () => {
+    const res = await load().catch(() => null)
+    if (!res?.success) { list.removeAttribute('aria-busy'); list.innerHTML = `<div class="frd-empty"><small>${esc(errText(res?.error))}</small></div>`; return }
+    friends = res.friends || []
+    left = res.asksLeft ?? null
+    paint(friends)
+  })()
+  list.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-ask]')
+    if (!b) return
+    b.disabled = true
+    const res = await send(b.dataset.ask).catch(() => null)
+    if (!res?.success) { toast(errText(res?.error)); b.disabled = false; return }
+    const f = friends.find((x) => x.cardKey === b.dataset.ask)
+    if (f) f.state = actionLabel === 'Ask' ? 'asked' : 'sent'
+    if (left != null) left -= 1
+    toast(`${actionLabel === 'Ask' ? 'Asked' : 'Invited'} ${res.codename || f?.codename || 'your friend'}`)
+    paint(friends)
+  })
+  showOverlay(sheet)
+}
+
+export const INVITE_ERR = {
+  no_room: 'Open a room first, then invite friends from inside it.',
+  room_full: 'All 4 seats are taken.',
+  room_started: 'The round has started. Invite friends between rounds.',
+  no_access: 'They can’t play War of Cards yet.',
+  no_open_request: 'Your Backup Pass isn’t open any more.',
+  request_taken: 'Someone already joined your Backup Pass.',
+  friend_busy: 'They’re already helping someone.',
+  ask_limit: 'You’ve asked 3 friends for this Backup Pass.',
+  asked_this_goal: 'You asked them about this goal in the last 7 days.',
+  sent_recently: 'You’ve already invited them. Try again in a few minutes.',
+  too_many_today: 'You’ve sent 20 friend signals today. Try again tomorrow.',
+  not_available: 'They can’t be invited right now.',
+  not_friends: 'You’re not friends any more.',
+}
+export const inviteErr = (code) => INVITE_ERR[code] || 'Something went wrong. Try again.'
 /** 💜 Thanks for a bell card's signals. */
 export async function thankFriends(ids) {
   return call('thankFriendSignals', { agentNo: getAgentNo(), ids }).catch(() => null)

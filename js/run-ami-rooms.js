@@ -13,6 +13,22 @@ import { armyBombCharge } from './army-bomb.js'
 import { openAgentCharge } from './agent-charge.js'
 import { badgeThumb } from './badge-art.js'
 import { resultLine } from './run-ami-cards.js'
+import { call } from './api.js'
+import { getAgentNo } from './session.js'
+import { openFriendPicker, inviteErr } from './friends.js'
+
+/* Friends Phase 3: invite friends from inside an open room. The picker
+   lists only friends who can play; the invite reaches their bell. */
+function openInviteFriends() {
+  openFriendPicker({
+    eyebrow: 'War of Cards', title: 'Invite a friend',
+    note: 'Friends who can play War of Cards. They get an invite with this room’s code.',
+    actionLabel: 'Invite', sentLabel: 'Invited',
+    load: () => call('wocInviteFriends', { agentNo: getAgentNo() }),
+    send: (cardKey) => call('wocInviteFriend', { agentNo: getAgentNo(), cardKey }),
+    errText: inviteErr,
+  })
+}
 
 /* ── Bomb status (real Bomb state, no game-only percentage) ─────────── */
 
@@ -91,6 +107,13 @@ export function entryView(view, ctx) {
     }
   }
   wrap.append(create, form)
+  // Arrived from a friend's invite in the bell: join with its code.
+  let invited = ''
+  try { invited = sessionStorage.getItem('rc_runami_join') || ''; sessionStorage.removeItem('rc_runami_join') } catch { /* no storage */ }
+  if (invited) {
+    input.value = invited
+    if (active) setTimeout(() => form.requestSubmit(), 0)
+  }
   wrap.appendChild(el('p', 'ra-note', 'Playing costs no charge. An active Bomb is your key to a seat. Watching needs no Bomb.'))
   return wrap
 }
@@ -154,6 +177,13 @@ export function lobbyView(view, ctx) {
       : 'Share the code. You need at least 2 agents.'))
   } else {
     wrap.appendChild(el('p', 'ra-note', 'Waiting for the host to start.'))
+  }
+  // Friends Phase 3: a seat is free, so ask a friend in (bell invite).
+  if (!watching && view.players.length < 4) {
+    const inv = el('button', 'btn btn-ghost ra-invite-friends', 'Invite a friend')
+    inv.type = 'button'
+    inv.onclick = openInviteFriends
+    wrap.appendChild(inv)
   }
   if (!view.me.bombActive && !watching) wrap.appendChild(bombBlock(false, ctx))
   wrap.appendChild(howToPlayButton())

@@ -7,6 +7,23 @@ import { socialLineHtml } from './social-line.js'
 import { el, esc, toast, showOverlay, hideOverlay, getState, setState } from './state.js'
 import { call } from './api.js'
 import { getAgentNo } from './session.js'
+import { openFriendPicker, inviteErr } from './friends.js'
+
+/* Friends Phase 3: "Ask a friend". The request stays the normal public one
+   (anyone can still join, first come); this only sends up to 3 friends a
+   personal note with the goal, what's left and the deadline. */
+export function openAskFriends() {
+  openFriendPicker({
+    eyebrow: 'Backup Pass', title: 'Ask a friend',
+    note: 'Your Backup Pass stays open to every agent. Friends you ask also get a personal note with your goal, what’s left and the deadline. The first agent to join helps.',
+    actionLabel: 'Ask', sentLabel: 'Asked',
+    stateLabel: { goal: 'Asked this week', busy: 'Helping someone' },
+    limitNote: (left) => (left > 0 ? `You can ask ${left} more friend${left === 1 ? '' : 's'} for this Backup Pass.` : 'You’ve asked 3 friends for this Backup Pass.'),
+    load: () => call('backupAskFriends', { agentNo: getAgentNo() }),
+    send: (cardKey) => call('backupAskFriend', { agentNo: getAgentNo(), cardKey }),
+    errText: inviteErr,
+  })
+}
 
 function eligibleGoals(state) {
   const d = state?.activeDistrict
@@ -36,8 +53,9 @@ async function confirmOpen(item, district, goal) {
   const hit = list.find((x) => x.id === item.id)
   if (hit) hit.usedAt = new Date().toISOString()
   setState({ ...state, items: [...list] })
-  hideOverlay()
   toast(`Backup Pass open on ${goal.label} — any agent can now help.`)
+  // Straight on to asking friends (optional: Done just closes it).
+  openAskFriends()
 }
 
 function goalPicker(item, district) {
@@ -79,6 +97,11 @@ function statusSheet(status) {
       ? `A helper joined your ${esc(req.goalKind)} goal — their streams are counting toward it now.`
       : "Open, waiting for a helper to join. It'll auto-cancel with no loss if you finish the goal solo first."))
   sheet.appendChild(el('p', 'muted', `Expires ${new Date(req.expiresAt).toLocaleDateString()}.`))
+  if (req.status === 'open' && !req.hasHelper) {
+    const ask = el('button', 'btn btn-primary', 'Ask a friend')
+    ask.onclick = openAskFriends
+    sheet.appendChild(ask)
+  }
   const close = el('button', 'btn btn-ghost', 'Close')
   close.onclick = hideOverlay
   sheet.appendChild(close)

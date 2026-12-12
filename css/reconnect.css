@@ -8959,6 +8959,21 @@ select.rc-multi-native {
 .ac-sig.is-charge { border-color: rgba(250,204,21,.32); background: rgba(250,204,21,.1); color: #f5d06b; }
 .ac-sig.is-congrats { border-color: rgba(244,114,182,.3); background: rgba(244,114,182,.1); color: #f9a8d4; }
 .ac-sig.is-sent { border-color: var(--border); background: transparent; color: var(--v-ink-3); cursor: default; }
+/* Friends Phase 3: invite pickers (War of Cards room, Backup Pass). */
+.frd-pick-title { margin: 6px 0 4px; font-size: 18px; }
+.frd-pick-limit { margin: 0 0 8px; font-size: 12.5px; color: #c4b2ff; }
+.frd-pick-list { margin: 6px 0 12px; max-height: 52vh; overflow-y: auto; }
+.frd-row.is-static { cursor: default; }
+.frd-pick-state { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--v-ink-3); white-space: nowrap; }
+.frd-pick-state .rl-i { width: 13px; height: 13px; color: #34d399; }
+/* Bell: Backup Pass ask details. */
+.frd-sigs .frd-sig-card.is-backup { background: rgba(52,211,153,.06); border-color: rgba(52,211,153,.2); }
+.frd-sigs .frd-sig-card.is-woc { background: rgba(96,165,250,.07); border-color: rgba(96,165,250,.22); }
+.frd-ask { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; margin: 8px 0 0; padding: 8px 10px; border-radius: 9px; background: rgba(255,255,255,.04); }
+.frd-ask div { min-width: 0; }
+.frd-ask dt { font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--v-ink-3); }
+.frd-ask dd { margin: 1px 0 0; font-size: 13px; overflow-wrap: anywhere; }
+.ra-invite-friends { width: 100%; margin-top: 8px; }
 
 /* ── Friends Phase 1: name marks, deadline, one quiet status line ── */
 .frd-nl { display: flex; align-items: center; gap: 5px; min-width: 0; }
