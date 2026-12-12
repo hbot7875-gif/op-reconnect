@@ -147,9 +147,10 @@ function postView(r: any, ctx: any, art: Map<string, any>, d: ReturnType<typeof 
   return out
 }
 
-function mineView(m: any, art: Map<string, any>, d: ReturnType<typeof districtsOf>) {
+function mineView(m: any, art: Map<string, any>, d: ReturnType<typeof districtsOf>, seats: { total: number; joined: number } | null = null) {
   if (!m) return null
   return {
+    ...(seats ? { seats } : {}),
     id: m.id, kind: m.kind, status: m.status,
     topic: m.topic || null, topicLabel: topicLabel(m.kind, m.topic),
     body: m.body || null,
@@ -162,6 +163,18 @@ function mineView(m: any, art: Map<string, any>, d: ReturnType<typeof districtsO
     deliveryPending: m.deliveryPending === true,
     faces: (m.faces || []).map((w: any) => face(w, art)),
   }
+}
+
+/** Seats on the agent's own team post, counted like the board's (joined vs
+ *  required): two small reads, only when they have an open team post. */
+async function teamSeats(supabase: SupabaseDB, missionId: string | null) {
+  if (!missionId) return null
+  const [{ data: m }, { count }] = await Promise.all([
+    supabase.from('rc_reconnect_missions').select('required_agents').eq('id', missionId).maybeSingle(),
+    supabase.from('rc_reconnect_participants').select('agent_no', { count: 'exact', head: true }).eq('mission_id', missionId).eq('status', 'joined'),
+  ])
+  const total = Number(m?.required_agents) || 0
+  return total ? { total, joined: Number(count) || 0 } : null
 }
 
 function cursorOf(v: any) {
@@ -185,7 +198,10 @@ export async function getBulletin(supabase: SupabaseDB, content: GameContent, pa
   if (res.error) return fail('bulletin_unavailable')
   const data: any = res.data || {}
   const posts: any[] = data.posts || []
-  const art = await artFor(supabase, [...posts.map((p) => p.who), ...((data.mine?.faces) || [])])
+  const [art, mineSeats] = await Promise.all([
+    artFor(supabase, [...posts.map((p) => p.who), ...((data.mine?.faces) || [])]),
+    !cursor && data.mine?.kind === 'team' && data.mine.status === 'open' ? teamSeats(supabase, data.mine.missionId).catch(() => null) : Promise.resolve(null),
+  ])
   const d = districtsOf(content)
   const last = posts[posts.length - 1]
   return {
@@ -196,7 +212,7 @@ export async function getBulletin(supabase: SupabaseDB, content: GameContent, pa
     next: data.more && last ? { r: Number(last.rank) || 0, t: last.createdAt, i: last.id } : null,
     counts: Object.fromEntries(KINDS.map((k) => [k, Number(data.counts?.[k]) || 0])),
     open: (data.open || []).filter((k: string) => KINDS.includes(k)),
-    mine: cursor ? undefined : mineView(data.mine, art, d),
+    mine: cursor ? undefined : mineView(data.mine, art, d, mineSeats),
   }
 }
 

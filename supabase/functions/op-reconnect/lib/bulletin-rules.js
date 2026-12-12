@@ -223,3 +223,14 @@ export const ERROR_TEXT = {
   bad_reason: 'Pick a reason first.',
 }
 export const errorText = (code) => ERROR_TEXT[code] || TEXT_PROBLEM[code] || 'Something went wrong. Try again.'
+
+// Find teammates: the line a team post shows when the agent wrote no message,
+// from the team's live open seats (members joined vs seats; an expired or
+// pending invite doesn't fill a seat). Null when the team is full.
+const NUMBER_WORDS = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine']
+export function teamNeedLine(openSeats) {
+  const n = Math.floor(Number(openSeats) || 0)
+  if (n <= 0) return null
+  if (n === 1) return 'Need one more person for our team.'
+  return `Need ${NUMBER_WORDS[n] || n} more people for our team.`
+}

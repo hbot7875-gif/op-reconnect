@@ -24,6 +24,10 @@ import {
   BODY_MAX, REPLY_MAX, NOTE_MAX, LINK_NAME_MAX, ASK_TOPICS, PLATFORMS, STALE_TEXT,
   cleanText, textProblem, parsePlaylistLink, looksLikeHelp, errorText,
 } from '../supabase/functions/op-reconnect/lib/bulletin-rules.js'
+import { teamNeedLine } from '../supabase/functions/op-reconnect/lib/bulletin-rules.js'
+// A team post with no message shows how many seats are still open.
+const seatLine = (p) => (p?.kind === 'team' && p.seats ? teamNeedLine(p.seats.total - p.seats.joined) : null)
+const msgOf = (p) => p?.body || seatLine(p)
 
 const CATS = [
   { id: 'team', icon: 'users', label: 'Find teammates', sub: 'Teams with an open seat on a ReConnect Quest' },
@@ -216,7 +220,7 @@ function paperHtml(p) {
       data-post="${esc(p.id)}" data-act="open" style="${paperVars(h)}" aria-label="${esc(label)} from ${esc(who.codename || 'an agent')}. Open the full post">
     <span class="bb-kind">${rcIcon(icon)}<span>${esc(topic)}${forD}</span><time>${ago(p.createdAt)}</time></span>
     ${mid}
-    ${p.body ? `<span class="bb-text">${esc(p.body)}</span>` : ''}
+    ${msgOf(p) ? `<span class="bb-text">${esc(msgOf(p))}</span>` : ''}
     <span class="bb-sig">${esc(who.codename || 'Agent')}${tag}</span>
     <span class="bb-foot">${foot}</span></button>`
 }
@@ -235,7 +239,7 @@ function noteHtml(p, i) {
       : a.state === 'ask' ? '<button class="rl-act is-accept" type="button" data-act="ask"><span>Ask to join</span></button>'
         : '<button class="rl-act" type="button" disabled><span>Ask to join</span></button>'
     const left = p.interested ? 'They can see your request' : a.state === 'ask' ? 'They choose who to invite' : esc(a.reason || '')
-    return pin('', `${head}${p.body ? `<p class="blt-msg">${esc(p.body)}</p>` : ''}
+    return pin('', `${head}${msgOf(p) ? `<p class="blt-msg">${esc(msgOf(p))}</p>` : ''}
       <div class="blt-facts is-split">
         <div class="blt-fl"><div class="blt-drow"><b>${esc(p.district?.name || '')}</b></div>${prog}</div>
         <div class="blt-fr"><div class="blt-seats">${seats}</div><small>Needs <b>${need} more</b></small></div>
@@ -284,7 +288,7 @@ function mineHtml(m) {
     const team = m.kind === 'team'
     return `<article class="blt-mine${cls}" data-mine="${esc(m.id)}">${head}
       <div class="blt-mine-d">${team ? '' : 'Next: '}${esc(m.district?.name || '')}</div>
-      ${m.body ? `<p class="blt-msg">${esc(m.body)}</p>` : ''}
+      ${msgOf(m) ? `<p class="blt-msg">${esc(msgOf(m))}</p>` : ''}
       <div class="blt-mine-f"><span class="blt-n">${team && unseen ? '<span class="blt-dot"></span>' : ''}${faces}<span>${m.interestCount ? `<b>${m.interestCount}</b> ${team ? 'asked to join' : 'interested'}` : team ? 'No requests yet' : 'No one interested yet'}</span></span>
         ${m.interestCount ? `<button class="rl-act ${team ? 'is-accept' : 'is-plan'}" type="button" data-act="interested"><span>View interested agents</span></button>` : ''}</div>
       <div class="blt-mine-x">${team ? `Automatically closes when your team is full, or in ${daysLeft(m.expiresAt)} day${daysLeft(m.expiresAt) === 1 ? '' : 's'}`
@@ -449,7 +453,7 @@ function compose(k, c) {
   const parts = {
     team: () => `<h2>Find teammates</h2><p class="blt-sub">The game adds your district, progress and open seats for you.</p>
       <div class="blt-auto">${rcIcon('users')}<span><b>${esc(c.team.districtName)}</b><small>Your team · ${c.team.seatsLeft} seat${c.team.seatsLeft === 1 ? '' : 's'} open</small></span></div>
-      ${field('Message (optional)', BODY_MAX.team, '', HINTS.team)}
+      ${field('Message (optional)', BODY_MAX.team, '', teamNeedLine(c.team.seatsLeft) || HINTS.team)}
       <ul class="blt-rules"><li>${rcIcon('clock')}Automatically closes when your team is full, your quest ends, or after 3 days.</li>
         <li>${rcIcon('lock')}Your progress shows only if “Show what I’m restoring” is on.</li></ul>`,
     plan: () => `<h2>Plan ahead</h2><p class="blt-sub">Pick the district you want to start next. Only districts you can start are listed.</p>
@@ -531,7 +535,7 @@ function openEdit(m) {
   let topic = m.topic
   const s = sheet(`<h2>${team ? 'Change message' : 'Edit'}</h2>
     ${!team ? `<div class="blt-chips">${Object.entries(m.kind === 'ask' ? ASK_TOPICS : PLATFORMS).map(([v, l]) => `<button type="button" data-v="${v}" class="${v === m.topic ? 'is-on' : ''}">${esc(l)}</button>`).join('')}</div>` : ''}
-    ${field(team ? 'Message (optional)' : m.kind === 'ask' ? 'Your question' : 'What are you looking for?', BODY_MAX[m.kind], m.body || '', HINTS[m.kind] || '')}
+    ${field(team ? 'Message (optional)' : m.kind === 'ask' ? 'Your question' : 'What are you looking for?', BODY_MAX[m.kind], m.body || '', seatLine(m) || HINTS[m.kind] || '')}
     ${errBox}
     <div class="blt-actions"><button class="btn btn-ghost" type="button" data-cancel>Cancel</button><button class="btn btn-primary" type="button" data-save>Save</button></div>`)
   wireCount(s)
