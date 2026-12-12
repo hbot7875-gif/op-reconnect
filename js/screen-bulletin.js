@@ -369,6 +369,13 @@ function sheet(html, cls = '') {
 }
 // Find teammates: a hint to say how many are needed, where, and by when.
 const TEAM_HINT = 'Need one more person in Purple Sky Overlook. Deadline is tomorrow!'
+// Example text for the other post types (create and edit).
+const HINTS = {
+  team: TEAM_HINT,
+  plan: 'Starting Bell Tower this weekend. Anyone want to team up?',
+  playlist: 'Looking for a 2-hour playlist focused on Haegeum and Wild Flower.',
+  ask: 'How do I earn more Charge Cells?',
+}
 const field = (label, max, value = '', ph = '') => `<div class="blt-field"><label>${label}</label><textarea maxlength="${max}" placeholder="${esc(ph)}">${esc(value)}</textarea><span class="blt-count">${[...value].length}/${max}</span></div>`
 function wireCount(s) {
   for (const f of s.querySelectorAll('.blt-field')) {
@@ -439,25 +446,25 @@ function compose(k, c) {
   const parts = {
     team: () => `<h2>Find teammates</h2><p class="blt-sub">The game adds your district, progress and open seats for you.</p>
       <div class="blt-auto">${rcIcon('users')}<span><b>${esc(c.team.districtName)}</b><small>Your team · ${c.team.seatsLeft} seat${c.team.seatsLeft === 1 ? '' : 's'} open</small></span></div>
-      ${field('Message (optional)', BODY_MAX.team, '', TEAM_HINT)}
+      ${field('Message (optional)', BODY_MAX.team, '', HINTS.team)}
       <ul class="blt-rules"><li>${rcIcon('clock')}Automatically closes when your team is full, your quest ends, or after 3 days.</li>
         <li>${rcIcon('lock')}Your progress shows only if “Show what I’m restoring” is on.</li></ul>`,
     plan: () => `<h2>Plan ahead</h2><p class="blt-sub">Pick the district you want to start next. Only districts you can start are listed.</p>
       <div class="blt-pick">${c.plans.map((d, i) => `<button type="button" data-v="${esc(d.id)}" class="${i === 0 ? 'is-on' : ''}"><b>${esc(d.name)}</b></button>`).join('')}</div>
-      ${field('Message (optional)', BODY_MAX.plan, '', 'Say hi, or when you usually stream')}
+      ${field('Message (optional)', BODY_MAX.plan, '', HINTS.plan)}
       <ul class="blt-rules"><li>${rcIcon('clock')}Stays up for 7 days, or until you open your team there.</li>
         <li>${rcIcon('lock')}“Count me in” only shows interest and never saves a seat. When you open your team, interested agents get your invite while seats are free.</li></ul>`,
     playlist: () => `<h2>Playlist request</h2><p class="blt-sub">Ask for a playlist. Other agents reply with a link.</p>
       <div class="blt-h">Where do you stream?</div>
       <div class="blt-chips">${Object.entries(PLATFORMS).map(([v, l]) => `<button type="button" data-v="${v}">${esc(l)}</button>`).join('')}</div>
-      ${field('What are you looking for?', BODY_MAX.playlist, '', 'For example: a 1-hour mix for my district goals')}
+      ${field('What are you looking for?', BODY_MAX.playlist, '', HINTS.playlist)}
       ${c.activeDistrictName ? `<label class="blt-check" data-for><span class="blt-box">${rcIcon('check')}</span>Link it to my district (${esc(c.activeDistrictName)})</label>` : ''}
       <ul class="blt-rules"><li>${rcIcon('clock')}Open for 7 days, or until you mark it resolved.</li>
         <li>${rcIcon('lock')}Only playlist links from Spotify, Apple Music, YouTube Music and YouTube can be shared.</li></ul>`,
     ask: () => `<h2>Ask ARMY</h2><p class="blt-sub">Ask other agents how something in HT works.</p>
       <div class="blt-h">Topic</div>
       <div class="blt-chips">${Object.entries(ASK_TOPICS).map(([v, l]) => `<button type="button" data-v="${v}">${esc(l)}</button>`).join('')}</div>
-      ${field('Your question', BODY_MAX.ask, '', 'Ask anything about HT, missions or streaming')}
+      ${field('Your question', BODY_MAX.ask, '', HINTS.ask)}
       <p class="blt-nudge" hidden>This sounds like it might be about your account. <a href="#" data-help>Get help</a> goes straight to the HT team and stays private.</p>
       <ul class="blt-rules"><li>${rcIcon('clock')}Open for 7 days, or until you mark it resolved.</li>
         <li>${rcIcon('lock')}Don’t share agent numbers, links or contact details.</li></ul>`,
@@ -521,7 +528,7 @@ function openEdit(m) {
   let topic = m.topic
   const s = sheet(`<h2>${team ? 'Change message' : 'Edit'}</h2>
     ${!team ? `<div class="blt-chips">${Object.entries(m.kind === 'ask' ? ASK_TOPICS : PLATFORMS).map(([v, l]) => `<button type="button" data-v="${v}" class="${v === m.topic ? 'is-on' : ''}">${esc(l)}</button>`).join('')}</div>` : ''}
-    ${field(team ? 'Message (optional)' : m.kind === 'ask' ? 'Your question' : 'What are you looking for?', BODY_MAX[m.kind], m.body || '', team ? TEAM_HINT : '')}
+    ${field(team ? 'Message (optional)' : m.kind === 'ask' ? 'Your question' : 'What are you looking for?', BODY_MAX[m.kind], m.body || '', HINTS[m.kind] || '')}
     ${errBox}
     <div class="blt-actions"><button class="btn btn-ghost" type="button" data-cancel>Cancel</button><button class="btn btn-primary" type="button" data-save>Save</button></div>`)
   wireCount(s)
