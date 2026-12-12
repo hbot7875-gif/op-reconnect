@@ -368,11 +368,11 @@ function sheet(html, cls = '') {
   return s
 }
 // Find teammates: a hint to say how many are needed, where, and by when.
-const TEAM_HINT = 'Need one more person in Purple Sky Overlook. Deadline is tomorrow!'
+const TEAM_HINT = 'Need one more person for our team.'
 // Example text for the other post types (create and edit).
 const HINTS = {
   team: TEAM_HINT,
-  plan: 'Starting Bell Tower this weekend. Anyone want to team up?',
+  plan: 'Starting this weekend. Anyone want to team up?',
   playlist: 'Looking for a 2-hour playlist focused on Haegeum and Wild Flower.',
   ask: 'How do I earn more Charge Cells?',
 }
