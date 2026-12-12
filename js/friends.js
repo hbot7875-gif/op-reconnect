@@ -57,7 +57,9 @@ const WEEK = 7 * 86400000
 export function friendSignal(state) {
   const s = state?.player?.friendSignal || {}
   const acc = (Array.isArray(s.acc) ? s.acc : []).filter((a) => a?.k && Date.now() - Date.parse(a.at) < WEEK)
-  return { f: Number(s.f) || 0, r: Number(s.r) || 0, rAt: s.rAt || null, s: Number(s.s) || 0, acc }
+  // Phase 2: signals friends sent (newest first, current friends only).
+  const sig = (Array.isArray(s.sig) ? s.sig : []).filter((x) => x?.i && SIGNAL_COPY[x.k] && Date.now() - Date.parse(x.at) < WEEK)
+  return { f: Number(s.f) || 0, r: Number(s.r) || 0, rAt: s.rAt || null, s: Number(s.s) || 0, acc, sig }
 }
 
 /* Bell "seen" marks live on this device, like ARMY Connect's. */
@@ -79,6 +81,54 @@ export function unseenFriendAccepts(state) {
   const seen = Date.parse(seenAt(ACC_SEEN) || '') || 0
   return friendSignal(state).acc.filter((a) => Date.parse(a.at) > seen)
 }
+/* ── Phase 2: Friend Signals in the bell ─────────────────────────────────
+   Same kind (and, for cheers and congrats, same district) arriving close
+   together is one card: "EZZY and 2 friends are cheering you on!". */
+const SIG_SEEN = 'rc_friend_sig_seen:'
+const SIGNAL_COPY = {
+  charge: { one: (n) => `${n} is reminding you to charge your ARMY Bomb! ⚡`, many: (n) => `${n} are reminding you to charge your ARMY Bomb! ⚡` },
+  checkin: { one: (n) => `${n} hasn’t seen you around lately and is checking in on you. 💜`, many: (n) => `${n} haven’t seen you around lately and are checking in on you. 💜` },
+  cheer: { one: (n) => `${n} is cheering you on! You’ve got this!`, many: (n) => `${n} are cheering you on! You’ve got this!` },
+  congrats: { one: (n, d) => `${n} congratulates you on restoring ${d}! 🎉`, many: (n, d) => `${n} congratulate you on restoring ${d}! 🎉` },
+  thanks: { one: (n) => `${n} sent you a 💜`, many: (n) => `${n} sent you a 💜` },
+}
+/** "EZZY", "EZZY and Mochi", "EZZY and 2 friends". */
+const sendersLine = (names) => (names.length <= 1 ? names[0] || 'A friend'
+  : names.length === 2 ? `${names[0]} and ${names[1]}` : `${names[0]} and ${names.length - 1} friends`)
+/** Unseen signals as bell cards: [{ kind, ids, open (not thanked), names, text, ctx, keys }]. */
+export function friendSignalCards(state) {
+  const seen = Date.parse(seenAt(SIG_SEEN) || '') || 0
+  const groups = new Map()
+  for (const s of friendSignal(state).sig) {
+    if (Date.parse(s.at) <= seen) continue
+    const key = s.k === 'cheer' || s.k === 'congrats' ? `${s.k}|${s.x?.d || ''}` : s.k
+    const g = groups.get(key) || { kind: s.k, ids: [], open: [], names: [], keys: [], ctx: s.x || null, at: s.at }
+    g.ids.push(s.i)
+    if (!s.t) g.open.push(s.i)
+    if (!g.names.includes(s.c || 'A friend')) { g.names.push(s.c || 'A friend'); g.keys.push(s.ck) }
+    groups.set(key, g)
+  }
+  return [...groups.values()].map((g) => {
+    const copy = SIGNAL_COPY[g.kind]
+    const who = sendersLine(g.names)
+    const text = (g.names.length > 1 ? copy.many : copy.one)(who, g.ctx?.d || 'a district')
+    return { ...g, text }
+  })
+}
+/** Cheer context: "RM Gurlie Gallery · 84% · 6h left". */
+export function signalContext(card) {
+  if (card.kind !== 'cheer' || !card.ctx?.d) return ''
+  return [card.ctx.d, card.ctx.p != null ? `${card.ctx.p}%` : null, card.ctx.h ? `${card.ctx.h}h left` : null].filter(Boolean).join(' · ')
+}
+export function markFriendSignalsSeen(state) {
+  const latest = friendSignal(state).sig.map((s) => s.at).sort().pop()
+  markSeen(SIG_SEEN, latest)
+}
+/** 💜 Thanks for a bell card's signals. */
+export async function thankFriends(ids) {
+  return call('thankFriendSignals', { agentNo: getAgentNo(), ids }).catch(() => null)
+}
+
 export function markFriendRequestsSeen(state) { markSeen(REQ_SEEN, friendSignal(state).rAt) }
 export function markFriendAcceptsSeen(state) {
   const latest = friendSignal(state).acc.map((a) => a.at).sort().pop()
@@ -196,9 +246,42 @@ function nameHtml(f) {
 const rowAttrs = (r) => `data-card="${esc(r.cardKey)}" role="button" tabindex="0" aria-label="Open ${esc(r.codename)}'s Agent Card"`
 const canInvite = (f) => f.invite === 'ready' || f.invite === 'starts'
 
+/* Phase 2: one contextual signal button per row, after Invite, in the
+   server's priority order (Charge, Cheer, Congrats, Check in). A signal
+   already sent shows as a quiet tick, so the row doesn't change shape. */
+const SIGNAL_BTN = {
+  charge: { icon: 'zap', label: (n) => `Remind ${n} to charge`, done: 'Reminder sent' },
+  cheer: { icon: 'megaphone', label: (n) => `Cheer ${n} on`, done: 'Cheer sent' },
+  congrats: { icon: 'partyPopper', label: (n) => `Congratulate ${n}`, done: 'Congrats sent' },
+  checkin: { icon: 'hand', label: (n) => `Check in on ${n}`, done: 'Check-in sent' },
+}
+export function signalPick(f) {
+  const list = (f.signals || []).filter((s) => SIGNAL_BTN[s.kind] && s.state !== 'reminded')
+  return list.find((s) => s.state === 'ready') || list[0] || null
+}
+function signalBtn(f, s) {
+  const b = SIGNAL_BTN[s.kind]
+  if (s.state !== 'ready') {
+    return `<button type="button" class="rl-act frd-sig is-${s.kind} is-sent" disabled aria-label="${esc(b.done)}" title="${esc(b.done)}">${rcIcon(b.icon)}<i class="frd-sig-ok">${rcIcon('check')}</i></button>`
+  }
+  const label = b.label(f.codename)
+  return `<button type="button" class="rl-act frd-sig is-${s.kind}" data-sig="${s.kind}" data-k="${esc(f.cardKey)}" aria-label="${esc(label)}" title="${esc(label)}">${rcIcon(b.icon)}</button>`
+}
+
+const SIGNAL_ERRORS = {
+  sent_recently: 'You’ve already sent this one. Try again later.',
+  reminded_recently: 'A friend already reminded them. Try again later.',
+  too_many_today: 'You’ve sent 20 signals today. Try again tomorrow.',
+  not_available: 'This isn’t available for them right now.',
+  not_friends: 'You’re not friends any more.',
+}
+const SIGNAL_SENT = { charge: 'Charge reminder sent', cheer: 'Cheer sent', congrats: 'Congrats sent', checkin: 'Check-in sent' }
+
 function friendRow(f) {
+  const sig = canInvite(f) ? null : signalPick(f)
   const act = canInvite(f)
     ? `<button type="button" class="rl-act is-invite" data-inv="${esc(f.cardKey)}" aria-label="Invite ${esc(f.codename)}">${rcIcon('handshake')}<span>Invite</span></button>`
+    : sig ? signalBtn(f, sig)
     : rcIcon('chevronDown').replace('class="rl-i', 'class="rl-i frd-go')
   return `<div class="frd-row" ${rowAttrs(f)}>${avatar(f)}<span class="frd-mid">${nameHtml(f)}${whereHtml(f)}${metaHtml(f)}</span>${act}</div>`
 }
@@ -297,6 +380,25 @@ export function friendsSection(state) {
     // The pin by a name opens that friend's Bulletin post (team posts open
     // their board, as the bell does).
     if (b.dataset.bp) { goBulletin(null, b.dataset.bk || null, b.dataset.bk === 'team' ? null : b.dataset.bp); return }
+    if (b.dataset.sig) {
+      const kind = b.dataset.sig
+      const key = b.dataset.k
+      b.disabled = true
+      const res = await call('sendFriendSignal', { agentNo: getAgentNo(), cardKey: key, kind }).catch(() => null)
+      const f = data?.friends?.find((x) => x.cardKey === key)
+      if (!res?.success) {
+        toast(SIGNAL_ERRORS[res?.error] || 'Couldn’t send that. Try again.')
+        // Already sent / not right now: show the row as the server sees it.
+        if (f && ['sent_recently', 'reminded_recently', 'not_available'].includes(res?.error)) {
+          f.signals = (f.signals || []).map((s) => (s.kind === kind ? { ...s, state: res.error === 'not_available' ? 'gone' : 'sent' } : s)).filter((s) => s.state !== 'gone')
+          save(); paint()
+        } else b.disabled = false
+        return
+      }
+      toast(`${SIGNAL_SENT[kind]} to ${f?.codename || 'your friend'}`)
+      if (f) { f.signals = (f.signals || []).map((s) => (s.kind === kind ? { ...s, state: 'sent' } : s)); save(); paint() }
+      return
+    }
     if (b.hasAttribute('data-invite-friends')) {
       const d = getState()?.activeDistrict
       if (!d?.id) return

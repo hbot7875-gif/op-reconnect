@@ -10,7 +10,7 @@ import { getQuestInvite, resolveQuestInvite, joinQuestByInvite, saveQuestInvite,
 import { registerAgent, loginAgent, logoutAgent, checkHandle, checkSessionState } from './lib/auth.ts'
 import { setSocialIdentity } from './lib/social-identity.ts'
 import { stripSocial } from './lib/social-identity-rules.js'
-import { getAccount, updateEmail, updateXHandle, changePassword, generateScrobblePin, getWebhookPin, setStreamSource, setAppearOffline, retireAccount } from './lib/settings.ts'
+import { getAccount, updateEmail, updateXHandle, changePassword, generateScrobblePin, getWebhookPin, setStreamSource, setAppearOffline, setFriendReminders, retireAccount } from './lib/settings.ts'
 import { requestPasswordReset, resetPassword } from './lib/recovery.ts'
 import { handleWebScrobblerWebhook, handleListenBrainzLike } from './lib/scrobble-inbound.ts'
 import { placeItem, useItem } from './lib/items.ts'
@@ -51,7 +51,7 @@ import {
   getAgentCard, saveAgentCard, reportAgentCard, inviteByCard, blockAgent, unblockAgent, listBlockedAgents,
   adminCardReports, adminModerateCard,
 } from './lib/agent-card.ts'
-import { getFriends, friendAction } from './lib/friends.ts'
+import { getFriends, friendAction, sendFriendSignal, thankFriendSignals } from './lib/friends.ts'
 import {
   getBulletin, getBulletinCompose, postBulletin, editBulletinPost, removeBulletinPost, bulletinInterest, getBulletinInterest,
   getBulletinThread, replyBulletin, removeBulletinReply, resolveBulletinPost, reportBulletin, resumeBulletinDelivery,
@@ -162,6 +162,7 @@ const ROUTES: Record<string, Route> = {
   // Settings screen
   getAccount: { auth: 'agent', handler: (sb, p) => getAccount(sb, p) },
   setAppearOffline: { auth: 'agent', handler: (sb, p) => setAppearOffline(sb, p) },
+  setFriendReminders: { auth: 'agent', handler: (sb, p) => setFriendReminders(sb, p) },
   getWarLeaderboard: { auth: 'agent', handler: (sb, p) => getWarLeaderboard(sb, p) },
   markWarUnlockSeen: { auth: 'agent', handler: (sb, p) => markWarUnlockSeen(sb, p) },
   markWarUnlockAction: { auth: 'agent', handler: (sb, p) => markWarUnlockAction(sb, p) },
@@ -260,6 +261,9 @@ const ROUTES: Record<string, Route> = {
   // Friends (lib/friends.ts): loaded only when the Pack's Friends section is shown.
   getFriends: { auth: 'agent', handler: async (sb, p) => getFriends(sb, await loadContent(sb), p) },
   friendAction: { auth: 'agent', handler: (sb, p) => friendAction(sb, p) },
+  // Friends Phase 2: one-tap Friend Signals and 💜 Thanks.
+  sendFriendSignal: { auth: 'agent', handler: async (sb, p) => sendFriendSignal(sb, await loadContent(sb), p) },
+  thankFriendSignals: { auth: 'agent', handler: (sb, p) => thankFriendSignals(sb, p) },
   // City Bulletin (lib/bulletin.ts): loaded only when the Bulletin is open.
   getBulletin: { auth: 'agent', handler: async (sb, p) => getBulletin(sb, await loadContent(sb), p) },
   getBulletinCompose: { auth: 'agent', handler: async (sb, p) => getBulletinCompose(sb, await loadContent(sb), p) },

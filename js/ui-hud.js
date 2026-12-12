@@ -36,7 +36,7 @@ import { openHelp, openHelpInbox } from './help.js'
 import { paintHelpFab } from './help-fab.js'
 import { photoOnly, photoOnlyCached } from './badge-photo-only.js'
 import { hasMoonReview } from './moon-review-dot.js'
-import { unseenFriendRequests, unseenFriendAccepts, markFriendRequestsSeen, markFriendAcceptsSeen, friendSignal, namesLine, openFriendRequests } from './friends.js'
+import { unseenFriendRequests, unseenFriendAccepts, markFriendRequestsSeen, markFriendAcceptsSeen, friendSignal, namesLine, openFriendRequests, friendSignalCards, signalContext, markFriendSignalsSeen, thankFriends } from './friends.js'
 import { openAgentCard } from './agent-card.js'
 import { bulletinUnseen, markBulletinSeen, markAllBulletinSeen } from './bulletin-signal.js'
 
@@ -252,7 +252,8 @@ export function renderHud(container, state) {
   const connectSignal = connectAddsUnseen(state).length + (connectNewUnseen(state).length ? 1 : 0) + (connectReminder(state) ? 1 : 0)
   // Friends (Phase 2): requests waiting + accepted requests, from the
   // player row this poll already read (friendSignal), seen per device.
-  const friendsBell = unseenFriendRequests(state) + unseenFriendAccepts(state).length
+  // Friend Signals (Friends Phase 2) count once per card (grouped).
+  const friendsBell = unseenFriendRequests(state) + unseenFriendAccepts(state).length + friendSignalCards(state).length
   // City Bulletin: one per post with something new (asks or replies).
   const bulletinBell = bulletinUnseen(state).posts.length
   const signalCount = invites.length + reconnectAlerts.length + unreadTotal + backupSignal + chestSignal + (teamChat?.unread || 0) + libTeamGc + helpSignal + connectSignal + friendsBell + bulletinBell + (state.savedInviteAlert ? 1 : 0)
@@ -481,6 +482,7 @@ function invitesSheet(state) {
   const connectRemindNow = connectReminder(state)
   const friendReqs = friendSignal(state).r
   const friendAccepts = unseenFriendAccepts(state)
+  const friendCards = friendSignalCards(state)
   const bulletinNew = bulletinUnseen(state).posts
   // A saved invite whose team (or another team there) has a spot now.
   const savedAlert = state.savedInviteAlert || null
@@ -509,7 +511,7 @@ function invitesSheet(state) {
     block.appendChild(actions)
     sheet.appendChild(block)
   }
-  if (!savedAlert && !invites.length && !alerts.length && !unreadSignals.length && !backupNew && !chestsNew && !teamChat && !libTeamGc && !helpReplies && !helpOpen && !connectNew.length && !connectJoined.length && !connectRemindNow && !friendReqs && !friendAccepts.length && !bulletinNew.length) {
+  if (!savedAlert && !invites.length && !alerts.length && !unreadSignals.length && !backupNew && !chestsNew && !teamChat && !libTeamGc && !helpReplies && !helpOpen && !connectNew.length && !connectJoined.length && !connectRemindNow && !friendReqs && !friendAccepts.length && !friendCards.length && !bulletinNew.length) {
     sheet.appendChild(el('p', 'muted', "No messages, invites or partner alerts. If another agent signals you, it shows up here."))
   }
 
@@ -544,6 +546,43 @@ function invitesSheet(state) {
     ok.onclick = () => { markFriendAcceptsSeen(state); hideOverlay(); setState(state) }
     actions.append(view, ok)
     block.appendChild(actions)
+    sheet.appendChild(block)
+  }
+  // Friend Signals: one card per kind (cheers / congrats per district).
+  // 💜 Thanks answers every signal on the card; OK just clears them.
+  if (friendCards.length) {
+    const block = el('div', 'bd-block frd-sigs')
+    block.innerHTML = `<div class="bd-block-head">From your friends</div>`
+    for (const c of friendCards) {
+      const card = el('div', `frd-sig-card is-${c.kind}`)
+      const ctx = signalContext(c)
+      card.innerHTML = `<p class="frd-sig-text">${esc(c.text)}</p>${ctx ? `<p class="frd-sig-ctx">${esc(ctx)}</p>` : ''}`
+      const row = el('div', 'frd-sig-acts')
+      if (c.kind === 'charge') {
+        const go = el('a', 'btn btn-primary btn-sm', 'Charge')
+        go.href = 'botz.html' + (getAgentNo() ? `?agent=${encodeURIComponent(getAgentNo())}` : '')
+        go.onclick = () => markFriendSignalsSeen(state)
+        row.appendChild(go)
+      }
+      if (c.kind !== 'thanks') {
+        const thanks = el('button', 'btn btn-ghost btn-sm frd-thanks', c.open.length ? '💜 Thanks' : '💜 Thanked')
+        thanks.disabled = !c.open.length
+        thanks.onclick = async () => {
+          thanks.disabled = true
+          const res = await thankFriends(c.open)
+          if (!res?.success) { thanks.disabled = false; toast('Couldn’t send that. Try again.'); return }
+          thanks.textContent = '💜 Thanked'
+          for (const s of friendSignal(state).sig) if (c.open.includes(s.i)) s.t = true
+          c.open = []
+        }
+        row.appendChild(thanks)
+      }
+      if (row.childNodes.length) card.appendChild(row)
+      block.appendChild(card)
+    }
+    const ok = el('button', 'btn btn-ghost frd-sig-ok-all', 'OK')
+    ok.onclick = () => { markFriendSignalsSeen(state); hideOverlay(); setState(state) }
+    block.appendChild(ok)
     sheet.appendChild(block)
   }
   // City Bulletin: one block for all of the agent's posts, a line per post.

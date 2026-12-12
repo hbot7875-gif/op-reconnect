@@ -236,6 +236,15 @@ function paintSections(body, state) {
         : 'Others see your codename and district while you play.',
       onClick: () => showOverlay(presenceSheet(account, refresh)),
     },
+    // Friends Phase 2: Charge reminders and Check-ins from friends.
+    {
+      icon: 'bell', name: 'Friend reminders', value: account.friendReminders === false ? 'Off' : 'On',
+      chip: 'neutral',
+      body: account.friendReminders === false
+        ? 'Friends can’t remind you to charge or check in on you.'
+        : 'Friends can remind you to charge and check in on you.',
+      onClick: () => showOverlay(friendRemindersSheet(account, refresh)),
+    },
     // Agent Card blocks: hidden cards both ways, no quest invites.
     {
       icon: 'shield', name: 'Blocked agents', value: '',
@@ -496,6 +505,36 @@ function leaveSheet(state) {
     sheet.appendChild(start)
   }
   const close = el('button', 'btn btn-ghost', leave || availableAt ? 'Close' : 'Cancel')
+  close.onclick = hideOverlay
+  sheet.appendChild(close)
+  return sheet
+}
+
+function friendRemindersSheet(acct, onSaved) {
+  const turnOff = acct.friendReminders !== false
+  const sheet = el('div', 'sheet set-sheet')
+  sheet.append(
+    el('div', 'eyebrow', 'FRIEND REMINDERS'),
+    el('h3', '', turnOff ? 'Turn off friend reminders?' : 'Turn on friend reminders?'),
+    el('p', 'muted', turnOff
+      ? 'Friends won’t be able to remind you to charge your ARMY Bomb or check in on you. You’ll stay friends, and cheers, congratulations and quest invites still reach you.'
+      : 'Friends can remind you to charge your ARMY Bomb (only if you share your charge) and check in on you when you haven’t streamed for a couple of days.'),
+  )
+  const save = el('button', 'btn btn-primary', turnOff ? 'Turn off' : 'Turn on')
+  save.onclick = async () => {
+    save.disabled = true
+    save.textContent = 'SAVING…'
+    const res = await call('setFriendReminders', { agentNo: getAgentNo(), on: !turnOff })
+    save.disabled = false
+    save.textContent = turnOff ? 'Turn off' : 'Turn on'
+    if (!res.success) { toast(errText(res.error)); return }
+    acct.friendReminders = res.friendReminders
+    hideOverlay()
+    toast(res.friendReminders ? 'Friend reminders on' : 'Friend reminders off')
+    onSaved?.()
+  }
+  sheet.appendChild(save)
+  const close = el('button', 'btn btn-ghost', 'Cancel')
   close.onclick = hideOverlay
   sheet.appendChild(close)
   return sheet

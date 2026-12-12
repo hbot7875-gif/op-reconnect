@@ -23,7 +23,7 @@ export async function getAccount(supabase: SupabaseDB, params: Record<string, un
   const agent = await getRcAgent(supabase, String(params.agentNo || ''))
   if (!agent) return { success: false, error: 'agent_not_found' }
   const [{ data: player }, social] = await Promise.all([
-    supabase.from('rc_players').select('appear_offline').eq('agent_no', agent.agent_no).maybeSingle(),
+    supabase.from('rc_players').select('appear_offline, friend_reminders').eq('agent_no', agent.agent_no).maybeSingle(),
     // Which Instagram / X shows under the codename, and the choices (same
     // request Settings already makes — no extra call).
     getOwnSocial(supabase, agent.agent_no),
@@ -43,6 +43,7 @@ export async function getAccount(supabase: SupabaseDB, params: Record<string, un
       xHandle: agent.x_handle ?? null,
       hasPin: !!agent.scrobble_pin,
       appearOffline: !!player?.appear_offline,
+      friendReminders: player?.friend_reminders !== false,
       social,
     },
   }
@@ -58,6 +59,18 @@ export async function setAppearOffline(supabase: SupabaseDB, params: Record<stri
     .update({ appear_offline: appearOffline }).eq('agent_no', agentNo)
   if (error) return { success: false, error: error.message }
   return { success: true, appearOffline }
+}
+
+/** Friends Phase 2: Friend reminders on/off. Off means friends get no
+ *  Charge or Check in button for this agent (nothing about their charge or
+ *  activity is hinted) and none arrive. Cheers, congrats, invites and
+ *  Thanks still do. Friendships are untouched. */
+export async function setFriendReminders(supabase: SupabaseDB, params: Record<string, unknown>) {
+  const agentNo = String(params.agentNo || '').trim().toUpperCase()
+  const on = params.on !== false
+  const { error } = await supabase.from('rc_players').update({ friend_reminders: on }).eq('agent_no', agentNo)
+  if (error) return { success: false, error: 'save_failed' }
+  return { success: true, friendReminders: on }
 }
 
 /** Add, change or clear the optional X (Twitter) username. No password:

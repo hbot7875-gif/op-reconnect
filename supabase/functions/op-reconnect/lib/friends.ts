@@ -13,7 +13,7 @@ import { resolveEquippedBadges } from './badge-profile.ts'
 import { agentNoByCardKey } from './social-blocks.ts'
 import { cleanCardKey } from './agent-card-rules.js'
 import { activeQuest } from './agent-card.ts'
-import { friendView, requestView, cleanAction, cleanState, FRIENDS_PAGE } from './friends-rules.js'
+import { friendView, requestView, cleanAction, cleanState, FRIENDS_PAGE, signalOptions, SIGNAL_KINDS, SIGNAL_SEND_ERRORS } from './friends-rules.js'
 import { restorationDays } from './config.ts'
 import { districtDeadline, districtDeadlineExtraDays } from './districts.ts'
 import { HOURS_PER_CHARGE_CELL } from './agent-charge.ts'
@@ -31,6 +31,13 @@ async function artFor(supabase: SupabaseDB, rows: any[]) {
 function namer(content: GameContent) {
   const by = new Map<string, string>(content.districts.map((d: any) => [d.id, d.name]))
   return (id: string) => by.get(id) || null
+}
+
+/** Phase 1 deadline line: the game's own deadline rule, from the activation
+ *  and extension fields the page already returned (no extra read). */
+function deadlineMs(content: GameContent) {
+  const days = restorationDays(content)
+  return (pd: any) => (pd?.a ? districtDeadline(pd.a, days, districtDeadlineExtraDays({ deadline_extended: pd.e, deadline_extension_hours: pd.h })).msLeft : null)
 }
 
 /** The Friends section: first load (friends page 1, requests, sent, counts,
@@ -57,10 +64,7 @@ export async function getFriends(supabase: SupabaseDB, content: GameContent, par
   const sent: any[] = more ? [] : (data.sent || [])
   const art = await artFor(supabase, [...friends, ...received, ...sent])
   const districtName = namer(content)
-  // Phase 1 deadline line: the game's own deadline rule, from the activation
-  // and extension fields the page already returned (no extra read).
-  const days = restorationDays(content)
-  const msLeftOf = (pd: any) => (pd?.a ? districtDeadline(pd.a, days, districtDeadlineExtraDays({ deadline_extended: pd.e, deadline_extension_hours: pd.h })).msLeft : null)
+  const msLeftOf = deadlineMs(content)
   const now = Date.now()
   const out: any = {
     success: true,
@@ -93,4 +97,42 @@ export async function friendAction(supabase: SupabaseDB, params: any) {
   if (error) return fail('friend_failed')
   const r: any = data || {}
   return r.ok ? { success: true, state: cleanState(r.state) } : { success: false, error: String(r.error || 'friend_failed'), state: cleanState(r.state) }
+}
+
+/* ── Phase 2: Friend Signals ──────────────────────────────────────────────
+   Send: the friend's fresh row (one indexed read, friends only) through the
+   same signalOptions() that drew the button, then rc_friend_signal_send,
+   which enforces every cooldown and limit under the pair lock. Delivery is
+   the friend's own player row (friend_signal.sig) on their next poll. */
+export async function sendFriendSignal(supabase: SupabaseDB, content: GameContent, params: any) {
+  const me = agentOf(params)
+  const kind = String(params.kind || '')
+  if (!SIGNAL_KINDS.includes(kind)) return fail('bad_signal')
+  const key = cleanCardKey(params.cardKey)
+  if (!key) return fail('not_found')
+  const res = await supabase.rpc('rc_friends_by_keys', { p_me: me, p_keys: [key] })
+  if (res.error) return fail('signal_failed')
+  const row = Array.isArray(res.data) ? res.data[0] : null
+  if (!row?.no) return fail('not_friends')
+  const opt = signalOptions(row, { districtName: namer(content), msLeftOf: deadlineMs(content), hoursPerCell: HOURS_PER_CHARGE_CELL })
+    .find((o: any) => o.kind === kind)
+  if (!opt) return fail('not_available')
+  if (opt.state === 'sent') return fail('sent_recently')
+  if (opt.state === 'reminded') return fail('reminded_recently')
+  const { data, error } = await supabase.rpc('rc_friend_signal_send', { p_me: me, p_other: row.no, p_kind: kind, p_ref: opt.ref || null, p_ctx: opt.ctx || null })
+  if (error) return fail('signal_failed')
+  const r: any = data || {}
+  if (!r.ok) return fail(SIGNAL_SEND_ERRORS.includes(r.error) ? r.error : 'signal_failed')
+  return { success: true, kind }
+}
+
+/** 💜 Thanks for one or more received signals (ids from friend_signal.sig). */
+export async function thankFriendSignals(supabase: SupabaseDB, params: any) {
+  const me = agentOf(params)
+  const ids = (Array.isArray(params.ids) ? params.ids : [params.ids])
+    .map((v: unknown) => Number(v)).filter((n: number) => Number.isSafeInteger(n) && n > 0).slice(0, 12)
+  if (!ids.length) return fail('bad_signal')
+  const { data, error } = await supabase.rpc('rc_friend_thanks', { p_me: me, p_ids: ids })
+  if (error || !data?.ok) return fail('signal_failed')
+  return { success: true, sent: Number(data.sent) || 0 }
 }

@@ -67,7 +67,7 @@ test('row: the wire shape carries no agent number, hours of charge, cells, dates
   const s = JSON.stringify(view(row({ x: { brk: true, ch: { u: '2026-12-13T07:00:00Z', af: true, cells: 7 } } })))
   for (const bad of ['AGENT0042', 'cells', '2026-12', '"u"', '"af"', 'ends_at', 'starts_at', '"pd"', '"x"', '"no"']) assert.ok(!s.includes(bad), bad)
   const keys = Object.keys(view(row())).sort()
-  assert.deepEqual(keys, ['activity', 'bulletin', 'cardKey', 'charge', 'codename', 'district', 'hidden', 'invite', 'mode', 'noDistrict', 'photo', 'sameDistrict'])
+  assert.deepEqual(keys, ['activity', 'bulletin', 'cardKey', 'charge', 'codename', 'district', 'hidden', 'invite', 'mode', 'noDistrict', 'photo', 'sameDistrict', 'signals'])
 })
 
 test('row: On a break hides streaming, charge and the deadline; the district stays', () => {

@@ -60,6 +60,68 @@ export function deadlineHours(msLeft) {
   return Math.max(1, Math.ceil(ms / 3600_000))
 }
 
+/* ── Phase 2: Friend Signals ─────────────────────────────────────────────
+   Which one-tap signals fit a friend right now. The same function decides
+   the Friends row button and, on send, the server's re-check (fresh row),
+   so the button never offers what the send would refuse. Cooldowns are
+   enforced again in SQL (rc_friend_signal_send). */
+
+export const SIGNAL_KINDS = Object.freeze(['charge', 'cheer', 'congrats', 'checkin']) // row priority order
+export const CHECKIN_DAYS = 2 // no counted stream for 2 Korean days (delayed syncing)
+export const CHEER_PCT = 80
+const H = 3600_000
+const sentWithin = (x, kind, ms, now) => {
+  const at = Date.parse(x?.sent?.[kind] || '')
+  return Number.isFinite(at) && now - at < ms
+}
+const dayOf = (iso) => String(iso || '').slice(0, 10)
+
+/** [{ kind, state: 'ready' | 'sent' | 'reminded', ref?, ctx? }] in row
+ *  priority order. ref/ctx are for the server's send only.
+ *  @param {any} row  a page row (rc_friends_page / rc_friends_by_keys)
+ *  @param {{ districtName?: (id: string) => string | null, msLeftOf?: (pd: any) => number | null, now?: number, hoursPerCell?: number }} [opts] */
+export function signalOptions(row, { districtName = () => null, msLeftOf = () => null, now = Date.now(), hoursPerCell = 2 } = {}) {
+  const x = row?.x || {}
+  const out = []
+  const activity = activityOf(x)
+  const onBreak = activity?.onBreak === true
+  const reminders = x.nr !== true
+  const shown = row?.hidden !== true
+  const districtId = shown ? row?.districtId || null : null
+  const name = districtId ? districtName(districtId) : null
+  // Charge: only a charge the friend shares, only Low / Dark.
+  if (!onBreak && reminders && chargeStateOf(x.ch, { now, hoursPerCell })) {
+    out.push({ kind: 'charge', state: sentWithin(x, 'charge', 24 * H, now) ? 'sent' : x.rem === true ? 'reminded' : 'ready' })
+  }
+  // Cheer: a district they show that is nearly done or ends within a day.
+  if (!onBreak && name && row.pd?.a) {
+    const pct = snapshotPercent(row.live, districtId)
+    const h = deadlineHours(msLeftOf(row.pd))
+    if ((pct != null && pct >= CHEER_PCT) || h) {
+      const ref = `${districtId}|${dayOf(row.pd.a)}`
+      const ctx = { d: name, ...(pct != null ? { p: pct } : {}), ...(h ? { h } : {}) }
+      out.push({ kind: 'cheer', state: (x.refs || []).includes(`cheer:${ref}`) ? 'sent' : 'ready', ref, ctx })
+    }
+  }
+  // Congrats: a district they restored in the last 48 h (shown districts only).
+  if (shown && x.rs?.d && x.rs?.at) {
+    const restoredName = districtName(x.rs.d)
+    if (restoredName) {
+      const ref = `${x.rs.d}|${dayOf(x.rs.at)}`
+      out.push({ kind: 'congrats', state: (x.refs || []).includes(`congrats:${ref}`) ? 'sent' : 'ready', ref, ctx: { d: restoredName } })
+    }
+  }
+  // Check in: no counted stream for 2 Korean days (Appear Offline sends no
+  // activity, so it never shows), not on leave, reminders on.
+  if (!onBreak && reminders && activity && activity.days >= CHECKIN_DAYS) {
+    out.push({ kind: 'checkin', state: sentWithin(x, 'checkin', 72 * H, now) ? 'sent' : 'ready' })
+  }
+  return out
+}
+
+/** What the app may know: the kinds and states, never ref/ctx. */
+export const publicSignals = (opts) => opts.map((o) => ({ kind: o.kind, state: o.state }))
+
 const bulletinOf = (bp) => (bp?.id && BULLETIN_KINDS.includes(bp.k) ? { id: String(bp.id), kind: bp.k } : null)
 
 /** One friend row as the app sees it. districtName(id) → name | null.
@@ -92,8 +154,12 @@ export function friendView(row, { art = null, districtName = () => null, viewerQ
     charge: onBreak ? null : chargeStateOf(x?.ch, { now, hoursPerCell }),
     sameDistrict: !!(name && viewerQuest?.districtId && viewerQuest.districtId === districtId),
     bulletin: bulletinOf(x?.bp),
+    signals: publicSignals(signalOptions(row, { districtName, msLeftOf, now, hoursPerCell })),
   }
 }
+
+/** Errors a send can answer with (anything else reads as signal_failed). */
+export const SIGNAL_SEND_ERRORS = Object.freeze(['not_friends', 'not_available', 'too_many_today', 'sent_recently', 'reminded_recently', 'bad_signal'])
 
 /** A request row (received or sent): who and when. */
 export function requestView(row, art = null) {

@@ -8922,6 +8922,25 @@ select.rc-multi-native {
 .frd-mid { min-width: 0; }
 .frd-row .frd-go { transform: rotate(-90deg); flex: none; }
 .frd-row .rl-act[disabled] { opacity: .7; }
+/* Friends Phase 2: one small signal button per row (icon only, 36px). */
+.frd-row .rl-act.frd-sig { position: relative; min-width: 0; width: 36px; height: 32px; padding: 0; justify-content: center; border: 1px solid rgba(167,139,250,.28); background: rgba(167,139,250,.12); color: #c4b2ff; }
+.frd-row .rl-act.frd-sig .rl-i { width: 16px; height: 16px; }
+.frd-row .rl-act.frd-sig.is-charge { border-color: rgba(250,204,21,.32); background: rgba(250,204,21,.1); color: #f5d06b; }
+.frd-row .rl-act.frd-sig.is-congrats { border-color: rgba(244,114,182,.3); background: rgba(244,114,182,.1); color: #f9a8d4; }
+.frd-row .rl-act.frd-sig::after { content: ''; position: absolute; inset: -6px -4px; }
+.frd-row .rl-act.frd-sig.is-sent { opacity: 1; border-color: var(--border); background: transparent; color: var(--v-ink-3); }
+.frd-sig-ok { position: absolute; right: -4px; bottom: -4px; display: grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; background: #34d399; color: #0b1020; }
+.frd-sig-ok .rl-i { width: 10px !important; height: 10px !important; stroke-width: 3; }
+/* Bell: "From your friends" cards. */
+.frd-sigs .frd-sig-card { padding: 10px 12px; margin-top: 8px; border-radius: 12px; background: rgba(167,139,250,.08); border: 1px solid rgba(167,139,250,.18); }
+.frd-sigs .frd-sig-card.is-charge { background: rgba(250,204,21,.07); border-color: rgba(250,204,21,.2); }
+.frd-sigs .frd-sig-card.is-congrats { background: rgba(244,114,182,.07); border-color: rgba(244,114,182,.2); }
+.frd-sig-text { margin: 0; font-size: 14px; line-height: 1.4; color: var(--v-ink-1, #fff); }
+.frd-sig-ctx { margin: 4px 0 0; font-size: 12px; color: var(--v-ink-3); }
+.frd-sig-acts { display: flex; gap: 8px; margin-top: 10px; }
+.frd-sig-acts .btn { flex: 1; display: inline-flex; align-items: center; justify-content: center; height: 34px; min-height: 0; padding: 0 12px; font-size: 13px; line-height: 1; text-decoration: none; }
+.frd-sig-acts .frd-thanks[disabled] { opacity: .65; }
+.frd-sigs .frd-sig-ok-all { width: 100%; margin-top: 10px; }
 
 /* ── Friends Phase 1: name marks, deadline, one quiet status line ── */
 .frd-nl { display: flex; align-items: center; gap: 5px; min-width: 0; }
