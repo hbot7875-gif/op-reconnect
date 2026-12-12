@@ -129,7 +129,7 @@ test('server: the deadline uses the game\'s own rule; the card saves the opt-in'
 
 test('client: approved wording, and no new requests', () => {
   const fr = read('../../../../js/friends.js')
-  for (const s of ['On a break', 'Streamed today', 'Streamed yesterday', 'Same district', 'Low</span>', 'Dark</span>', 'ARMY Bomb dark', '${h}h left']) assert.ok(fr.includes(s), s)
+  for (const s of ['On a break', 'Streamed today', 'Streamed yesterday', 'Same district', 'Low charge</span>', 'Bomb dark</span>', 'ARMY Bomb dark', '${h}h left']) assert.ok(fr.includes(s), s)
   // Still exactly the two getFriends calls (first load + Show more).
   assert.equal((fr.match(/call\('getFriends'/g) || []).length, 2)
   const card = read('../../../../js/agent-card.js')

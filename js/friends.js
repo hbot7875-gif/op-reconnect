@@ -163,7 +163,7 @@ function whereHtml(f) {
   const label = f.sameDistrict
     ? `<span class="frd-same" title="${esc(f.district.name)}">${rcIcon('mapPin')}<span>Same district</span></span>`
     : `<span>${esc(f.district.name)}</span>`
-  return `<span class="frd-where">${label}${pct != null ? `<b>${pct}%</b>` : ''}${ends}</span>${pct != null ? `<span class="frd-bar"><i style="width:${pct}%"></i></span>` : ''}`
+  return `<span class="frd-where${f.sameDistrict ? ' is-same' : ''}">${label}${pct != null ? `<b>${pct}%</b>` : ''}${ends}</span>${pct != null ? `<span class="frd-bar"><i style="width:${pct}%"></i></span>` : ''}`
 }
 
 /* Friends Phase 1: one quiet line under the district, and small marks by the
@@ -181,8 +181,8 @@ function metaHtml(f) {
   if (f.activity?.onBreak) bits.push('<span class="is-break">On a break</span>')
   else if (f.activity) bits.push(`<span>${esc(streamedText(f.activity.days))}</span>`)
   if (f.mode && MODE_LABEL[f.mode]) bits.push(`<span class="frd-mode">${esc(MODE_LABEL[f.mode])}</span>`)
-  const charge = f.charge === 'dark' ? `<span class="frd-chg is-dark" aria-label="ARMY Bomb dark">${rcIcon('zap')}Dark</span>`
-    : f.charge === 'low' ? `<span class="frd-chg is-low" aria-label="ARMY Bomb charge low">${rcIcon('zap')}Low</span>` : ''
+  const charge = f.charge === 'dark' ? `<span class="frd-chg is-dark" aria-label="ARMY Bomb dark">${rcIcon('zap')}Bomb dark</span>`
+    : f.charge === 'low' ? `<span class="frd-chg is-low" aria-label="ARMY Bomb charge low">${rcIcon('zap')}Low charge</span>` : ''
   if (!bits.length && !charge) return ''
   return `<span class="frd-meta">${bits.join('')}${charge}</span>`
 }
