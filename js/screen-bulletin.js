@@ -367,6 +367,8 @@ function sheet(html, cls = '') {
   showOverlay(s)
   return s
 }
+// Find teammates: a hint to say how many are needed, where, and by when.
+const TEAM_HINT = 'Need one more person in Purple Sky Overlook. Deadline is tomorrow!'
 const field = (label, max, value = '', ph = '') => `<div class="blt-field"><label>${label}</label><textarea maxlength="${max}" placeholder="${esc(ph)}">${esc(value)}</textarea><span class="blt-count">${[...value].length}/${max}</span></div>`
 function wireCount(s) {
   for (const f of s.querySelectorAll('.blt-field')) {
@@ -437,7 +439,7 @@ function compose(k, c) {
   const parts = {
     team: () => `<h2>Find teammates</h2><p class="blt-sub">The game adds your district, progress and open seats for you.</p>
       <div class="blt-auto">${rcIcon('users')}<span><b>${esc(c.team.districtName)}</b><small>Your team · ${c.team.seatsLeft} seat${c.team.seatsLeft === 1 ? '' : 's'} open</small></span></div>
-      ${field('Message (optional)', BODY_MAX.team, '', 'Say hi, or when you usually stream')}
+      ${field('Message (optional)', BODY_MAX.team, '', TEAM_HINT)}
       <ul class="blt-rules"><li>${rcIcon('clock')}Automatically closes when your team is full, your quest ends, or after 3 days.</li>
         <li>${rcIcon('lock')}Your progress shows only if “Show what I’m restoring” is on.</li></ul>`,
     plan: () => `<h2>Plan ahead</h2><p class="blt-sub">Pick the district you want to start next. Only districts you can start are listed.</p>
@@ -519,7 +521,7 @@ function openEdit(m) {
   let topic = m.topic
   const s = sheet(`<h2>${team ? 'Change message' : 'Edit'}</h2>
     ${!team ? `<div class="blt-chips">${Object.entries(m.kind === 'ask' ? ASK_TOPICS : PLATFORMS).map(([v, l]) => `<button type="button" data-v="${v}" class="${v === m.topic ? 'is-on' : ''}">${esc(l)}</button>`).join('')}</div>` : ''}
-    ${field(team ? 'Message (optional)' : m.kind === 'ask' ? 'Your question' : 'What are you looking for?', BODY_MAX[m.kind], m.body || '')}
+    ${field(team ? 'Message (optional)' : m.kind === 'ask' ? 'Your question' : 'What are you looking for?', BODY_MAX[m.kind], m.body || '', team ? TEAM_HINT : '')}
     ${errBox}
     <div class="blt-actions"><button class="btn btn-ghost" type="button" data-cancel>Cancel</button><button class="btn btn-primary" type="button" data-save>Save</button></div>`)
   wireCount(s)
