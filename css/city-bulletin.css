@@ -366,3 +366,29 @@
 .bb-full .blt-seats i { background: #6a45d9; } .bb-full .blt-seats i.is-open { background: none; border-color: #6a45d9; }
 .bb-full .rl-act.is-done { border-color: rgba(0,0,0,.2); color: var(--ink); } .bb-full .rl-act.is-done .rl-i { color: #1e8250; }
 .bb-full .rl-act[disabled]:not(.is-done) { background: rgba(0,0,0,.06); border-color: rgba(0,0,0,.14); color: var(--ink2); }
+
+/* ── A place in the city: centred sign, softer filters, cork behind the papers ── */
+.blt-top { display: grid; grid-template-columns: 36px minmax(0,1fr) 36px; align-items: center; gap: 8px; margin: 0 2px 10px; }
+.blt-title { text-align: center; }
+.blt-icon { display: block; width: 27px; height: 21px; margin: 0 auto 2px; filter: drop-shadow(0 2px 3px rgba(0,0,0,.35)); }
+.blt-top h1 { font: 600 22px/1.1 Montserrat, var(--body); letter-spacing: .005em; color: #f1ecff; text-transform: none; }
+.blt-top p { margin: 2px 0 0; font-size: 11.5px; color: rgba(196,182,236,.72); }
+
+/* Cork: warm, quiet speckle on the board (the wooden frame stays) */
+.blt-board {
+  background:
+    radial-gradient(rgba(255,226,186,.07) .8px, transparent 1.3px) padding-box 0 0 / 6px 6px,
+    radial-gradient(rgba(0,0,0,.22) .9px, transparent 1.5px) padding-box 3px 4px / 9px 8px,
+    radial-gradient(rgba(255,214,160,.045) 1.2px, transparent 2px) padding-box 1px 2px / 13px 11px,
+    linear-gradient(160deg, #3a2b22, #2c211a 55%, #33261e) padding-box,
+    linear-gradient(135deg, #3b2f29, #241c18 38%, #362a24 62%, #1d1613) border-box; }
+
+/* Filters: same two columns, lighter frame, brighter names, lavender icons */
+.blt-tabs { gap: 5px; padding: 5px; margin: 0 0 6px; border: 0; border-radius: 12px; background: rgba(20,15,26,.5); }
+.blt-tabs button { height: 32px; padding: 0 8px; gap: 6px; font: 600 12px var(--body); color: rgba(236,230,255,.86); }
+.blt-tabs .rl-i { width: 14px; height: 14px; color: rgba(187,162,255,.78); }
+.blt-tabs button em { font-size: 10.5px; color: rgba(196,182,236,.6); }
+.blt-tabs button.is-on { background: rgba(187,162,255,.14); color: #fff; box-shadow: none; }
+.blt-tabs button.is-on .rl-i { color: var(--v-violet-hi); }
+.blt-tabsub { margin: 0 4px 8px; color: rgba(230,214,196,.62); }
+@media (max-width: 370px) { .blt-tabs button { padding: 0 6px; gap: 5px; font-size: 11.5px; } }

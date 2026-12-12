@@ -33,6 +33,15 @@ const CATS = [
 ]
 const ALL = { id: 'all', icon: 'bookmark', label: 'All notices', sub: 'Everything on the board, newest first' }
 const FILTERS = [ALL, ...CATS]
+// A tiny wooden notice board with two pinned papers (decorative).
+const BOARD_ICON = `<svg class="blt-icon" viewBox="0 0 34 26" aria-hidden="true" focusable="false">
+  <rect x="1" y="1" width="32" height="20" rx="3" fill="#6b4a33"/><rect x="3.5" y="3.5" width="27" height="15" rx="1.5" fill="#a87a52"/>
+  <path d="M6 23.5 8 21h2l-2 2.5M28 23.5 26 21h-2l2 2.5" fill="#6b4a33"/>
+  <rect x="6.5" y="6" width="9" height="10" rx=".8" fill="#ddd2fb" transform="rotate(-5 11 11)"/>
+  <rect x="18" y="5.5" width="9.5" height="8" rx=".8" fill="#f6e3b4" transform="rotate(4 22.7 9.5)"/>
+  <rect x="20" y="14.5" width="6" height="3" rx=".5" fill="#bfeee4" transform="rotate(-3 23 16)"/>
+  <circle cx="11" cy="6.6" r="1.3" fill="#ff8fab"/><circle cx="22.7" cy="6.2" r="1.3" fill="#bba2ff"/>
+</svg>`
 const EMPTY = {
   all: ['The board is empty', 'Be the first: create a post to find teammates, plan ahead, ask for a playlist or ask ARMY.'],
   team: ['No teams looking right now', 'Open your team on your district, then create a post to find teammates.'],
@@ -84,7 +93,7 @@ export function renderBulletin(scene, state, scr = {}) {
   root = el('section', 'blt-screen')
   root.innerHTML = `
     <div class="blt-top"><button class="blt-back" type="button" aria-label="Back to City">${rcIcon('arrowRight')}</button>
-      <div><h1>City Bulletin</h1><p>The ARMY notice board</p></div>
+      <div class="blt-title">${BOARD_ICON}<h1>City Bulletin</h1><p>The ARMY notice board</p></div>
       <button class="blt-new" type="button" aria-label="Create a post">+</button></div>
     <div class="blt-board">
       <div class="blt-tabs" role="tablist" aria-label="Notice categories"></div>
