@@ -281,6 +281,92 @@ export function renderArtOverlay(wards, onSelect) {
   return svg
 }
 
+/** Illustrated icons for the City's permanent places, drawn in place of
+ *  their emoji (emoji render differently on every phone and most read as
+ *  dark blobs on this map). Each is a list of [tag, attrs] in a 24×24 box
+ *  centred on 12,12, kept inside a radius of ~10 so it sits within the
+ *  marker's ring once scaled. One shared look: a soft dark shadow under the
+ *  shape, flat pastel fills, a small white highlight; the disc and ring
+ *  stay the map's own dark ones so the colour lives in the drawing. Keyed
+ *  by the marker's label; a label with no entry here (Helping Zone, VMA,
+ *  Golden Corner, MAMA) keeps its emoji/glyph. `key` names the accent
+ *  class in reconnect.css. */
+const SHADOW = { fill: '#05040a', opacity: '.2' }
+const SHINE = { fill: '#fff', opacity: '.7' }
+const TOOL_ART = {
+  'Candy Star': { key: 'candy', parts: [
+    ['path', { d: 'M7.4 12.7 3 8.9q-.9 3.8 0 7.6Zm9.2 0L21 8.9q.9 3.8 0 7.6Z', ...SHADOW }],
+    ['circle', { cx: 12, cy: 12.8, r: 5.4, ...SHADOW }],
+    ['path', { d: 'M7.4 12 3 8.2q-.9 3.8 0 7.6Zm9.2 0L21 8.2q.9 3.8 0 7.6Z', fill: '#ffc8d6' }],
+    ['path', { d: 'M7.4 12 3 8.2l.9 3.8Zm9.2 0L21 8.2l-.9 3.8Z', fill: '#fff', opacity: '.45' }],
+    ['circle', { cx: 12, cy: 12, r: 5.4, fill: '#ff8fab' }],
+    ['path', { d: 'M9.6 7.2q2.6 4.8 0 9.6m4.6-9.4q-2.4 4.6.2 9.2', fill: 'none', stroke: '#fff', 'stroke-width': 1.3, opacity: '.6', 'stroke-linecap': 'round' }],
+    ['path', { d: 'M12 17.4a5.4 5.4 0 0 0 5.4-5.4', fill: 'none', stroke: '#d9577a', 'stroke-width': 1.1, opacity: '.55' }],
+    ['ellipse', { cx: 9.7, cy: 9.4, rx: 1.6, ry: 1, transform: 'rotate(-30 9.7 9.4)', ...SHINE }],
+  ] },
+  'Magic Shop': { key: 'shop', parts: [
+    ['rect', { x: 5, y: 10.8, width: 14, height: 10, rx: 1, ...SHADOW }],
+    ['rect', { x: 5, y: 10, width: 14, height: 10, rx: 1, fill: '#f6e3b4' }],
+    ['rect', { x: 10.2, y: 13.6, width: 3.6, height: 6.4, rx: .6, fill: '#7d5fd9' }],
+    ['rect', { x: 6.3, y: 13, width: 2.8, height: 2.8, rx: .4, fill: '#bfeee4' }],
+    ['rect', { x: 14.9, y: 13, width: 2.8, height: 2.8, rx: .4, fill: '#bfeee4' }],
+    ['rect', { x: 5, y: 10, width: 14, height: 1.3, fill: '#05040a', opacity: '.16' }],
+    ['path', { d: 'M5 4.4h14l1.5 5.6h-17Z', fill: '#bba2ff' }],
+    ['path', { d: 'M8.5 4.4H12V10H7.75Zm7 0H19l1.5 5.6h-4.25Z', fill: '#ddd2fb' }],
+    ['path', { d: 'M3.5 10a2.13 2.13 0 0 0 4.25 0Zm8.5 0a2.13 2.13 0 0 0 4.25 0Z', fill: '#bba2ff' }],
+    ['path', { d: 'M7.75 10A2.13 2.13 0 0 0 12 10Zm8.5 0a2.13 2.13 0 0 0 4.25 0Z', fill: '#ddd2fb' }],
+    ['path', { d: 'M5.6 5.2h5', stroke: '#fff', 'stroke-width': .8, opacity: '.7', 'stroke-linecap': 'round' }],
+  ] },
+  'ARMY Connect': { key: 'connect', parts: [
+    ['rect', { x: 3.2, y: 7, width: 17.6, height: 12.4, rx: 1.8, ...SHADOW }],
+    ['rect', { x: 3.2, y: 6.2, width: 17.6, height: 12.4, rx: 1.8, fill: '#fdf1f6' }],
+    ['path', { d: 'M3.8 17.9 9.7 12.6m10.5 5.3-5.9-5.3', fill: 'none', stroke: '#eac6d6', 'stroke-width': .9 }],
+    ['path', { d: 'M3.6 7 12 13.2 20.4 7', fill: 'none', stroke: '#e3a9c2', 'stroke-width': 1.1, 'stroke-linejoin': 'round' }],
+    ['path', { d: 'M12 18.2c-3.9-2.5-4.2-5.1-2.7-6.2 1.1-.8 2.2-.3 2.7.7.5-1 1.6-1.5 2.7-.7 1.5 1.1 1.2 3.7-2.7 6.2Z', fill: '#ff6f9a' }],
+    ['ellipse', { cx: 10.4, cy: 13, rx: .8, ry: .55, ...SHINE }],
+  ] },
+  'City Bulletin': { key: 'bulletin', parts: [
+    ['rect', { x: 9, y: 5.6, width: 10, height: 12.4, rx: .8, transform: 'rotate(7 14 11.8)', ...SHADOW }],
+    ['rect', { x: 9, y: 4.8, width: 10, height: 12.4, rx: .8, transform: 'rotate(7 14 11)', fill: '#f6e3b4' }],
+    ['rect', { x: 4.6, y: 7.6, width: 10, height: 12.4, rx: .8, transform: 'rotate(-6 9.6 13.8)', ...SHADOW }],
+    ['rect', { x: 4.6, y: 6.8, width: 10, height: 12.4, rx: .8, transform: 'rotate(-6 9.6 13)', fill: '#ddd2fb' }],
+    ['path', { d: 'M6.6 12.4l6-.6m-5.7 3.3 6-.6m-5.7 3.3 4-.4', stroke: '#9d86e6', 'stroke-width': .9, 'stroke-linecap': 'round' }],
+    ['circle', { cx: 9.4, cy: 8.4, r: 2.1, ...SHADOW }],
+    ['circle', { cx: 9.4, cy: 7.8, r: 2.1, fill: '#ff8fab' }],
+    ['circle', { cx: 8.7, cy: 7.1, r: .65, ...SHINE }],
+  ] },
+  'Run ARMY': { key: 'game', parts: [
+    ['path', { d: 'M7 8.8h10c2.8 0 4 2.5 4.3 5.5l.4 3c.3 2.1-2.1 3.1-3.5 1.5l-2-2.2H7.8l-2 2.2c-1.4 1.6-3.8.6-3.5-1.5l.4-3C3 11.3 4.2 8.8 7 8.8Z', ...SHADOW }],
+    ['path', { d: 'M7 8h10c2.8 0 4 2.5 4.3 5.5l.4 3c.3 2.1-2.1 3.1-3.5 1.5l-2-2.2H7.8l-2 2.2c-1.4 1.6-3.8.6-3.5-1.5l.4-3C3 10.5 4.2 8 7 8Z', fill: '#c9b6ff' }],
+    ['path', { d: 'M6.6 10.6h1.4V12h1.4v1.4H8v1.4H6.6v-1.4H5.2V12h1.4Z', fill: '#3d2d72' }],
+    ['circle', { cx: 16.5, cy: 11.6, r: 1.1, fill: '#ff8fab' }],
+    ['circle', { cx: 18.4, cy: 13.5, r: 1.1, fill: '#7fdcc8' }],
+    ['path', { d: 'M5.4 9.6Q6.2 9 7.4 9', fill: 'none', stroke: '#fff', 'stroke-width': .9, opacity: '.75', 'stroke-linecap': 'round' }],
+  ] },
+  'DJ Booth': { key: 'dj', parts: [
+    ['path', { d: 'M5.2 14.4V12a6.8 6.8 0 0 1 13.6 0v2.4', fill: 'none', stroke: '#05040a', opacity: '.2', 'stroke-width': 2.4, transform: 'translate(0 .8)' }],
+    ['path', { d: 'M5.2 14.4V12a6.8 6.8 0 0 1 13.6 0v2.4', fill: 'none', stroke: '#bba2ff', 'stroke-width': 2.4, 'stroke-linecap': 'round' }],
+    ['path', { d: 'M7.4 7.6a6 6 0 0 1 3-1.7', fill: 'none', stroke: '#fff', 'stroke-width': .8, opacity: '.7', 'stroke-linecap': 'round' }],
+    ['rect', { x: 2.9, y: 13.3, width: 4.6, height: 7.2, rx: 2.1, ...SHADOW }],
+    ['rect', { x: 16.5, y: 13.3, width: 4.6, height: 7.2, rx: 2.1, ...SHADOW }],
+    ['rect', { x: 2.9, y: 12.5, width: 4.6, height: 7.2, rx: 2.1, fill: '#ff8fab' }],
+    ['rect', { x: 16.5, y: 12.5, width: 4.6, height: 7.2, rx: 2.1, fill: '#ff8fab' }],
+    ['rect', { x: 5.6, y: 13.6, width: 1.9, height: 5, rx: .9, fill: '#7d5fd9' }],
+    ['rect', { x: 16.5, y: 13.6, width: 1.9, height: 5, rx: .9, fill: '#7d5fd9' }],
+    ['ellipse', { cx: 4.2, cy: 14.2, rx: .5, ry: .9, ...SHINE }],
+    ['ellipse', { cx: 19.8, cy: 14.2, rx: .5, ry: .9, ...SHINE }],
+  ] },
+}
+
+/** Draw TOOL_ART[label] centred on (mx, my): 24 art units → 6.6 map units,
+ *  so it fills the ring (r 3.8) with a hair of margin. */
+function toolArt(art, mx, my) {
+  const s = 0.275
+  const g = n('g', { class: 'cm-tool-art', transform: `translate(${(mx - 12 * s).toFixed(2)} ${(my - 12 * s).toFixed(2)}) scale(${s})` })
+  for (const [tag, attrs] of art.parts) g.appendChild(n(tag, attrs))
+  return g
+}
+
 /** A tool's entry point on the map — deliberately NOT a wedge. Every wedge on
  *  this map means "real ward, real districts, real restore state"; Candy
  *  Star has none of that; it's a generator you use wherever you're already
@@ -298,13 +384,18 @@ function toolMarker(angle, icon, label, onClick, extraClass, splitAfter = 0) {
   // added on top.
   const [mx, my] = pt(angle, 49)
   const [tx, ty] = pt(angle, RING_IN)
-  const g = n('g', { class: 'cm-tool' + (extraClass ? ` ${extraClass}` : '') })
+  const art = TOOL_ART[label]
+  const g = n('g', { class: 'cm-tool' + (art ? ` has-art cm-art-${art.key}` : '') + (extraClass ? ` ${extraClass}` : '') })
   g.appendChild(n('line', {
     x1: tx.toFixed(2), y1: ty.toFixed(2), x2: mx.toFixed(2), y2: my.toFixed(2), class: 'cm-tool-line',
   }))
   g.appendChild(n('circle', { cx: mx.toFixed(2), cy: my.toFixed(2), r: 5.6, class: 'cm-tool-halo' }))
   g.appendChild(n('circle', { cx: mx.toFixed(2), cy: my.toFixed(2), r: 3.8, class: 'cm-tool-body' }))
-  g.appendChild(n('text', { x: mx.toFixed(2), y: (my + 1.3).toFixed(2), class: 'cm-tool-icon' }, icon))
+  if (art) {
+    g.appendChild(toolArt(art, mx, my))
+  } else {
+    g.appendChild(n('text', { x: mx.toFixed(2), y: (my + 1.3).toFixed(2), class: 'cm-tool-icon' }, icon))
+  }
   // 6.4, not 8.6: at 8.6 the label landed at radius ~40.4 and the ward
   // names sit at ~38.7, so Magic Shop's label printed on top of Mono's on a
   // real phone (measured at 375px: 1px apart vertically, fully overlapping
@@ -326,10 +417,10 @@ function toolMarker(angle, icon, label, onClick, extraClass, splitAfter = 0) {
   const words = label.split(' ')
   const cut = splitAfter > 0 && words.length > splitAfter ? splitAfter : Math.abs(nx) > 0.55 && words.length > 1 ? 1 : 0
   if (cut) {
-    g.appendChild(n('text', { x: mx.toFixed(2), y: (my + 5.7).toFixed(2), class: 'cm-tool-label' }, words.slice(0, cut).join(' ')))
-    g.appendChild(n('text', { x: mx.toFixed(2), y: (my + 8.1).toFixed(2), class: 'cm-tool-label' }, words.slice(cut).join(' ')))
+    g.appendChild(n('text', { x: mx.toFixed(2), y: (my + 5.9).toFixed(2), class: 'cm-tool-label' }, words.slice(0, cut).join(' ')))
+    g.appendChild(n('text', { x: mx.toFixed(2), y: (my + 8.5).toFixed(2), class: 'cm-tool-label' }, words.slice(cut).join(' ')))
   } else {
-    g.appendChild(n('text', { x: mx.toFixed(2), y: (my + 6.4).toFixed(2), class: 'cm-tool-label' }, label))
+    g.appendChild(n('text', { x: mx.toFixed(2), y: (my + 6.6).toFixed(2), class: 'cm-tool-label' }, label))
   }
   if (onClick) {
     g.style.cursor = 'pointer'

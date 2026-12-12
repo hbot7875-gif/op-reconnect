@@ -760,10 +760,23 @@ body {
 .cm-tool-halo { fill: rgba(139,92,246,0.12); transition: fill 0.2s; }
 .cm-tool-body { fill: #14121e; stroke: rgba(167,139,250,0.5); stroke-width: 0.45; transition: stroke 0.2s; }
 .cm-tool-icon { font-size: 4.6px; text-anchor: middle; }
-.cm-tool-label { fill: var(--muted); font-family: var(--mono); font-size: 2.4px;
-  letter-spacing: 0.3px; text-anchor: middle;
-  paint-order: stroke; stroke: rgba(6,5,13,0.9); stroke-width: 0.8px; }
+.cm-tool-label { fill: #b7b1c9; font-family: var(--mono); font-size: 2.65px;
+  letter-spacing: 0.08px; text-anchor: middle;
+  paint-order: stroke; stroke: rgba(6,5,13,0.92); stroke-width: 0.85px; }
 .cm-tool:hover .cm-tool-halo { fill: rgba(139,92,246,0.22); }
+/* Illustrated places (TOOL_ART in city-map.js): the map's own dark disc,
+   a thin muted ring in the place's accent, no halo tint (the halo stays as
+   an invisible tap target). The colour lives in the drawing itself. */
+.cm-tool-art { pointer-events: none; }
+.cm-tool.has-art .cm-tool-halo { fill: transparent; }
+.cm-tool.has-art .cm-tool-body { stroke-width: .3; }
+.cm-tool.cm-art-candy .cm-tool-body { stroke: rgba(255,143,171,.42); }
+.cm-tool.cm-art-shop .cm-tool-body { stroke: rgba(187,162,255,.45); }
+.cm-tool.cm-art-connect .cm-tool-body { stroke: rgba(255,158,194,.4); }
+.cm-tool.cm-art-bulletin .cm-tool-body { stroke: rgba(246,227,180,.38); }
+.cm-tool.cm-art-game .cm-tool-body { stroke: rgba(165,139,255,.45); }
+.cm-tool.has-art.is-dj-booth .cm-tool-body { fill: #14121e; stroke: rgba(226,80,159,.45); stroke-width: .3; }
+.cm-tool.has-art.is-dj-booth .cm-tool-halo { fill: transparent; }
 .cm-tool:hover .cm-tool-body { stroke: var(--purple-lt); }
 .cm-tool.is-vma-pulse .cm-tool-halo { fill: rgba(217,173,95,0.22); animation: cmVmaPulse 1.6s ease-in-out infinite; }
 .cm-tool.is-vma-pulse .cm-tool-body { stroke: var(--gold); }
@@ -782,6 +795,10 @@ body {
 .cm-tool.is-backup-wanted .cm-tool-body { stroke: var(--gold); }
 .cm-tool.is-backup-wanted .cm-tool-halo { fill: rgba(217,173,95,0.18); animation: cmVmaPulse 1.9s ease-in-out infinite; }
 .cm-tool.is-backup-quiet .cm-tool-body { stroke: rgba(167,139,250,.38); }
+/* Helping Zone keeps its 🤝 emoji but matches the illustrated places' thin
+   ring; only its idle halo goes clear, the lit and pulsing states stay. */
+.cm-tool[class*='is-backup-'] .cm-tool-body { stroke-width: .3; }
+.cm-tool.is-backup-quiet .cm-tool-halo { fill: transparent; }
 /* DJ Booth (playlist makers): the 🎧 glyph is dark on its own, so a lighter
    body, a magenta ring and halo, and a brighter label keep it readable. */
 .cm-tool.is-dj-booth .cm-tool-body { fill: #2a1f33; stroke: #e2509f; stroke-width: .55; }
