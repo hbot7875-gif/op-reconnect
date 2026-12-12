@@ -58,6 +58,15 @@ export function eraCardsPitch(perMember, requiredAgents) {
   return `Each agent completes any ${per} different Era Card${per === 1 ? '' : 's'} during the quest${team ? `, ${per * team} in all` : ''}. Same or different cards, your choice.`
 }
 
+/** The playlist button's name, from the quest's own label:
+ *  "This Is Jimin: Full Playlist" -> "THIS IS JIMIN". It used to be
+ *  hard-coded to THIS IS RM (the first playlist quest), so Excusemeee
+ *  Boulevard's Jimin link was labelled as RM's. */
+export function playlistLinkName(questLabel) {
+  const name = String(questLabel || '').split(':')[0].trim()
+  return (name || 'Mission playlist').toUpperCase()
+}
+
 /** "surprise song" / "surprise songs" — the quest's own word for its list. */
 export function sharedTracksNoun(st, count) {
   const noun = st?.noun || 'songs'

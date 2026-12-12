@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { reconnectPlayerNext, questRuleNotes } from './reconnect-player-ui.js'
+import { reconnectPlayerNext, questRuleNotes, playlistLinkName } from './reconnect-player-ui.js'
 
 for (const teamSize of [2, 3]) {
   const next = reconnectPlayerNext({
@@ -68,4 +68,12 @@ test('quest rules mention the War of Cards stage and that no album is needed', (
   assert.match(notes, /War of Cards for every teammate/)
   assert.match(notes, /no album needed/)
   assert.match(notes, /one game together counts for everyone/)
+})
+
+test('the playlist button is named after its own quest, not always This Is RM', () => {
+  assert.equal(playlistLinkName('This Is Jimin: Full Playlist'), 'THIS IS JIMIN')
+  assert.equal(playlistLinkName('This Is RM: Full Playlist'), 'THIS IS RM')
+  assert.equal(playlistLinkName('No colon here'), 'NO COLON HERE')
+  assert.equal(playlistLinkName(''), 'MISSION PLAYLIST')
+  assert.equal(playlistLinkName(undefined), 'MISSION PLAYLIST')
 })
