@@ -32,6 +32,24 @@ export async function blockedSet(supabase: SupabaseDB, agentNo: string): Promise
   ])
 }
 
+/** True when the agent and anyone on the team (its joined members, plus
+ *  the inviter or link owner passed in `also`) blocked each other, in either
+ *  direction. Checked on every way into a team (invite accept, shared and
+ *  saved links, Bulletin plan invites), so an old invite or link can't get a
+ *  blocked agent onto the team. Two indexed reads, and a third only when the
+ *  agent has any block at all. Throws when unreadable: callers fail closed. */
+export async function blockedWithTeam(
+  supabase: SupabaseDB, agentNo: string, missionId: string, also: Array<string | null | undefined> = [],
+): Promise<boolean> {
+  const blocked = await blockedSet(supabase, agentNo)
+  if (!blocked.size) return false
+  if (also.some((n) => n && n !== agentNo && blocked.has(n))) return true
+  const { data, error } = await supabase.from('rc_reconnect_participants').select('agent_no')
+    .eq('mission_id', missionId).eq('status', 'joined')
+  if (error) throw new Error(error.message)
+  return (data || []).some((r: any) => r.agent_no !== agentNo && blocked.has(r.agent_no))
+}
+
 /** The agent behind a card key (the only id other agents' clients hold),
  *  or null. One unique-index read. */
 export async function agentNoByCardKey(sb: SupabaseDB, cardKey: unknown): Promise<string | null> {

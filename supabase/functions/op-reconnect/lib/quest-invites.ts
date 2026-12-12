@@ -25,6 +25,7 @@ import { seatRule } from './reconnect-seats.ts'
 import { freezeGoals } from './districts.ts'
 import { activeLeave } from './leave.ts'
 import { logEngagementEvent } from './engagement.ts'
+import { blockedWithTeam } from './social-blocks.ts'
 import { openWards, inviteStateFor, canSaveFor, savedInviteDue, nextSavedUntil, SAVE_DAYS, MAX_SAVES } from './quest-invite-rules.js'
 
 const ID_RE = /^[A-Za-z0-9_-]{22}$/
@@ -192,7 +193,7 @@ export async function resolveQuestInvite(supabase: SupabaseDB, content: GameCont
   }
   const waived = pdHere ? !!(await currentQuestWaiver(supabase, agentNo, districtId)) : false
 
-  const state = inviteStateFor({
+  let state = inviteStateFor({
     linkHasTeam: !!share.mission_id,
     live: live ? { status: live.status, openSpots: live.openSpots, goalId: live.goalId, missionId: live.missionId } : null,
     completed: !!done,
@@ -207,6 +208,10 @@ export async function resolveQuestInvite(supabase: SupabaseDB, content: GameCont
     myStatus,
     mySolo: soloStreams,
   })
+  // A block either way between the visitor and this team: the link reads as
+  // ended (never why), the same answer joining it gives.
+  if (live?.missionId && !['member', 'completed_self', 'not_found'].includes(state)
+    && await blockedWithTeam(supabase, agentNo, live.missionId, [share.created_by]).catch(() => true)) state = 'team_ended'
 
   // Alternatives only where the visitor can't use this link but could join
   // another team here through that team's own link.
@@ -254,6 +259,11 @@ export async function joinQuestByInvite(supabase: SupabaseDB, content: GameConte
   const { data: sharer } = await supabase.from('rc_reconnect_participants').select('status')
     .eq('mission_id', mission.id).eq('agent_no', share.created_by).maybeSingle()
   if (sharer?.status !== 'joined') return { success: false, error: 'invite_ended' }
+  // A block either way with the link owner or anyone on the team ends the
+  // link for this agent, however old the link or saved invite is.
+  if (await blockedWithTeam(supabase, agentNo, mission.id, [share.created_by]).catch(() => true)) {
+    return { success: false, error: 'invite_ended' }
+  }
 
   let start: any = null
   if (params.start === true) {
@@ -411,6 +421,8 @@ export async function evaluateSavedInvites(supabase: SupabaseDB, content: GameCo
       const [other] = await sharedOpenTeams(supabase, district.id, goalId, save.mission_id, 1)
       if (other) pick = { shareId: other.shareId, missionId: other.missionId, kind: 'other', openSpots: other.openSpots }
     }
+    // A team they're blocked with is never announced (joining it is refused).
+    if (pick && await blockedWithTeam(supabase, agentNo, pick.missionId).catch(() => true)) pick = null
     // One bell per team: a team already announced isn't announced again.
     if (pick && pick.missionId !== save.notified_mission_id) {
       alert = {

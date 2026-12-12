@@ -61,7 +61,7 @@ test('plan delivery checks seats, existing invites, blocks and the agent’s own
   assert.match(d, /openSpots/)
   assert.match(d, /status', 'invited'\)/)
   assert.match(d, /already_on_team/)
-  assert.match(d, /blockedBetween\(supabase, me, no\)/)
+  assert.match(d, /blockedWithTeam\(supabase, no, mission\.id, \[me\]\)/)
   assert.match(d, /inviteReconnectMission\(/)
   assert.match(d, /keepExisting: true/)
   assert.match(d, /saves_full/)

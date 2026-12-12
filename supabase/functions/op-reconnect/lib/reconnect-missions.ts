@@ -34,7 +34,7 @@
 // district's own reward, same as any other goal here.
 
 import { cardField, identityMap, socialField } from './social-identity.ts'
-import { blockedBetween, blockedSet, agentNoByCardKey, friendNos } from './social-blocks.ts'
+import { blockedBetween, blockedSet, blockedWithTeam, agentNoByCardKey, friendNos } from './social-blocks.ts'
 import type { SupabaseDB, GameContent } from './config.ts'
 import { restorationDays } from './config.ts'
 import type { FrozenReconnectGoal } from './districts.ts'
@@ -2698,6 +2698,12 @@ export async function respondReconnectInvite(supabase: SupabaseDB, content: unkn
     return { success: true, joined: false }
   }
 
+  // A block either way with the inviter or anyone on the team, made after
+  // the invite was sent: the invite ends (never why) and can't be used.
+  if (await blockedWithTeam(supabase, agentNo, mission.id, [invite.invited_by]).catch(() => true)) {
+    await supabase.from('rc_reconnect_participants').delete().eq('mission_id', mission.id).eq('agent_no', agentNo).eq('status', 'invited')
+    return { success: false, error: 'invite_ended' }
+  }
   // Each district's quest is done once (the accept RPC checks this too).
   if ((await finishedDistrictQuest(supabase, districtId, [agentNo])).size) {
     return { success: false, error: 'already_completed' }

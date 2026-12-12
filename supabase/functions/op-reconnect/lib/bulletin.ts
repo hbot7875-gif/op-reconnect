@@ -15,7 +15,7 @@
 // public id), codename, photo and the HT team flag.
 import type { SupabaseDB, GameContent } from './config.ts'
 import { resolveEquippedBadges } from './badge-profile.ts'
-import { blockedBetween } from './social-blocks.ts'
+import { blockedWithTeam } from './social-blocks.ts'
 import { activeLeave } from './leave.ts'
 import { freezeGoals } from './districts.ts'
 import { openWards } from './quest-invite-rules.js'
@@ -527,7 +527,7 @@ export async function deliverPlan(supabase: SupabaseDB, content: GameContent, ag
     let detail: string | null = null
     if (members.has(no)) { outcome = 'invited'; detail = 'already_on_team' }
     else if (invitedNow.has(no)) { outcome = 'invited'; detail = 'already_invited' }
-    else if (await blockedBetween(supabase, me, no).catch(() => true)) { outcome = 'skipped'; detail = 'blocked' }
+    else if (await blockedWithTeam(supabase, no, mission.id, [me]).catch(() => true)) { outcome = 'skipped'; detail = 'blocked' }
     else {
       if (seats > 0) {
         const r: any = await inviteReconnectMission(supabase, content, { agentNo: me, inviteeCardKey: i.cardKey, districtId })
