@@ -622,7 +622,8 @@ export async function adminBulletin(supabase: SupabaseDB, content: GameContent, 
 /** restore (unhide, reports start again from zero), remove, dismiss
  *  (reports closed, item unchanged), pause / unpause the author for 7 days. */
 export async function adminModerateBulletin(supabase: SupabaseDB, params: any) {
-  const action = String(params.action || '')
+  // `op`, not `action`: the request's own `action` names this handler.
+  const action = String(params.op || '')
   if (!['restore', 'remove', 'dismiss', 'pause', 'unpause'].includes(action)) return fail('bad_action')
   const now = new Date().toISOString()
   if (action === 'pause' || action === 'unpause') {

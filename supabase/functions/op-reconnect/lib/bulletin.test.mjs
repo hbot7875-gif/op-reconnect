@@ -133,3 +133,11 @@ test('admin moderation is logged', () => {
   assert.match(m, /rc_social_audit/)
   assert.match(admin, /adminModerateBulletin/)
 })
+
+test('admin moderation sends op, never a second action (the request field names the handler)', () => {
+  const m = fnBody(server, 'adminModerateBulletin')
+  assert.match(m, /params\.op\b/)
+  assert.doesNotMatch(m, /params\.action\b/)
+  assert.match(admin, /\{ op: b\.dataset\.brAct/)
+  assert.doesNotMatch(admin, /\{ action: b\.dataset/)
+})

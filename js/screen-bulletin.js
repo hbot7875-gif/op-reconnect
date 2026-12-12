@@ -87,7 +87,7 @@ export function renderBulletin(scene, state, scr = {}) {
       <div><h1>City Bulletin</h1><p>The ARMY notice board</p></div>
       <button class="blt-new" type="button" aria-label="Create a post">+</button></div>
     <div class="blt-board">
-      <div class="blt-tabs" role="tablist"></div>
+      <div class="blt-tabs" role="tablist" aria-label="Notice categories"></div>
       <p class="blt-tabsub"></p>
       <div data-blt-body><div class="blt-loading" role="status">Loading the board…</div></div>
     </div>`
@@ -111,8 +111,13 @@ function paintTabs() {
   const unseen = bulletinUnseen(lastState)
   const dot = (k) => unseen.posts.some((p) => p.kind === k)
   const total = CATS.reduce((a, c) => a + (Number(counts[c.id]) || 0), 0)
-  root.querySelector('.blt-tabs').innerHTML = FILTERS.map((c) => `<button type="button" role="tab" data-tab="${c.id}" aria-selected="${c.id === kind}" class="${c.id === 'all' ? 'blt-all ' : ''}${c.id === kind ? 'is-on' : ''}">
-    ${rcIcon(c.icon)}<span>${c.label}</span>${c.id !== 'all' && dot(c.id) ? '<i class="blt-dot" aria-label="New"></i>' : ''}<em>${c.id === 'all' ? (Object.keys(counts).length ? total : '') : counts[c.id] ?? ''}</em></button>`).join('')
+  root.querySelector('.blt-tabs').innerHTML = FILTERS.map((c) => {
+    const n = c.id === 'all' ? (Object.keys(counts).length ? total : '') : counts[c.id] ?? ''
+    const isNew = c.id !== 'all' && dot(c.id)
+    const name = `${c.label}${n !== '' ? `, ${n} ${Number(n) === 1 ? 'notice' : 'notices'}` : ''}${isNew ? ', new activity' : ''}`
+    return `<button type="button" role="tab" data-tab="${c.id}" aria-label="${name}" aria-selected="${c.id === kind}" class="${c.id === 'all' ? 'blt-all ' : ''}${c.id === kind ? 'is-on' : ''}">
+    ${rcIcon(c.icon)}<span>${c.label}</span>${isNew ? '<i class="blt-dot" aria-hidden="true"></i>' : ''}<em aria-hidden="true">${n}</em></button>`
+  }).join('')
   root.querySelector('.blt-tabsub').textContent = FILTERS.find((c) => c.id === kind).sub
 }
 

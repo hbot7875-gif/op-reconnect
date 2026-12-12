@@ -89,8 +89,8 @@ export function mountBulletinReview(panel, call, { confirm = (o) => Promise.reso
     b.disabled = true
     const pausing = b.dataset.brAct === 'pause' || b.dataset.brAct === 'unpause'
     const r = await call('adminModerateBulletin', pausing
-      ? { action: b.dataset.brAct, targetAgentNo: b.dataset.brAgent }
-      : { action: b.dataset.brAct, type: b.dataset.brType, id: b.dataset.brId })
+      ? { op: b.dataset.brAct, targetAgentNo: b.dataset.brAgent }
+      : { op: b.dataset.brAct, type: b.dataset.brType, id: b.dataset.brId })
     busy = false
     if (!r?.success) { b.disabled = false; window.alert(r?.error || 'Could not save'); return }
     load()
