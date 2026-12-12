@@ -21,6 +21,7 @@ import { getLeaderboard } from './leaderboard.ts'
 import { resolveEquippedBadges, parseBadgeId } from './badge-profile.ts'
 import { inviteReconnectMission } from './reconnect-missions.ts'
 import { validateCodename } from './handlers.ts'
+import { cardSignals } from './friends.ts'
 import {
   cleanCardKey, normalizeBio, bioProblem, isSkin, skinUnlocked, publicCardView, cardSerial, inviteAvailability,
   REPORT_REASONS, REPORT_HIDE_AT, REPORTS_PER_DAY, BLOCKS_MAX, CHAMPION_PRO_PREFIX, skinChoices,
@@ -150,7 +151,7 @@ export async function getAgentCard(supabase: SupabaseDB, content: GameContent, p
     return { success: true, card: { cardKey: player.card_key, serial: cardSerial(player.card_key), codename: player.codename, blocked: true } }
   }
 
-  const [districtId, favMap, reportedReasons, unlocks, friend] = await Promise.all([
+  const [districtId, favMap, reportedReasons, unlocks, friend, signals] = await Promise.all([
     activeDistrictId(supabase, target),
     player.card_fav_badge
       ? resolveEquippedBadges(supabase, [{ agentNo: target, badgeId: player.card_fav_badge }]).catch(() => new Map())
@@ -166,6 +167,8 @@ export async function getAgentCard(supabase: SupabaseDB, content: GameContent, p
     // Friends (Phase 2): one indexed call in the same wave, no extra round trip.
     isSelf ? Promise.resolve('none')
       : Promise.resolve(supabase.rpc('rc_friend_state', { p_me: viewer, p_other: target })).then((r: any) => (r?.error ? 'none' : String(r?.data || 'none'))).catch(() => 'none'),
+    // Friend Signals that fit them now ([] unless friends), same wave.
+    isSelf ? Promise.resolve([]) : cardSignals(supabase, content, viewer, player.card_key).catch(() => []),
   ])
   const invite = isSelf ? null : inviteOption(content, viewerQuest, districtId, player.card_show_district !== false)
 
@@ -180,6 +183,7 @@ export async function getAgentCard(supabase: SupabaseDB, content: GameContent, p
     relation: { reportedReasons, friend },
     invite,
   })
+  if (!isSelf && friend === 'friends' && signals.length) card.signals = signals
   if (isSelf) {
     // Only the owner learns why their bio isn't showing, and what's unlocked.
     card.self = true

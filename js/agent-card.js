@@ -19,7 +19,7 @@ import { socialLineHtml } from './social-line.js'
 import { isFramedArt } from './badge-frames.js'
 import { photoOnly, photoOnlyCached } from './badge-photo-only.js'
 import { districtPercent } from './district-progress.js'
-import { friendAct, friendErrText, forgetFriends } from './friends.js'
+import { friendAct, friendErrText, forgetFriends, confirmSignal, signalIcon, signalLabel } from './friends.js'
 import {
   BIO_MAX, skinChoices, normalizeBio, bioProblem, BIO_PROBLEM_TEXT, REPORT_REASONS, cleanCardKey,
 } from '../supabase/functions/op-reconnect/lib/agent-card-rules.js'
@@ -275,6 +275,7 @@ function paintOther(body, card) {
   const allReported = REPORT_REASONS.every((r) => reported.includes(r) || (r === 'bio' && !card.bio))
   body.innerHTML = `${agentCardHtml(card)}
     ${friendHtml(card)}
+    ${signalsHtml(card)}
     ${inviteHtml(card.invite)}
     <div class="ac-more">
       <button type="button" data-report ${allReported ? 'disabled' : ''}>${rcIcon('flag')}${allReported ? 'Reported' : 'Report'}</button>
@@ -292,6 +293,17 @@ function paintOther(body, card) {
     }
   }
   wireFriend(body, card)
+  // Friend Signals: every one that fits them now, each through the confirm.
+  for (const b of body.querySelectorAll('[data-card-sig]')) {
+    b.onclick = () => {
+      const s = (card.signals || []).find((x) => x.kind === b.dataset.cardSig)
+      if (!s) return
+      confirmSignal({ cardKey: card.cardKey, codename: card.codename, kind: s.kind, districtName: s.d || null }, {
+        back: () => openAgentCard(card.cardKey),
+        onDone: () => forgetFriends(),
+      })
+    }
+  }
   const rep = body.querySelector('[data-report]')
   if (rep && !rep.disabled) rep.onclick = () => openReport(card)
   body.querySelector('[data-block]').onclick = () => confirmBlock(card)
@@ -313,6 +325,17 @@ function inviteHtml(invite) {
 }
 
 /* ── Friends (Phase 2) ─────────────────────────────────────────────────── */
+
+/** Friend Signals on a friend's card: all that fit right now (the Friends
+ *  row shows one, after Invite). Sent ones show as done. */
+function signalsHtml(card) {
+  if (card.relation?.friend !== 'friends') return ''
+  const list = (card.signals || []).filter((s) => signalLabel[s.kind] && s.state !== 'reminded')
+  if (!list.length) return ''
+  return `<div class="ac-sigs" role="group" aria-label="Friend signals">${list.map((s) => (s.state === 'ready'
+    ? `<button type="button" class="ac-sig is-${s.kind}" data-card-sig="${s.kind}">${signalIcon(s.kind)}<span>${esc(signalLabel[s.kind])}</span></button>`
+    : `<button type="button" class="ac-sig is-${s.kind} is-sent" disabled>${rcIcon('check')}<span>${esc(signalLabel[s.kind])} · sent</span></button>`)).join('')}</div>`
+}
 
 /** The friend control above Invite to Quest: Add Friend, Request Sent,
  *  an Accept / Decline box when they asked first, or Friends (tap to remove). */

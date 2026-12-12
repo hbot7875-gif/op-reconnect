@@ -7,7 +7,7 @@
 // only when the section scrolls into view, then 30 more at a time. Rows open
 // that agent's card through agent-card.js's [data-card] taps. Other agents
 // are named by card key only.
-import { el, esc, getState, toast } from './state.js'
+import { el, esc, getState, toast, showOverlay, hideOverlay } from './state.js'
 import { call } from './api.js'
 import { getAgentNo } from './session.js'
 import { rcIcon } from './reconnect-icons.js'
@@ -101,6 +101,8 @@ export function friendSignalCards(state) {
   const groups = new Map()
   for (const s of friendSignal(state).sig) {
     if (Date.parse(s.at) <= seen) continue
+    // Charge, check-in and thanks: one card per kind, however many friends
+    // sent one (no spam). Cheers / congrats: one card per district.
     const key = s.k === 'cheer' || s.k === 'congrats' ? `${s.k}|${s.x?.d || ''}` : s.k
     const g = groups.get(key) || { kind: s.k, ids: [], open: [], names: [], keys: [], ctx: s.x || null, at: s.at }
     g.ids.push(s.i)
@@ -276,6 +278,48 @@ const SIGNAL_ERRORS = {
   not_friends: 'You’re not friends any more.',
 }
 const SIGNAL_SENT = { charge: 'Charge reminder sent', cheer: 'Cheer sent', congrats: 'Congrats sent', checkin: 'Check-in sent' }
+const SIGNAL_ASK = {
+  charge: (n) => `Remind ${n} to charge?`,
+  cheer: (n) => `Cheer ${n} on?`,
+  congrats: (n) => `Congratulate ${n}?`,
+  checkin: (n) => `Check in on ${n}?`,
+}
+/** The exact line the friend will read (the bell's own wording). */
+function previewLine(kind, districtName) {
+  const me = getState()?.player?.codename || 'You'
+  return SIGNAL_COPY[kind].one(me, districtName || 'their district')
+}
+export const signalIcon = (kind) => rcIcon(SIGNAL_BTN[kind]?.icon || 'heart')
+export const signalLabel = { charge: 'Remind to charge', cheer: 'Cheer on', congrats: 'Congratulate', checkin: 'Check in' }
+
+/** Friend Signals confirm: what is sent and the message they'll see, then
+ *  Send. Used by the Friends row and the Agent Card. onDone(result) gets
+ *  { ok } or { ok: false, error }; back() reopens what was open before. */
+export function confirmSignal({ cardKey, codename, kind, districtName = null }, { back = hideOverlay, onDone = () => {} } = {}) {
+  if (!SIGNAL_ASK[kind]) return
+  const sheet = el('div', 'sheet ac-sheet frd-sig-sheet')
+  sheet.setAttribute('aria-label', SIGNAL_ASK[kind](codename))
+  sheet.innerHTML = `<div class="ac-sheet-body"><div class="eyebrow">Friend signal</div>
+    <h3 class="frd-sig-title"><span class="frd-sig-ic is-${kind}">${signalIcon(kind)}</span>${esc(SIGNAL_ASK[kind](codename))}</h3>
+    <p class="frd-sig-say"><small>${esc(codename)} will see</small>${esc(previewLine(kind, districtName))}</p>
+    <div class="ac-actions"><button class="btn btn-ghost ac-act" type="button" data-cancel>Cancel</button><button class="btn btn-primary ac-act" type="button" data-send>Send</button></div></div>`
+  sheet.querySelector('[data-cancel]').onclick = () => back()
+  const send = sheet.querySelector('[data-send]')
+  send.onclick = async () => {
+    send.disabled = true
+    send.textContent = 'Sending…'
+    const res = await call('sendFriendSignal', { agentNo: getAgentNo(), cardKey, kind }).catch(() => null)
+    if (res?.success) {
+      toast(`${SIGNAL_SENT[kind]} to ${codename}`)
+      onDone({ ok: true })
+    } else {
+      toast(SIGNAL_ERRORS[res?.error] || 'Couldn’t send that. Try again.')
+      onDone({ ok: false, error: res?.error || 'signal_failed' })
+    }
+    back()
+  }
+  showOverlay(sheet)
+}
 
 function friendRow(f) {
   const sig = canInvite(f) ? null : signalPick(f)
@@ -382,21 +426,19 @@ export function friendsSection(state) {
     if (b.dataset.bp) { goBulletin(null, b.dataset.bk || null, b.dataset.bk === 'team' ? null : b.dataset.bp); return }
     if (b.dataset.sig) {
       const kind = b.dataset.sig
-      const key = b.dataset.k
-      b.disabled = true
-      const res = await call('sendFriendSignal', { agentNo: getAgentNo(), cardKey: key, kind }).catch(() => null)
-      const f = data?.friends?.find((x) => x.cardKey === key)
-      if (!res?.success) {
-        toast(SIGNAL_ERRORS[res?.error] || 'Couldn’t send that. Try again.')
-        // Already sent / not right now: show the row as the server sees it.
-        if (f && ['sent_recently', 'reminded_recently', 'not_available'].includes(res?.error)) {
-          f.signals = (f.signals || []).map((s) => (s.kind === kind ? { ...s, state: res.error === 'not_available' ? 'gone' : 'sent' } : s)).filter((s) => s.state !== 'gone')
-          save(); paint()
-        } else b.disabled = false
-        return
-      }
-      toast(`${SIGNAL_SENT[kind]} to ${f?.codename || 'your friend'}`)
-      if (f) { f.signals = (f.signals || []).map((s) => (s.kind === kind ? { ...s, state: 'sent' } : s)); save(); paint() }
+      const f = data?.friends?.find((x) => x.cardKey === b.dataset.k)
+      if (!f) return
+      // Icon-only button: say what will be sent before sending it.
+      const pick = (f.signals || []).find((s) => s.kind === kind)
+      confirmSignal({ cardKey: f.cardKey, codename: f.codename, kind, districtName: pick?.d || null }, {
+        onDone: (r) => {
+          // Sent, or already sent / not right now: show the row as the server sees it.
+          if (!r.ok && !['sent_recently', 'reminded_recently', 'not_available'].includes(r.error)) return
+          f.signals = (f.signals || []).map((s) => (s.kind === kind ? { ...s, state: r.error === 'not_available' ? 'gone' : 'sent' } : s)).filter((s) => s.state !== 'gone')
+          save()
+          if (sec.isConnected) paint()
+        },
+      })
       return
     }
     if (b.hasAttribute('data-invite-friends')) {

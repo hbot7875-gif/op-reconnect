@@ -99,7 +99,7 @@ export function signalOptions(row, { districtName = () => null, msLeftOf = () =>
     const h = deadlineHours(msLeftOf(row.pd))
     if ((pct != null && pct >= CHEER_PCT) || h) {
       const ref = `${districtId}|${dayOf(row.pd.a)}`
-      const ctx = { d: name, ...(pct != null ? { p: pct } : {}), ...(h ? { h } : {}) }
+      const ctx = { d: name, di: districtId, ...(pct != null ? { p: pct } : {}), ...(h ? { h } : {}) }
       out.push({ kind: 'cheer', state: (x.refs || []).includes(`cheer:${ref}`) ? 'sent' : 'ready', ref, ctx })
     }
   }
@@ -119,8 +119,10 @@ export function signalOptions(row, { districtName = () => null, msLeftOf = () =>
   return out
 }
 
-/** What the app may know: the kinds and states, never ref/ctx. */
-export const publicSignals = (opts) => opts.map((o) => ({ kind: o.kind, state: o.state }))
+/** What the app may know: kind, state and, for cheer / congrats, the
+ *  district name the row already shows (for the confirm's message). Never
+ *  ref or the rest of ctx. */
+export const publicSignals = (opts) => opts.map((o) => ({ kind: o.kind, state: o.state, ...(o.ctx?.d ? { d: o.ctx.d } : {}) }))
 
 const bulletinOf = (bp) => (bp?.id && BULLETIN_KINDS.includes(bp.k) ? { id: String(bp.id), kind: bp.k } : null)
 

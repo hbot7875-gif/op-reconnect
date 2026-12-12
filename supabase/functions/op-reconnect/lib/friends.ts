@@ -13,7 +13,7 @@ import { resolveEquippedBadges } from './badge-profile.ts'
 import { agentNoByCardKey } from './social-blocks.ts'
 import { cleanCardKey } from './agent-card-rules.js'
 import { activeQuest } from './agent-card.ts'
-import { friendView, requestView, cleanAction, cleanState, FRIENDS_PAGE, signalOptions, SIGNAL_KINDS, SIGNAL_SEND_ERRORS } from './friends-rules.js'
+import { friendView, requestView, cleanAction, cleanState, FRIENDS_PAGE, signalOptions, publicSignals, SIGNAL_KINDS, SIGNAL_SEND_ERRORS } from './friends-rules.js'
 import { restorationDays } from './config.ts'
 import { districtDeadline, districtDeadlineExtraDays } from './districts.ts'
 import { HOURS_PER_CHARGE_CELL } from './agent-charge.ts'
@@ -124,6 +124,15 @@ export async function sendFriendSignal(supabase: SupabaseDB, content: GameConten
   const r: any = data || {}
   if (!r.ok) return fail(SIGNAL_SEND_ERRORS.includes(r.error) ? r.error : 'signal_failed')
   return { success: true, kind }
+}
+
+/** Every Friend Signal that fits this friend now, for their Agent Card.
+ *  Not friends → [] (rc_friends_by_keys joins on the friendship). */
+export async function cardSignals(supabase: SupabaseDB, content: GameContent, viewer: string, cardKey: string) {
+  const res = await supabase.rpc('rc_friends_by_keys', { p_me: viewer, p_keys: [cardKey] })
+  const row = !res.error && Array.isArray(res.data) ? res.data[0] : null
+  if (!row?.no) return []
+  return publicSignals(signalOptions(row, { districtName: namer(content), msLeftOf: deadlineMs(content), hoursPerCell: HOURS_PER_CHARGE_CELL }))
 }
 
 /** 💜 Thanks for one or more received signals (ids from friend_signal.sig). */

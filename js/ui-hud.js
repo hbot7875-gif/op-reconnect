@@ -564,6 +564,13 @@ function invitesSheet(state) {
         go.onclick = () => markFriendSignalsSeen(state)
         row.appendChild(go)
       }
+      // Cheers are about the agent's own district: open it while it's still theirs.
+      const ad = state.activeDistrict
+      if (c.kind === 'cheer' && ad?.id && ad.wardId && (!c.ctx?.di || c.ctx.di === ad.id)) {
+        const open = el('button', 'btn btn-primary btn-sm', 'Open district')
+        open.onclick = () => { markFriendSignalsSeen(state); hideOverlay(); goDistrict(ad.wardId, ad.id) }
+        row.appendChild(open)
+      }
       if (c.kind !== 'thanks') {
         const thanks = el('button', 'btn btn-ghost btn-sm frd-thanks', c.open.length ? '💜 Thanks' : '💜 Thanked')
         thanks.disabled = !c.open.length
