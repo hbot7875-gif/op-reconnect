@@ -13,7 +13,7 @@ import { getAgentNo } from './session.js'
 import { rcIcon } from './reconnect-icons.js'
 import { isFramedArt } from './badge-frames.js'
 import { photoOnly, photoOnlyCached } from './badge-photo-only.js'
-import { goDistrict, goResources } from './router.js'
+import { goDistrict, goResources, goBulletin } from './router.js'
 import { wantInviteDrawer } from './invite-intent.js'
 import { inviteErrText } from './agent-card.js'
 
@@ -155,8 +155,42 @@ export function settleAvatars(root) {
 function whereHtml(f) {
   if (f.hidden) return '<span class="frd-where is-private"><span>District hidden</span></span>'
   if (!f.district) return '<span class="frd-where is-between"><span>No active district</span></span>'
-  const pct = f.district.pct
-  return `<span class="frd-where"><span>${esc(f.district.name)}</span>${pct != null ? `<b>${pct}%</b>` : ''}</span>${pct != null ? `<span class="frd-bar"><i style="width:${pct}%"></i></span>` : ''}`
+  const { pct, endsInHours: h } = f.district
+  // "8h left" only inside the last day (the server decides; null otherwise).
+  const ends = h ? `<em class="frd-ends">${h}h left</em>` : ''
+  // Restoring the district you're restoring: say so instead of its name
+  // (you know the name; the shorter line keeps the % and deadline visible).
+  const label = f.sameDistrict
+    ? `<span class="frd-same" title="${esc(f.district.name)}">${rcIcon('mapPin')}<span>Same district</span></span>`
+    : `<span>${esc(f.district.name)}</span>`
+  return `<span class="frd-where">${label}${pct != null ? `<b>${pct}%</b>` : ''}${ends}</span>${pct != null ? `<span class="frd-bar"><i style="width:${pct}%"></i></span>` : ''}`
+}
+
+/* Friends Phase 1: one quiet line under the district, and small marks by the
+   name. Each piece shows only when the server sent it (privacy is decided
+   there: Appear Offline, leave, a hidden district, charge not shared). */
+const MODE_LABEL = { exam: 'School/Exam', easy: 'Easy', steady: 'Easy+', medium: 'Medium', hard: 'Hard' }
+export function streamedText(days) {
+  if (days === 0) return 'Streamed today'
+  if (days === 1) return 'Streamed yesterday'
+  if (days < 14) return `Streamed ${days} days ago`
+  return 'Streamed 2+ weeks ago'
+}
+function metaHtml(f) {
+  const bits = []
+  if (f.activity?.onBreak) bits.push('<span class="is-break">On a break</span>')
+  else if (f.activity) bits.push(`<span>${esc(streamedText(f.activity.days))}</span>`)
+  if (f.mode && MODE_LABEL[f.mode]) bits.push(`<span class="frd-mode">${esc(MODE_LABEL[f.mode])}</span>`)
+  const charge = f.charge === 'dark' ? `<span class="frd-chg is-dark" aria-label="ARMY Bomb dark">${rcIcon('zap')}Dark</span>`
+    : f.charge === 'low' ? `<span class="frd-chg is-low" aria-label="ARMY Bomb charge low">${rcIcon('zap')}Low</span>` : ''
+  if (!bits.length && !charge) return ''
+  return `<span class="frd-meta">${bits.join('')}${charge}</span>`
+}
+function nameHtml(f) {
+  const pin = f.bulletin
+    ? `<button type="button" class="frd-pin" data-bp="${esc(f.bulletin.id)}" data-bk="${esc(f.bulletin.kind)}" aria-label="Open ${esc(f.codename)}'s City Bulletin post">${rcIcon('pin')}</button>`
+    : ''
+  return `<span class="frd-nl"><span class="frd-name">${esc(f.codename)}</span>${pin}</span>`
 }
 
 const rowAttrs = (r) => `data-card="${esc(r.cardKey)}" role="button" tabindex="0" aria-label="Open ${esc(r.codename)}'s Agent Card"`
@@ -164,9 +198,9 @@ const canInvite = (f) => f.invite === 'ready' || f.invite === 'starts'
 
 function friendRow(f) {
   const act = canInvite(f)
-    ? `<button type="button" class="rl-act is-invite" data-inv="${esc(f.cardKey)}">${rcIcon('handshake')}<span>Invite</span></button>`
+    ? `<button type="button" class="rl-act is-invite" data-inv="${esc(f.cardKey)}" aria-label="Invite ${esc(f.codename)}">${rcIcon('handshake')}<span>Invite</span></button>`
     : rcIcon('chevronDown').replace('class="rl-i', 'class="rl-i frd-go')
-  return `<div class="frd-row" ${rowAttrs(f)}>${avatar(f)}<span class="frd-mid"><span class="frd-name">${esc(f.codename)}</span>${whereHtml(f)}</span>${act}</div>`
+  return `<div class="frd-row" ${rowAttrs(f)}>${avatar(f)}<span class="frd-mid">${nameHtml(f)}${whereHtml(f)}${metaHtml(f)}</span>${act}</div>`
 }
 function requestRow(r) {
   return `<div class="frd-row" ${rowAttrs(r)}>${avatar(r)}<span class="frd-mid"><span class="frd-name">${esc(r.codename)}</span><span class="frd-where"><span>Sent ${esc(ago(r.at))}</span></span></span>
@@ -260,6 +294,9 @@ export function friendsSection(state) {
     if (b.dataset.tab) { tab = b.dataset.tab; if (data) save(); paint(); return }
     if (b.hasAttribute('data-retry')) { data = null; paint(); load(); return }
     if (b.hasAttribute('data-more')) return loadMore(b)
+    // The pin by a name opens that friend's Bulletin post (team posts open
+    // their board, as the bell does).
+    if (b.dataset.bp) { goBulletin(null, b.dataset.bk || null, b.dataset.bk === 'team' ? null : b.dataset.bp); return }
     if (b.hasAttribute('data-invite-friends')) {
       const d = getState()?.activeDistrict
       if (!d?.id) return

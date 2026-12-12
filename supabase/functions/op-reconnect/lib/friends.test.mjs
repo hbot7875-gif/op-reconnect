@@ -15,7 +15,7 @@ const row = (o = {}) => ({ no: 'AGENT0042', cardKey: KEY, codename: 'Golden Hour
 test('friend row: card key, district and progress; never the agent number', () => {
   const v = friendView(row(), { districtName: names, viewerQuest: quest })
   assert.equal(v.cardKey, KEY)
-  assert.deepEqual(v.district, { name: 'Bell Tower', pct: 64 })
+  assert.deepEqual(v.district, { name: 'Bell Tower', pct: 64, endsInHours: null })
   assert.equal(v.noDistrict, false)
   assert.equal(v.invite, 'busy')
   assert.ok(!JSON.stringify(v).includes('AGENT0042'))

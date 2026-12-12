@@ -755,6 +755,7 @@ async function buildStateInner(supabase: SupabaseDB, content: GameContent, agent
         favBadgeId: player.card_fav_badge || null,
         skin: player.card_skin || 'holo',
         showDistrict: player.card_show_district !== false,
+        shareCharge: player.card_share_charge === true,
       },
       // Friends (Phase 2): counts for the bell and the Pack header, kept on
       // this same row by rc_friend_action — no extra read. {f friends, r

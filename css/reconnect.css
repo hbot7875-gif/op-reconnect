@@ -8922,6 +8922,34 @@ select.rc-multi-native {
 .frd-mid { min-width: 0; }
 .frd-row .frd-go { transform: rotate(-90deg); flex: none; }
 .frd-row .rl-act[disabled] { opacity: .7; }
+
+/* ── Friends Phase 1: name marks, deadline, one quiet status line ── */
+.frd-nl { display: flex; align-items: center; gap: 5px; min-width: 0; }
+.frd-nl .frd-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.frd-pin { flex: none; display: inline-grid; place-items: center; width: 22px; height: 22px; margin: -4px -2px; padding: 0; border: 0; border-radius: 7px;
+  background: none; color: #c9b8ff; cursor: pointer; }
+.frd-pin .rl-i { width: 13px; height: 13px; }
+.frd-pin:active { background: rgba(139,92,246,.18); }
+.frd-where .frd-same { display: inline-flex; align-items: center; gap: 3px; flex: 0 1 auto; min-width: 0; color: #9eeac4; font-weight: 600; }
+.frd-same .rl-i { width: 12px; height: 12px; flex: none; }
+.frd-same > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* Small phones: the row's Invite keeps only its handshake, so the friend's
+   lines keep their room (the label stays for screen readers). */
+@media (max-width: 359px) {
+  .frd-row .rl-act.is-invite { min-width: 0; width: 36px; padding: 0; justify-content: center; }
+  .frd-row .rl-act.is-invite > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+.frd-mid .frd-where { overflow: hidden; }
+.frd-ends { flex: none; font: 600 11px var(--body); font-style: normal; color: var(--v-gold); }
+.frd-ends::before { content: '·'; margin-right: 6px; color: var(--v-ink-3); }
+.frd-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 7px; margin-top: 5px; font-size: 11px; line-height: 16px; color: var(--v-ink-3); min-width: 0; white-space: nowrap; }
+.frd-meta > span { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.frd-mode { padding: 0 5px; border: 1px solid rgba(255,255,255,.12); border-radius: 5px; font-size: 10px; line-height: 14px; color: var(--v-ink-2); }
+.frd-meta .is-break { color: #c9b8ff; }
+.frd-chg { display: inline-flex; align-items: center; gap: 3px; margin-left: 2px; font-weight: 600; }
+.frd-chg .rl-i { width: 11px; height: 11px; }
+.frd-chg.is-low { color: var(--v-gold); }
+.frd-chg.is-dark { color: #ff9aac; }
 .ac-confirm b { color: var(--v-ink-1); }
 
 /* ════════════════════════════════════════════════════════════════

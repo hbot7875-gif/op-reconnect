@@ -26,7 +26,7 @@ import {
   REPORT_REASONS, REPORT_HIDE_AT, REPORTS_PER_DAY, BLOCKS_MAX, CHAMPION_PRO_PREFIX, skinChoices,
 } from './agent-card-rules.js'
 
-const CARD_COLS = 'agent_no, codename, mode, card_key, card_bio, card_fav_badge, card_skin, card_show_district, card_bio_hidden_at, card_bio_locked_until, card_live, avatar_crop'
+const CARD_COLS = 'agent_no, codename, mode, card_key, card_bio, card_fav_badge, card_skin, card_show_district, card_share_charge, card_bio_hidden_at, card_bio_locked_until, card_live, avatar_crop'
 const agentOf = (p: any) => String(p?.agentNo || '').trim().toUpperCase()
 const fail = (error: string) => ({ success: false, error })
 
@@ -189,6 +189,7 @@ export async function getAgentCard(supabase: SupabaseDB, content: GameContent, p
       bioLockedUntil: player.card_bio_locked_until && Date.parse(player.card_bio_locked_until) > Date.now() ? player.card_bio_locked_until : null,
       favBadgeId: player.card_fav_badge || null,
       showDistrict: player.card_show_district !== false,
+      shareCharge: player.card_share_charge === true,
       unlocks,
       skins: skinChoices(unlocks || {}),
     }
@@ -241,6 +242,8 @@ export async function saveAgentCard(supabase: SupabaseDB, _content: GameContent,
     }
   }
   if ('showDistrict' in params) patch.card_show_district = params.showDistrict !== false
+  // Friends Phase 1: friends (never anyone else) see Low / Dark, opt-in.
+  if ('shareCharge' in params) patch.card_share_charge = params.shareCharge === true
 
   if (!Object.keys(patch).length) return { success: true, unchanged: true }
   const { error } = await supabase.from('rc_players').update(patch).eq('agent_no', agentNo)

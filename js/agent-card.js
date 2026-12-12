@@ -491,7 +491,7 @@ export async function openEditCard() {
   const sheet = sheetShell('ed-sheet')
   sheet.setAttribute('aria-label', 'Edit Card')
   const body = sheet.querySelector('.ac-sheet-body')
-  const draft = { bio: c.bio || '', favBadgeId: c.favBadgeId || null, skin: c.skin || 'holo', showDistrict: c.showDistrict !== false }
+  const draft = { bio: c.bio || '', favBadgeId: c.favBadgeId || null, skin: c.skin || 'holo', showDistrict: c.showDistrict !== false, shareCharge: c.shareCharge === true }
   body.innerHTML = '<div class="eyebrow">Edit Card</div><div class="ac-loading" role="status">Loading your badges…</div>'
   showOverlay(sheet)
 
@@ -524,6 +524,7 @@ export async function openEditCard() {
     <div class="ed-label">Classic themes</div>
     ${skinPickerHtml(skins, draft.skin, restored)}
     <button type="button" class="ed-toggle" data-district aria-pressed="${draft.showDistrict}"><span><b>Show what I’m restoring</b><small>District and progress on your card</small></span><span class="ed-switch${draft.showDistrict ? ' is-on' : ''}"><i></i></span></button>
+    <button type="button" class="ed-toggle" data-charge aria-pressed="${draft.shareCharge}"><span><b>Share my ARMY Bomb charge with friends</b><small>Friends see only when it’s low or dark. Never public</small></span><span class="ed-switch${draft.shareCharge ? ' is-on' : ''}"><i></i></span></button>
     <div class="ed-actions"><button class="btn btn-ghost" type="button" data-cancel>Cancel</button><button class="btn btn-primary" type="button" data-save>Save card</button></div>`
 
   const preview = body.querySelector('.ed-preview')
@@ -566,10 +567,17 @@ export async function openEditCard() {
     tog.querySelector('.ed-switch').classList.toggle('is-on', draft.showDistrict)
     refresh()
   }
+  // Friends Phase 1: nothing on the card itself changes, so no preview refresh.
+  const chg = body.querySelector('[data-charge]')
+  chg.onclick = () => {
+    draft.shareCharge = !draft.shareCharge
+    chg.setAttribute('aria-pressed', String(draft.shareCharge))
+    chg.querySelector('.ed-switch').classList.toggle('is-on', draft.shareCharge)
+  }
   body.querySelector('[data-cancel]').onclick = hideOverlay
   save.onclick = async () => {
     save.disabled = true
-    const payload = { agentNo: getAgentNo(), favBadgeId: draft.favBadgeId || '', skin: draft.skin, showDistrict: draft.showDistrict }
+    const payload = { agentNo: getAgentNo(), favBadgeId: draft.favBadgeId || '', skin: draft.skin, showDistrict: draft.showDistrict, shareCharge: draft.shareCharge }
     if (!locked) payload.bio = normalizeBio(draft.bio) || ''
     const res = await call('saveAgentCard', payload).catch(() => null)
     if (!res?.success) { toast(errText(res?.error)); save.disabled = false; return }
@@ -580,7 +588,7 @@ export async function openEditCard() {
     // second request.
     const fav = badges.find((b) => b.badgeId === draft.favBadgeId)
     if (ownCache) ownCache = { ...ownCache, favBadge: fav ? { name: fav.name, rarity: fav.rarity, artworkUrl: fav.artworkUrl } : null }
-    setState({ ...cur, player: { ...cur.player, card: { ...cur.player.card, bio, bioHidden: 'bio' in payload && bio !== cur.player.card?.bio ? false : cur.player.card?.bioHidden, favBadgeId: draft.favBadgeId, skin: draft.skin, showDistrict: draft.showDistrict } } })
+    setState({ ...cur, player: { ...cur.player, card: { ...cur.player.card, bio, bioHidden: 'bio' in payload && bio !== cur.player.card?.bio ? false : cur.player.card?.bioHidden, favBadgeId: draft.favBadgeId, skin: draft.skin, showDistrict: draft.showDistrict, shareCharge: draft.shareCharge } } })
     hideOverlay()
     toast('Card saved')
   }

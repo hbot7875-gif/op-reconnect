@@ -14,6 +14,9 @@ import { agentNoByCardKey } from './social-blocks.ts'
 import { cleanCardKey } from './agent-card-rules.js'
 import { activeQuest } from './agent-card.ts'
 import { friendView, requestView, cleanAction, cleanState, FRIENDS_PAGE } from './friends-rules.js'
+import { restorationDays } from './config.ts'
+import { districtDeadline, districtDeadlineExtraDays } from './districts.ts'
+import { HOURS_PER_CHARGE_CELL } from './agent-charge.ts'
 
 const agentOf = (p: any) => String(p?.agentNo || '').trim().toUpperCase()
 const fail = (error: string) => ({ success: false, error })
@@ -54,10 +57,15 @@ export async function getFriends(supabase: SupabaseDB, content: GameContent, par
   const sent: any[] = more ? [] : (data.sent || [])
   const art = await artFor(supabase, [...friends, ...received, ...sent])
   const districtName = namer(content)
+  // Phase 1 deadline line: the game's own deadline rule, from the activation
+  // and extension fields the page already returned (no extra read).
+  const days = restorationDays(content)
+  const msLeftOf = (pd: any) => (pd?.a ? districtDeadline(pd.a, days, districtDeadlineExtraDays({ deadline_extended: pd.e, deadline_extension_hours: pd.h })).msLeft : null)
+  const now = Date.now()
   const out: any = {
     success: true,
     more,
-    friends: friends.map((r) => friendView(r, { art: art.get(r.no), districtName, viewerQuest: quest })),
+    friends: friends.map((r) => friendView(r, { art: art.get(r.no), districtName, viewerQuest: quest, msLeftOf, now, hoursPerCell: HOURS_PER_CHARGE_CELL })),
   }
   if (!more) {
     out.total = Number(data.total) || 0
