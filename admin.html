@@ -375,9 +375,11 @@
     <button type="button" class="is-active" data-review="voting">Voting review</button>
     <button type="button" data-review="vma">VMA proofs</button>
     <button type="button" data-review="cards">Agent Cards</button>
+    <button type="button" data-review="bulletin">City Bulletin</button>
   </div>
   <div class="adm-subpanel" id="panel-voting"></div>
   <div class="adm-subpanel" id="panel-cards" hidden></div>
+  <div class="adm-subpanel" id="panel-bulletin" hidden></div>
   <div class="adm-subpanel" id="panel-vma" hidden>
     <div class="adm-card">
       <div class="adm-card-head">
@@ -465,6 +467,7 @@ import { enhanceMultiSelect } from './js/rc-multiselect.js'
 import { scanVoteProofImage } from './js/vma.js'
 import { mountVotingReview } from './js/voting-admin.js'
 import { mountCardReports } from './js/card-review-admin.js'
+import { mountBulletinReview } from './js/bulletin-review-admin.js'
 import { mountLibAdmin } from './js/love-is-blind-admin.js'
 import { evaluateVoteProof } from './supabase/functions/op-reconnect/lib/vma-ocr.js'
 import {
@@ -1875,13 +1878,18 @@ enhanceMultiSelect($('rzTargetGoal'), { label: 'What counts', empty: 'No streama
 let reviewTab = 'voting'
 let votingReview = null
 let cardReports = null
+let bulletinReview = null
 function selectReview(name) {
   reviewTab = name
   for (const b of document.querySelectorAll('#reviewSeg [data-review]')) b.classList.toggle('is-active', b.dataset.review === name)
   $('panel-voting').hidden = name !== 'voting'
   $('panel-vma').hidden = name !== 'vma'
   $('panel-cards').hidden = name !== 'cards'
-  if (name === 'cards') {
+  $('panel-bulletin').hidden = name !== 'bulletin'
+  if (name === 'bulletin') {
+    bulletinReview = bulletinReview || mountBulletinReview($('panel-bulletin'), call, { confirm: confirmAction })
+    bulletinReview.load()
+  } else if (name === 'cards') {
     cardReports = cardReports || mountCardReports($('panel-cards'), call, { confirm: confirmAction })
     cardReports.load()
   } else if (name === 'voting') {

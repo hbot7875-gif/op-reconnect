@@ -53,6 +53,11 @@ import {
 } from './lib/agent-card.ts'
 import { getFriends, friendAction } from './lib/friends.ts'
 import {
+  getBulletin, getBulletinCompose, postBulletin, editBulletinPost, removeBulletinPost, bulletinInterest, getBulletinInterest,
+  getBulletinThread, replyBulletin, removeBulletinReply, resolveBulletinPost, reportBulletin, resumeBulletinDelivery,
+  deliverPlanLater, adminBulletin, adminModerateBulletin,
+} from './lib/bulletin.ts'
+import {
   isBadgeEditor, amIBadgeEditor, getBadgeVault, addBadgeArt, setBadgeArtActive,
   deleteBadgeArt, undoBadgeArtUpload,
 } from './lib/badge-admin.ts'
@@ -255,6 +260,20 @@ const ROUTES: Record<string, Route> = {
   // Friends (lib/friends.ts): loaded only when the Pack's Friends section is shown.
   getFriends: { auth: 'agent', handler: async (sb, p) => getFriends(sb, await loadContent(sb), p) },
   friendAction: { auth: 'agent', handler: (sb, p) => friendAction(sb, p) },
+  // City Bulletin (lib/bulletin.ts): loaded only when the Bulletin is open.
+  getBulletin: { auth: 'agent', handler: async (sb, p) => getBulletin(sb, await loadContent(sb), p) },
+  getBulletinCompose: { auth: 'agent', handler: async (sb, p) => getBulletinCompose(sb, await loadContent(sb), p) },
+  postBulletin: { auth: 'agent', handler: async (sb, p) => postBulletin(sb, await loadContent(sb), p) },
+  editBulletinPost: { auth: 'agent', handler: (sb, p) => editBulletinPost(sb, p) },
+  removeBulletinPost: { auth: 'agent', handler: (sb, p) => removeBulletinPost(sb, p) },
+  bulletinInterest: { auth: 'agent', handler: async (sb, p) => bulletinInterest(sb, await loadContent(sb), p) },
+  getBulletinInterest: { auth: 'agent', handler: async (sb, p) => getBulletinInterest(sb, await loadContent(sb), p) },
+  getBulletinThread: { auth: 'agent', handler: async (sb, p) => getBulletinThread(sb, await loadContent(sb), p) },
+  replyBulletin: { auth: 'agent', handler: (sb, p) => replyBulletin(sb, p) },
+  removeBulletinReply: { auth: 'agent', handler: (sb, p) => removeBulletinReply(sb, p) },
+  resolveBulletinPost: { auth: 'agent', handler: (sb, p) => resolveBulletinPost(sb, p) },
+  reportBulletin: { auth: 'agent', handler: (sb, p) => reportBulletin(sb, p) },
+  resumeBulletinDelivery: { auth: 'agent', handler: async (sb, p) => resumeBulletinDelivery(sb, await loadContent(sb), p) },
 
   // ── Badge Vault (badge-admin.html) ──
   amIBadgeEditor:   { auth: 'agent', handler: (sb, p) => amIBadgeEditor(sb, p) },
@@ -280,14 +299,31 @@ const ROUTES: Record<string, Route> = {
   getReconnectMission: { auth: 'agent', handler: async (sb, p) => getReconnectMission(sb, await loadContent(sb), p) },
   getInviteCandidates: { auth: 'agent', handler: async (sb, p) => getInviteCandidates(sb, await loadContent(sb), p) },
   setReconnectMatchAlert: { auth: 'agent', handler: async (sb, p) => setReconnectMatchAlert(sb, await loadContent(sb), p) },
-  openReconnectMission: { auth: 'agent', handler: async (sb, p) => openReconnectMission(sb, await loadContent(sb), p) },
+  // City Bulletin: once the agent is on a team, a Plan ahead post of theirs
+  // for that district sends its invites (after the response; see bulletin.ts).
+  openReconnectMission: { auth: 'agent', handler: async (sb, p) => {
+    const content = await loadContent(sb)
+    const r: any = await openReconnectMission(sb, content, p)
+    if (r?.success) deliverPlanLater(sb, content, p.agentNo)
+    return r
+  } },
   inviteReconnectMission: { auth: 'agent', handler: async (sb, p) => inviteReconnectMission(sb, await loadContent(sb), p) },
   removeReconnectParticipant: { auth: 'agent', handler: async (sb, p) => removeReconnectParticipant(sb, await loadContent(sb), p) },
-  respondReconnectInvite: { auth: 'agent', handler: async (sb, p) => respondReconnectInvite(sb, await loadContent(sb), p, prepareStartFor(sb)) },
+  respondReconnectInvite: { auth: 'agent', handler: async (sb, p) => {
+    const content = await loadContent(sb)
+    const r: any = await respondReconnectInvite(sb, content, p, prepareStartFor(sb))
+    if (r?.success) deliverPlanLater(sb, content, p.agentNo)
+    return r
+  } },
   // Quest invitations (quest-invites.ts). getQuestInvite is public: the
   // invite page's identity-free live view of the team behind a share link.
   resolveQuestInvite: { auth: 'agent', handler: async (sb, p) => resolveQuestInvite(sb, await loadContent(sb), p) },
-  joinQuestByInvite: { auth: 'agent', handler: async (sb, p) => joinQuestByInvite(sb, await loadContent(sb), p, prepareStartFor(sb)) },
+  joinQuestByInvite: { auth: 'agent', handler: async (sb, p) => {
+    const content = await loadContent(sb)
+    const r: any = await joinQuestByInvite(sb, content, p, prepareStartFor(sb))
+    if (r?.success) deliverPlanLater(sb, content, p.agentNo)
+    return r
+  } },
   saveQuestInvite: { auth: 'agent', handler: async (sb, p) => saveQuestInvite(sb, await loadContent(sb), p) },
   listSavedQuestInvites: { auth: 'agent', handler: async (sb, p) => listSavedQuestInvites(sb, await loadContent(sb), p) },
   removeSavedQuestInvite: { auth: 'agent', handler: (sb, p) => removeSavedQuestInvite(sb, p) },
@@ -309,6 +345,8 @@ const ROUTES: Record<string, Route> = {
   // (7) Admin review queue for anything OCR couldn't auto-clear.
   adminCardReports: { auth: 'admin', handler: (sb, p) => adminCardReports(sb, p) },
   adminModerateCard: { auth: 'admin', handler: (sb, p) => adminModerateCard(sb, p) },
+  adminBulletin: { auth: 'admin', handler: async (sb, p) => adminBulletin(sb, await loadContent(sb), p) },
+  adminModerateBulletin: { auth: 'admin', handler: (sb, p) => adminModerateBulletin(sb, p) },
   adminListVmaPending: { auth: 'admin', handler: async (sb, p) => adminListVmaPending(sb, await loadContent(sb), p) },
   adminReviewVmaVote: { auth: 'admin', handler: async (sb, p) => adminReviewVmaVote(sb, await loadContent(sb), p) },
 

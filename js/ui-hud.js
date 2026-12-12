@@ -19,7 +19,7 @@ import { hasNewBackupRequests, hasUnseenBackupHelper, markBackupHelperSeen } fro
 import { hasUnseenGroupChests, markGroupChestsSeen, unclaimedGroupChests } from './group-chest.js'
 import { call } from './api.js'
 import { el, esc, toast, setState, showOverlay, hideOverlay } from './state.js'
-import { getScreen, goWorld, goResources, goSettings, goCandyStar, goRanking, goDistrict, goMoon, goLibBattle, goGda } from './router.js'
+import { getScreen, goWorld, goResources, goSettings, goCandyStar, goRanking, goDistrict, goMoon, goLibBattle, goGda, goBulletin } from './router.js'
 import { gdaVoteState, leftShort } from './gda-vote.js'
 import { unseenConnectAdds, connectAddsLine, unseenNewUsernames, newUsernamesLine, connectRemind, connectRemindLine } from '../supabase/functions/op-reconnect/lib/connect-adds-rules.js'
 import { libTeamUnread, libTeamUnreadCapped, libTeamMentions } from './lib-team-unread.js'
@@ -38,6 +38,7 @@ import { photoOnly, photoOnlyCached } from './badge-photo-only.js'
 import { hasMoonReview } from './moon-review-dot.js'
 import { unseenFriendRequests, unseenFriendAccepts, markFriendRequestsSeen, markFriendAcceptsSeen, friendSignal, namesLine, openFriendRequests } from './friends.js'
 import { openAgentCard } from './agent-card.js'
+import { bulletinUnseen, markBulletinSeen, markAllBulletinSeen } from './bulletin-signal.js'
 
 /** { multiplier, minsLeft } while state.player.boost is live, else null. */
 function activeBoost(boost) {
@@ -252,7 +253,9 @@ export function renderHud(container, state) {
   // Friends (Phase 2): requests waiting + accepted requests, from the
   // player row this poll already read (friendSignal), seen per device.
   const friendsBell = unseenFriendRequests(state) + unseenFriendAccepts(state).length
-  const signalCount = invites.length + reconnectAlerts.length + unreadTotal + backupSignal + chestSignal + (teamChat?.unread || 0) + libTeamGc + helpSignal + connectSignal + friendsBell + (state.savedInviteAlert ? 1 : 0)
+  // City Bulletin: one per post with something new (asks or replies).
+  const bulletinBell = bulletinUnseen(state).posts.length
+  const signalCount = invites.length + reconnectAlerts.length + unreadTotal + backupSignal + chestSignal + (teamChat?.unread || 0) + libTeamGc + helpSignal + connectSignal + friendsBell + bulletinBell + (state.savedInviteAlert ? 1 : 0)
   // The sticky ReConnect banner was removed everywhere (2026-11-08): the
   // quest card carries the status, and unread Team Chat messages count on
   // the bell (reconnectTeamChat) as well as the card's Team Chat button.
@@ -478,6 +481,7 @@ function invitesSheet(state) {
   const connectRemindNow = connectReminder(state)
   const friendReqs = friendSignal(state).r
   const friendAccepts = unseenFriendAccepts(state)
+  const bulletinNew = bulletinUnseen(state).posts
   // A saved invite whose team (or another team there) has a spot now.
   const savedAlert = state.savedInviteAlert || null
   if (savedAlert) {
@@ -505,7 +509,7 @@ function invitesSheet(state) {
     block.appendChild(actions)
     sheet.appendChild(block)
   }
-  if (!savedAlert && !invites.length && !alerts.length && !unreadSignals.length && !backupNew && !chestsNew && !teamChat && !libTeamGc && !helpReplies && !helpOpen && !connectNew.length && !connectJoined.length && !connectRemindNow && !friendReqs && !friendAccepts.length) {
+  if (!savedAlert && !invites.length && !alerts.length && !unreadSignals.length && !backupNew && !chestsNew && !teamChat && !libTeamGc && !helpReplies && !helpOpen && !connectNew.length && !connectJoined.length && !connectRemindNow && !friendReqs && !friendAccepts.length && !bulletinNew.length) {
     sheet.appendChild(el('p', 'muted', "No messages, invites or partner alerts. If another agent signals you, it shows up here."))
   }
 
@@ -539,6 +543,33 @@ function invitesSheet(state) {
     const ok = el('button', 'btn btn-ghost', 'OK')
     ok.onclick = () => { markFriendAcceptsSeen(state); hideOverlay(); setState(state) }
     actions.append(view, ok)
+    block.appendChild(actions)
+    sheet.appendChild(block)
+  }
+  // City Bulletin: one block for all of the agent's posts, a line per post.
+  if (bulletinNew.length) {
+    const block = el('div', 'bd-block')
+    const line = (p) => {
+      const place = districtDisplayName((state.map?.districts || []).find((d) => d.id === p.districtId))
+      if (p.kind === 'team') return p.unseen === 1 ? `An agent asked to join your ${esc(place || 'team')}${place ? ' team' : ''}.` : `${p.unseen} agents asked to join your ${esc(place || 'team')}${place ? ' team' : ''}.`
+      if (p.kind === 'playlist') return p.unseen === 1 ? 'A playlist was shared for your request.' : `${p.unseen} playlists were shared for your request.`
+      return p.unseen === 1 ? 'A new reply to your question.' : `${p.unseen} new replies to your question.`
+    }
+    block.innerHTML = `
+      <div class="bd-block-head">📌 City Bulletin</div>
+      ${bulletinNew.map((p) => `<p class="muted invite-body">${line(p)}</p>`).join('')}
+    `
+    const actions = el('div', 'invite-actions')
+    const first = bulletinNew[0]
+    const view = el('button', 'btn btn-primary', first.kind === 'team' ? 'View' : 'Open')
+    view.onclick = () => {
+      for (const p of bulletinNew) if (p.kind === 'team') markBulletinSeen(p.id, (state.player?.bulletinSignal || []).find((x) => x.i === p.id)?.e)
+      hideOverlay()
+      goBulletin(null, first.kind, first.kind === 'team' ? null : first.id)
+    }
+    const later = el('button', 'btn btn-ghost', 'Later')
+    later.onclick = () => { markAllBulletinSeen(state); hideOverlay(); setState(state) }
+    actions.append(view, later)
     block.appendChild(actions)
     sheet.appendChild(block)
   }

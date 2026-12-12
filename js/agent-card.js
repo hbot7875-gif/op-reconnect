@@ -410,7 +410,8 @@ function openReport(card) {
   }
 }
 
-function confirmBlock(card) {
+/** Also used by City Bulletin (onDone: refresh the board after a block). */
+export function confirmBlock(card, onDone = null) {
   const sheet = sheetShell('ac-report')
   const body = sheet.querySelector('.ac-sheet-body')
   body.innerHTML = `<div class="eyebrow">Block ${esc(card.codename)}?</div>
@@ -425,6 +426,7 @@ function confirmBlock(card) {
     hideOverlay()
     forgetFriends()
     toast(`${card.codename} blocked`)
+    onDone?.()
   }
 }
 

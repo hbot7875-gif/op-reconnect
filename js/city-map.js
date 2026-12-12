@@ -1083,5 +1083,22 @@ export function renderCityMap(wards, districts, onSelect, homeFraction, onCandyS
   // tied to any one event). Two words, so the label splits like Run ARMY's.
   if (opts.onGda) svg.appendChild(toolMarker(-(Math.PI * 3) / 4, '💌', 'ARMY Connect', opts.onGda, 'is-gda'))
 
+  // City Bulletin — the east seam, the one permanent spot still free. An
+  // event that borrows that seam (MAMA's voting marker, or Magic Shop during
+  // a party) pushes it to the north-east diagonal, then the south-east one.
+  // opts.bulletinNew adds the red dot (someone asked to join or replied).
+  if (opts.onBulletin) {
+    const taken = [onMagicShop ? shopAt : null, onCandyStar ? candyAt : null,
+      opts.voting ? (onParty ? Math.PI / 2 : 0) : null, opts.onDjBooth ? Math.PI / 4 : null].filter((a) => a !== null)
+    const free = (a) => !taken.some((t) => Math.abs(t - a) < 0.3)
+    const angle = [0, -Math.PI / 4, Math.PI / 4].find(free) ?? 0
+    const marker = toolMarker(angle, '📌', 'City Bulletin', opts.onBulletin, `is-bulletin${opts.bulletinNew ? ' is-new' : ''}`)
+    if (opts.bulletinNew) {
+      const [mx, my] = pt(angle, 49)
+      marker.appendChild(n('circle', { cx: (mx + 3.2).toFixed(2), cy: (my - 3.2).toFixed(2), r: 1.25, class: 'cm-tool-new' }))
+    }
+    svg.appendChild(marker)
+  }
+
   return svg
 }

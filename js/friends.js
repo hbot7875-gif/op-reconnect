@@ -124,7 +124,7 @@ const age = (at) => {
   return Number.isFinite(d) ? (d < 1 ? 'today' : `${d}d`) : ''
 }
 
-function avatar(row) {
+export function avatar(row) {
   const p = row.photo
   const initial = esc([...(row.codename || '?')][0] || '?').toUpperCase()
   if (!p?.artworkUrl) return `<span class="frd-av" aria-hidden="true">${initial}</span>`
@@ -136,7 +136,7 @@ function avatar(row) {
   return `<span class="frd-av" aria-hidden="true"><img src="${esc(src)}" alt="" loading="lazy"${style}${frame && src === p.artworkUrl ? ` data-frame="${esc(frame)}" data-full="${esc(p.artworkUrl)}" data-crop='${esc(JSON.stringify(c))}'` : ''}></span>`
 }
 /** Polaroid art: swap in the cut photo once it's ready (as the card does). */
-function settleAvatars(root) {
+export function settleAvatars(root) {
   for (const img of root.querySelectorAll('.frd-av img[data-frame]')) {
     const frame = img.dataset.frame
     if (!frame) continue

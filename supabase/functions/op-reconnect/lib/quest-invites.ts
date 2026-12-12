@@ -299,10 +299,24 @@ export async function saveQuestInvite(supabase: SupabaseDB, content: GameContent
   const share = await loadShare(supabase, clean(params.id))
   const districtId = String(share?.data?.districtId || '')
   if (!share || !content.districts.some((d: any) => d.id === districtId)) return { success: false, error: 'not_found' }
+  return await saveInviteFor(supabase, agentNo, share, districtId, { clearPending: true })
+}
+
+/** The save itself, shared with City Bulletin's plan delivery (which saves
+ *  the planner's team link for an interested agent who is busy elsewhere or
+ *  finds the team full). clearPending: the agent saved the link they were
+ *  looking at, so it no longer waits on their screen. */
+export async function saveInviteFor(
+  supabase: SupabaseDB, agentNo: string, share: { id: string; mission_id?: string | null }, districtId: string,
+  opts: { clearPending?: boolean; keepExisting?: boolean } = {},
+) {
   if (await completedHere(supabase, agentNo, districtId)) return { success: false, error: 'already_completed' }
   const now = new Date()
   const { data: existing } = await supabase.from('rc_saved_quest_invites').select('district_id')
     .eq('agent_no', agentNo).gt('expires_at', now.toISOString())
+  // keepExisting: an automatic save never replaces a link the agent saved
+  // for this district themselves.
+  if (opts.keepExisting && (existing || []).some((r: any) => r.district_id === districtId)) return { success: true, kept: true }
   const others = (existing || []).filter((r: any) => r.district_id !== districtId)
   if (others.length >= MAX_SAVES) return { success: false, error: 'too_many_saved' }
   const { error } = await supabase.from('rc_saved_quest_invites').upsert({
@@ -311,7 +325,7 @@ export async function saveQuestInvite(supabase: SupabaseDB, content: GameContent
     notified_mission_id: null, notified_at: null,
   }, { onConflict: 'agent_no,district_id' })
   if (error) return { success: false, error: 'save_failed' }
-  await supabase.from('rc_players').update({ quest_invite: null }).eq('agent_no', agentNo)
+  if (opts.clearPending) await supabase.from('rc_players').update({ quest_invite: null }).eq('agent_no', agentNo)
   await syncSavedUntil(supabase, agentNo)
   return { success: true }
 }

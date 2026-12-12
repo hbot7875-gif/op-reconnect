@@ -757,6 +757,8 @@ async function buildStateInner(supabase: SupabaseDB, content: GameContent, agent
       // requests waiting, rAt latest, s sent, acc recent accepts [{k card
       // key, c codename, at}]}: never an agent number.
       friendSignal: player.friend_signal || null,
+      // City Bulletin bell: [{i, k, e, at, d, n}] per open post with activity.
+      bulletinSignal: player.bulletin_signal || null,
       // BOTZ redesign Phase 2 — see charge-economy.ts / magic-shop.ts.
       chargeCells: walletCells,
       wings: player.wings || 0,

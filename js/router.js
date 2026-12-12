@@ -13,7 +13,7 @@
 // which was tapped. A ?screen= query param read once at boot is what lets
 // those links actually mean what their labels say; goWorld/goResources/etc.
 // still work exactly as before for every in-app navigation after that.
-const DEEP_LINKABLE = new Set(['world', 'resources', 'moon', 'diary', 'settings', 'candystar', 'ranking', 'voting', 'runami', 'loveisblind', 'gda', 'libvenue', 'libdebate', 'libbattle'])
+const DEEP_LINKABLE = new Set(['world', 'resources', 'moon', 'diary', 'settings', 'candystar', 'ranking', 'voting', 'runami', 'loveisblind', 'gda', 'bulletin', 'libvenue', 'libdebate', 'libbattle'])
 function initialScreen() {
   const requested = new URLSearchParams(location.search).get('screen')
   return { name: DEEP_LINKABLE.has(requested) ? requested : 'world', wardId: null, districtId: null, origin: null }
@@ -105,6 +105,12 @@ export function goLibBattle(origin = null) {
 
 // ARMY Connect (CHOEAEDOL friend list) — screen-gda.js; ?screen=gda. Its own
 // place on the City map, independent of the LOVE IS BLIND? event.
+/** City Bulletin (screen-bulletin.js). kind opens that board, postId that
+ *  post's thread (from the bell). */
+export function goBulletin(origin = null, kind = null, postId = null) {
+  set({ name: 'bulletin', wardId: null, districtId: null, origin, bulletinKind: kind, bulletinPost: postId })
+}
+
 export function goGda(origin = null) {
   set({ name: 'gda', wardId: null, districtId: null, origin })
 }
