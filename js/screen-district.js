@@ -1392,7 +1392,11 @@ function paintMissionPanel(box, d, res) {
     progressHost.appendChild(el('p', 'muted reconnect-together-note', `Everyone clears the playlist once on their own.`))
     const playlistUrl = String(res.config.checklist?.playlistUrl || '')
     if (/^https:\/\/open\.spotify\.com\/playlist\//i.test(playlistUrl)) {
-      const playlist = el('a', 'reconnect-playlist-link', '<span aria-hidden="true">♫</span><span><b>THIS IS RM</b><small>Open the mission playlist on Spotify</small></span><i aria-hidden="true">↗</i>')
+      // Named from the quest itself ("This Is Jimin: Full Playlist" → THIS IS
+      // JIMIN). It was hard-coded to THIS IS RM from the first playlist quest,
+      // so Excusemeee Boulevard's Jimin link was labelled as RM's.
+      const playlistName = String(d.reconnect?.label || '').split(':')[0].trim() || 'Mission playlist'
+      const playlist = el('a', 'reconnect-playlist-link', `<span aria-hidden="true">♫</span><span><b>${esc(playlistName.toUpperCase())}</b><small>Open the mission playlist on Spotify</small></span><i aria-hidden="true">↗</i>`)
       playlist.href = playlistUrl
       playlist.target = '_blank'
       playlist.rel = 'noopener noreferrer'
