@@ -49,6 +49,7 @@ import { lapseChoice } from './ui-district.js'
 import { trackEngagement } from './engagement.js'
 import { rememberInvite } from './battle-invite.js'
 import { rememberLibInvite } from './lib-invite.js'
+import { rememberRef } from './ref-link.js'
 import { renderLoveIsBlind, teardownLoveIsBlind } from './screen-love-is-blind.js'
 import { renderGda, teardownGda } from './screen-gda.js'
 import { renderBulletin, teardownBulletin } from './screen-bulletin.js'
@@ -68,6 +69,7 @@ const $ = (id) => document.getElementById(id)
 try { rememberInvite(location.search, localStorage) } catch { /* no storage: no invite mark */ }
 // A LOVE IS BLIND? invite link (?inv=) is kept until sign-up (lib-invite.js).
 try { rememberLibInvite(location.search, localStorage) } catch { /* no storage: no invite */ }
+try { rememberRef(location.search, localStorage) } catch { /* no storage: the URL keeps ?ref= */ }
 // A shared Quest link (?screen=district&d=…) opens that district once the
 // game has loaded — after sign-in or sign-up if needed (share-deeplink.js).
 try {

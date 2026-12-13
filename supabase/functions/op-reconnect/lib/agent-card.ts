@@ -32,8 +32,10 @@ import { displayDistrictName } from './playlist-maker-rules.js'
 import {
   publicCreator, ownCreator, creatorHidden, playlistCount, mergePlaylists, isCreatorKind, WORKS_LIMIT, worksOffset, nextOffset,
 } from './creator-tags-rules.js'
+import { tagsFromRow, chosenTags, ownConnector } from './community-tags-rules.js'
+import { tagRow } from './referrals.ts'
 
-const CARD_COLS = 'agent_no, codename, mode, card_key, card_bio, card_fav_badge, card_skin, card_show_district, card_share_charge, card_bio_hidden_at, card_bio_locked_until, card_live, avatar_crop'
+const CARD_COLS = 'agent_no, codename, mode, card_key, card_bio, card_fav_badge, card_skin, card_show_district, card_share_charge, card_bio_hidden_at, card_bio_locked_until, card_live, avatar_crop, card_tags'
 const agentOf = (p: any) => String(p?.agentNo || '').trim().toUpperCase()
 const fail = (error: string) => ({ success: false, error })
 
@@ -115,23 +117,14 @@ async function blockRows(supabase: SupabaseDB, viewer: string, target: string) {
 
 const artUrl = (path: string | null) => (path ? `${Deno.env.get('SUPABASE_URL') || ''}/storage/v1/object/public/badge-art/${path}` : null)
 
-/** What counts toward Badge Maker / Playlist Maker, read live: active photos
- *  on live badges, and active Vault + LIB Corner playlists (one per link).
- *  Three small indexed reads in the card's existing wave; a failed read
+/** What counts toward every tag, from the one summary row the database
+ *  keeps current (rc_community_tags: triggers on badge photos, Vault and LIB
+ *  playlists, templates and referrals). One primary-key read; a failed read
  *  counts as nothing rather than breaking the card. */
-async function creatorCounts(supabase: SupabaseDB, agentNo: string): Promise<{ badge: number, playlist: number }> {
-  if (creatorHidden(agentNo)) return { badge: 0, playlist: 0 }
-  const [art, vault, lib] = await Promise.all([
-    supabase.from('rc_badge_art').select('id, tpl:rc_badge_catalog!inner(active)', { count: 'exact', head: true })
-      .eq('uploaded_by', agentNo).eq('active', true).eq('tpl.active', true),
-    supabase.from('generated_playlists').select('playlist_id')
-      .eq('agent_no', agentNo).eq('source', 'shared').eq('status', 'active').limit(1000),
-    supabase.from('rc_lib_maker_playlists').select('platform, url').eq('agent_no', agentNo).limit(1000),
-  ])
-  return {
-    badge: art.error ? 0 : (art.count || 0),
-    playlist: playlistCount(vault.error ? [] : vault.data || [], lib.error ? [] : lib.data || []),
-  }
+async function creatorCounts(supabase: SupabaseDB, agentNo: string): Promise<{ badge: number, playlist: number, row: any }> {
+  if (creatorHidden(agentNo)) return { badge: 0, playlist: 0, row: null }
+  const row = await tagRow(supabase, agentNo).catch(() => null)
+  return { badge: Number(row?.badge_n) || 0, playlist: Number(row?.playlist_n) || 0, row }
 }
 
 /** Maker access, for the owner's private "add your first" nudge only. */
@@ -145,13 +138,14 @@ async function creatorAccess(supabase: SupabaseDB, agentNo: string) {
 }
 
 async function unlocksFor(supabase: SupabaseDB, agentNo: string) {
-  const [{ count: pro }, { count: restored }] = await Promise.all([
+  const [{ count: pro }, { count: restored }, tagSummary] = await Promise.all([
     supabase.from('rc_badges').select('badge_id', { count: 'exact', head: true })
       .eq('agent_no', agentNo).like('badge_id', `${CHAMPION_PRO_PREFIX}%`),
     supabase.from('rc_player_districts').select('district_id', { count: 'exact', head: true })
       .eq('agent_no', agentNo).eq('status', 'restored'),
+    tagRow(supabase, agentNo).catch(() => null),
   ])
-  return { championPro: (pro || 0) > 0, restored: restored || 0 }
+  return { championPro: (pro || 0) > 0, restored: restored || 0, connectorStars: ownConnector(tagSummary).stars }
 }
 
 /** What Invite to Quest says, from what this card already read (the
@@ -209,12 +203,13 @@ export async function getAgentCard(supabase: SupabaseDB, content: GameContent, p
     // Friend Signals that fit them now ([] unless friends), same wave.
     isSelf ? Promise.resolve([]) : cardSignals(supabase, content, viewer, player.card_key).catch(() => []),
     // Creator Tags: counts for everyone, maker access for the owner only.
-    creatorCounts(supabase, target).catch(() => ({ badge: 0, playlist: 0 })),
+    creatorCounts(supabase, target).catch(() => ({ badge: 0, playlist: 0, row: null })),
     isSelf ? creatorAccess(supabase, target) : Promise.resolve({}),
   ])
   const invite = isSelf ? null : inviteOption(content, viewerQuest, districtId, player.card_show_district !== false)
 
   const xp = Number(board.row?.xp) || 0
+  const tags = tagsFromRow(creatorN.row, target)
   const card: any = (publicCardView as (o: any) => any)({
     player,
     board: board.row,
@@ -225,6 +220,8 @@ export async function getAgentCard(supabase: SupabaseDB, content: GameContent, p
     relation: { reportedReasons, friend },
     invite,
     creator: publicCreator(creatorN),
+    tags,
+    shown: chosenTags(tags, player.card_tags ?? null),
   })
   if (!isSelf && friend === 'friends' && signals.length) card.signals = signals
   if (isSelf) {
@@ -241,6 +238,9 @@ export async function getAgentCard(supabase: SupabaseDB, content: GameContent, p
       skins: skinChoices(unlocks || {}),
       // Progress to the next star and the "add your first" nudge: owner only.
       creator: ownCreator(creatorN, access),
+      // ARMY Connector numbers and the saved tag choice (null = automatic).
+      connector: ownConnector(creatorN.row),
+      cardTags: player.card_tags ?? null,
     }
   }
   return { success: true, card }
@@ -322,7 +322,7 @@ export async function getMyCreator(supabase: SupabaseDB, params: any) {
   const agentNo = agentOf(params)
   if (!agentNo || creatorHidden(agentNo)) return { success: true, own: null }
   const [counts, access] = await Promise.all([
-    creatorCounts(supabase, agentNo).catch(() => ({ badge: 0, playlist: 0 })),
+    creatorCounts(supabase, agentNo).catch(() => ({ badge: 0, playlist: 0, row: null })),
     creatorAccess(supabase, agentNo),
   ])
   return { success: true, own: ownCreator(counts, access) }

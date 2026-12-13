@@ -22,6 +22,10 @@ export const SKINS = [
   { id: 'diary', name: 'Diary' },
   { id: 'gold', name: 'Gold Foil', unlock: { kind: 'championPro' }, hint: 'Champion Pro' },
   { id: 'restored', name: 'Restorer', unlock: { kind: 'restored', count: 20 }, hint: '20 districts' },
+  // ARMY Connector exclusives (community-tags-rules.js): not sold, not
+  // unlocked any other way.
+  { id: 'connection-purple', name: 'Purple Connection', unlock: { kind: 'connector', stars: 3 }, hint: 'ARMY Connector ★★★' },
+  { id: 'connection-gold', name: 'Golden Connection', unlock: { kind: 'connector', stars: 5 }, hint: 'ARMY Connector ★★★★★' },
 ]
 
 /** BTS era themes, newest release first, Dark & Wild last. Theme n opens at
@@ -70,12 +74,13 @@ export const CHAMPION_PRO_PREFIX = 'achievement_card_champion_pro'
 export function isSkin(id) { return SKIN_IDS.has(String(id || '')) }
 
 /** Whether a style or era theme is open to an agent with these achievements. */
-export function skinUnlocked(id, { championPro = false, restored = 0 } = {}) {
+export function skinUnlocked(id, { championPro = false, restored = 0, connectorStars = 0 } = {}) {
   const skin = ALL_SKINS.find((s) => s.id === id)
   if (!skin) return false
   if (!skin.unlock) return true
   if (skin.unlock.kind === 'championPro') return !!championPro
   if (skin.unlock.kind === 'restored') return Number(restored) >= skin.unlock.count
+  if (skin.unlock.kind === 'connector') return Number(connectorStars) >= skin.unlock.stars
   return false
 }
 
@@ -192,7 +197,7 @@ export function liveStreak(live, now = Date.now()) {
  *  board:  the agent's cached Rankings row ({ xp, level, districtsOwned,
  *          equippedBadgeArtwork, social }) and its 1-based place
  *  district: { id, name, wardName } of the agent's active attempt or null */
-export function publicCardView({ player, board = null, place = null, levelName = '', district = null, favBadge = null, relation = {}, invite = null, creator = null, now = Date.now() }) {
+export function publicCardView({ player, board = null, place = null, levelName = '', district = null, favBadge = null, relation = {}, invite = null, creator = null, tags = null, shown = null, now = Date.now() }) {
   const showDistrict = player.card_show_district !== false
   const live = player.card_live || null
   const pct = district && live && live.d === district.id && Number.isFinite(Number(live.p)) ? Number(live.p) : null
@@ -222,6 +227,10 @@ export function publicCardView({ player, board = null, place = null, levelName =
     invite: invite || null,
     // Creator Tags earned ({ badge?, playlist? } of { stars, count, gold }), or null.
     creator: creator || null,
+    // Community Tags (community-tags-rules.js): every earned tag with stars
+    // and count, and the up-to-4 the owner chose to show, in order.
+    tags: tags && Object.keys(tags).length ? tags : null,
+    shown: Array.isArray(shown) ? shown : [],
   }
 }
 

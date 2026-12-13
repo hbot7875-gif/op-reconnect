@@ -37,9 +37,10 @@ test('the game keeps the code at boot and sign-up sends it', () => {
   const auth = readFileSync(new URL('./ui-auth.js', import.meta.url), 'utf8')
   // The remembered code fills the (optional, editable) invite field, and
   // the field's value is what sign-up sends.
-  assert.match(auth, /invite\.value = readLibInvite\(\) \|\| ''/)
-  assert.match(auth, /inviteCode: cleanInviteCode\(code\) \|\| null,/)
+  assert.match(auth, /invite\.value = readRef\(\) \|\| readLibInvite\(\) \|\| ''/)
+  assert.match(auth, /inviteCode: cleanAnyCode\(code\) \|\| null,/)
   const server = readFileSync(new URL('../supabase/functions/op-reconnect/lib/auth.ts', import.meta.url), 'utf8')
-  assert.match(server, /const invite = params\.inviteCode \? await attributeLibInvite\(supabase, agentNo, params\.inviteCode\) : null/)
+  assert.match(server, /const invite = code && LIB_CODE_RE\.test\(code\) \? await attributeLibInvite\(supabase, agentNo, code\) : null/)
+  assert.match(server, /if \(code\) await attributeReferral\(supabase, agentNo, code\)/)
   assert.match(server, /invite: \{ attributed: !!invite\.attributed, reason: invite\.reason \|\| null \}/)
 })

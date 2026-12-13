@@ -71,16 +71,19 @@ test('era themes: 29, newest first, one every 3 restored, Dark & Wild last at 87
 })
 
 test('era themes: the existing six styles and their rules are unchanged', () => {
-  assert.deepEqual(SKINS.map((s) => s.id), ['holo', 'bora', 'city', 'diary', 'gold', 'restored'])
+  // + the two ARMY Connector themes (community-tags-rules.test.mjs).
+  assert.deepEqual(SKINS.map((s) => s.id), ['holo', 'bora', 'city', 'diary', 'gold', 'restored', 'connection-purple', 'connection-gold'])
   const c = skinChoices({ restored: 16 })
   assert.deepEqual(c.slice(0, 6).map((s) => [s.id, s.group, s.open]), [['holo', 'style', true], ['bora', 'style', true], ['city', 'style', true], ['diary', 'style', true], ['gold', 'style', false], ['restored', 'style', false]])
   assert.equal(c.filter((s) => s.group === 'era' && s.open).length, 5)
-  assert.equal(c.length, 35)
+  assert.equal(c.length, 37)
 })
 
 test('era themes: the card_skin check accepts exactly the known ids', () => {
-  const sql = readFileSync(new URL('../../../migrations/20261209120000_rc_card_era_themes.sql', import.meta.url), 'utf8')
-  const ids = [...sql.matchAll(/'((?:era-)?[a-z0-9]+)'/g)].map((m) => m[1]).filter((x) => isSkin(x))
+  // The latest migration that rewrites the check (Community Tags, Phase 1).
+  const sql = readFileSync(new URL('../../../migrations/20261218120000_rc_community_tags.sql', import.meta.url), 'utf8')
+  const check = sql.slice(sql.indexOf('rc_players_card_skin_check check'))
+  const ids = [...check.slice(0, check.indexOf('));')).matchAll(/'([a-z0-9-]+)'/g)].map((m) => m[1])
   assert.deepEqual(new Set(ids), new Set([...SKINS, ...ERAS].map((s) => s.id)))
 })
 

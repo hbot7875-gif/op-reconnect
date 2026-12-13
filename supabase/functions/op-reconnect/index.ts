@@ -51,6 +51,7 @@ import {
   getAgentCard, getCreatorWorks, getMyCreator, saveAgentCard, reportAgentCard, inviteByCard, blockAgent, unblockAgent, listBlockedAgents,
   adminCardReports, adminModerateCard,
 } from './lib/agent-card.ts'
+import { getMyReferrals, getMyTags, setCardTags, adminReferrals, adminReferralDecide } from './lib/referrals.ts'
 import { getFriends, friendAction, sendFriendSignal, thankFriendSignals } from './lib/friends.ts'
 import { wocInviteFriends, wocInviteFriend, backupAskFriends, backupAskFriend, backupAskStatus, friendBackupDetail } from './lib/friends-invites.ts'
 import {
@@ -255,6 +256,10 @@ const ROUTES: Record<string, Route> = {
   getAgentCard: { auth: 'agent', handler: async (sb, p) => getAgentCard(sb, await loadContent(sb), p) },
   getCreatorWorks: { auth: 'agent', handler: async (sb, p) => getCreatorWorks(sb, await loadContent(sb), p) },
   getMyCreator: { auth: 'agent', handler: (sb, p) => getMyCreator(sb, p) },
+  // Community Tags · ARMY Connector (referrals.ts)
+  getMyReferrals: { auth: 'agent', handler: (sb, p) => getMyReferrals(sb, p) },
+  getMyTags: { auth: 'agent', handler: (sb, p) => getMyTags(sb, p) },
+  setCardTags: { auth: 'agent', handler: (sb, p) => setCardTags(sb, p) },
   saveAgentCard: { auth: 'agent', handler: async (sb, p) => saveAgentCard(sb, await loadContent(sb), p) },
   inviteByCard: { auth: 'agent', handler: async (sb, p) => inviteByCard(sb, await loadContent(sb), p) },
   reportAgentCard: { auth: 'agent', handler: (sb, p) => reportAgentCard(sb, p) },
@@ -358,6 +363,8 @@ const ROUTES: Record<string, Route> = {
   logVmaVote: { auth: 'agent', handler: async (sb, p) => logVmaVote(sb, await loadContent(sb), p) },
   // (7) Admin review queue for anything OCR couldn't auto-clear.
   adminCardReports: { auth: 'admin', handler: (sb, p) => adminCardReports(sb, p) },
+  adminReferrals: { auth: 'admin', handler: (sb, p) => adminReferrals(sb, p) },
+  adminReferralDecide: { auth: 'admin', handler: (sb, p) => adminReferralDecide(sb, p) },
   adminModerateCard: { auth: 'admin', handler: (sb, p) => adminModerateCard(sb, p) },
   adminBulletin: { auth: 'admin', handler: async (sb, p) => adminBulletin(sb, await loadContent(sb), p) },
   adminModerateBulletin: { auth: 'admin', handler: (sb, p) => adminModerateBulletin(sb, p) },

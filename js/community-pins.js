@@ -1,0 +1,92 @@
+// Community Tag pins: small enamel pins in the Creator pins' style
+// (creator-pins.js): soft gradient fill, thin rim, one highlight, a sparkle
+// from 4★, champagne gold at 5★. No glow, no neon, no plain discs.
+//   c  ARMY Connector: two linked hearts (blush coral → coral → rose copper
+//      → opal pearl → champagne gold)
+//   g  HT Guide: a little fairy with delicate wings (seafoam → teal → deep
+//      lagoon → aqua pearl → champagne gold). Drawn now so the tag system
+//      knows it; earned from Phase 2.
+// Rankings shows at most two pins per row (community-tags-rules.js).
+import { creatorPinSvg, ensurePinDefs } from './creator-pins.js'
+
+const GOLD = { name: 'Champagne gold', stops: ['#fff0c4', '#e8bd62', '#f6d996', '#c7953a'], rim: '#94702c', ink: '#644a1c', shine: 0.78 }
+const TIERS = {
+  c1: { name: 'Blush coral', stops: ['#ffd9cf', '#f5b4a3', '#e3998a'], rim: '#b9786a', shine: 0.4 },
+  c2: { name: 'Coral', stops: ['#ffb59b', '#f08a6c', '#d86c50'], rim: '#a8503a', shine: 0.38 },
+  c3: { name: 'Rose copper', stops: ['#f4b79a', '#c97a5e', '#a65a44'], rim: '#7d3e2c', shine: 0.42 },
+  c4: { name: 'Opal pearl', stops: ['#ffffff', '#f6dbe4', '#dde4f7', '#e7cfe0'], rim: '#a593ad', shine: 0.62 },
+  c5: GOLD,
+  g1: { name: 'Seafoam', stops: ['#dcf5f0', '#b2e2da', '#8fcac1'], rim: '#5f9b93', dress: '#7fbcb3', shine: 0.5 },
+  g2: { name: 'Teal', stops: ['#aee6e1', '#5dbcb8', '#3a9a98'], rim: '#26706f', dress: '#2f8f8d', shine: 0.45 },
+  g3: { name: 'Deep lagoon', stops: ['#8ccbd5', '#3f8ea2', '#266a80'], rim: '#174a5c', dress: '#1f5d72', shine: 0.45 },
+  g4: { name: 'Aqua pearl', stops: ['#ffffff', '#dff4f2', '#eefbf9', '#c5e6e3'], rim: '#82aeb0', dress: '#9ccbc8', shine: 0.62 },
+  g5: { ...GOLD, dress: '#d4a24a' },
+}
+export const COMMUNITY_PIN_TIERS = TIERS
+
+function gradient(id, stops) {
+  const at = stops.length === 3 ? [0, 55, 100] : [0, 38, 62, 100]
+  return `<linearGradient id="${id}" x1="0" y1="0" x2="0.9" y2="1">${stops.map((c, i) => `<stop offset="${at[i]}%" stop-color="${c}"/>`).join('')}</linearGradient>`
+}
+
+let ready = false
+function ensureDefs(doc = typeof document !== 'undefined' ? document : null) {
+  if (ready || !doc?.body) return
+  ensurePinDefs(doc)
+  if (!doc.getElementById('cmpin-defs')) {
+    const holder = doc.createElement('div')
+    holder.innerHTML = `<svg id="cmpin-defs" width="0" height="0" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true" focusable="false"><defs>${Object.entries(TIERS).map(([k, t]) => gradient(`cmpin-${k}`, t.stops)).join('')}</defs></svg>`
+    doc.body.appendChild(holder.firstElementChild)
+  }
+  ready = true
+}
+
+const spark = (n, t, x, y) => (n >= 4 ? `<circle cx="${x}" cy="${y}" r=".8" fill="#fff" fill-opacity="${Math.min(0.92, t.shine + 0.12)}"/>` : '')
+const rimW = (n) => (n >= 3 ? 1.25 : 1.05)
+
+function heartsSvg(k, n, t) {
+  const g = `url(#cmpin-${k})`
+  const back = 'M8.6 19.6C4.2 16.4 2 13.6 2 10.6 2 8 4 6 6.4 6c1.2 0 2.3.5 3 1.4'
+  return `<path d="${back}" fill="none" stroke="${t.rim}" stroke-width="4.2" stroke-linecap="round"/>
+    <path d="${back}" fill="none" stroke="${g}" stroke-width="2.4" stroke-linecap="round"/>
+    <path d="M15.4 21c-4.6-3.3-7-6.2-7-9.4 0-2.6 2-4.6 4.4-4.6 1.1 0 2 .4 2.6 1.1.6-.7 1.5-1.1 2.6-1.1 2.4 0 4.4 2 4.4 4.6 0 3.2-2.4 6.1-7 9.4z" fill="${g}" stroke="${t.rim}" stroke-width="${rimW(n)}" stroke-linejoin="round"/>
+    <path d="M11 9.6c.4-.8 1.1-1.2 1.9-1.3" fill="none" stroke="#fff" stroke-opacity="${t.shine}" stroke-width="1.3" stroke-linecap="round"/>
+    ${spark(n, t, 18.6, 11)}`
+}
+
+// Wings first (four soft teardrops), then the dress and head on top. Big,
+// simple shapes so the silhouette still reads at 16px.
+function fairySvg(k, n, t) {
+  const g = `url(#cmpin-${k})`
+  const w = `fill="${g}" stroke="${t.rim}" stroke-width="${rimW(n) - 0.15}" stroke-linejoin="round"`
+  return `<path d="M11.2 10.6C8.2 5.2 2.6 4.6 2.4 8.4c-.2 3 4 4.6 8.8 3.6z" ${w}/>
+    <path d="M12.8 10.6c3-5.4 8.6-6 8.8-2.2.2 3-4 4.6-8.8 3.6z" ${w}/>
+    <path d="M11.2 12.6c-3.2.2-6.8 2.2-5.8 4.8.9 2.2 4.4-.2 6.2-3.6z" ${w}/>
+    <path d="M12.8 12.6c3.2.2 6.8 2.2 5.8 4.8-.9 2.2-4.4-.2-6.2-3.6z" ${w}/>
+    <path d="M5 7.6c.6-.9 1.6-1.3 2.6-1.1M19 7.6c-.6-.9-1.6-1.3-2.6-1.1" fill="none" stroke="#fff" stroke-opacity="${t.shine}" stroke-width="1" stroke-linecap="round"/>
+    <path d="M12 9.4c1.1 0 1.5.9 1.7 2.1l1.6 7.4c.2.8-.4 1.5-1.2 1.5H9.9c-.8 0-1.4-.7-1.2-1.5l1.6-7.4c.2-1.2.6-2.1 1.7-2.1z" fill="${t.dress}" stroke="${t.rim}" stroke-width="1"/>
+    <circle cx="12" cy="6.4" r="2.5" fill="#fbe4d4" stroke="${t.rim}" stroke-width="1"/>
+    <path d="M10.9 5.6c.3-.5.8-.8 1.4-.8" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width=".9" stroke-linecap="round"/>
+    ${spark(n, t, 19.6, 16.2)}`
+}
+
+const LABEL = { c: 'ARMY Connector', g: 'HT Guide' }
+
+/** One pin: code 'b' | 'p' | 'c' | 'g', stars 1–5. */
+export function tagPinSvg(code, stars, cls = '') {
+  if (code === 'b' || code === 'p') return creatorPinSvg(code, stars)
+  const n = Math.max(1, Math.min(5, Math.floor(Number(stars) || 0)))
+  const k = `${code}${n}`
+  const t = TIERS[k]
+  if (!t) return ''
+  ensureDefs()
+  const label = `${LABEL[code]}, ${n} star${n === 1 ? '' : 's'}`
+  return `<svg class="cr-pin cm-pin cm-pin-${k}${cls ? ` ${cls}` : ''}" viewBox="0 0 24 24" role="img" aria-label="${label}"><title>${label}</title>${code === 'c' ? heartsSvg(k, n, t) : fairySvg(k, n, t)}</svg>`
+}
+
+/** The pins for a Rankings row: [[code, stars], …] from the board, or ''. */
+export function tagPinsHtml(pins) {
+  if (!Array.isArray(pins) || !pins.length) return ''
+  const html = pins.slice(0, 2).map(([c, s]) => tagPinSvg(c, s)).join('')
+  return html ? `<span class="cr-pins">${html}</span>` : ''
+}

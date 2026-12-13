@@ -9,7 +9,8 @@
 // screen that reveals it is deliberately hard to click past.
 
 import { readLibInvite } from './lib-invite.js'
-import { cleanInviteCode } from '../supabase/functions/op-reconnect/lib/love-is-blind-rules.js'
+import { readRef } from './ref-link.js'
+import { cleanAnyCode } from '../supabase/functions/op-reconnect/lib/community-tags-rules.js'
 import { call } from './api.js'
 import { el, esc, toast } from './state.js'
 import { setSession } from './session.js'
@@ -187,18 +188,19 @@ function buildRegister(onAuthed) {
   // job a second "type it again" field did, with one less thing to fill in.
   const pwField = field('Password', 'At least 6 characters.', pwWrap, pw)
 
-  // Optional invite code (IS LOVE BLIND?). Filled in by itself when this
-  // sign-up came from an invite link or QR; typed by hand otherwise (link
-  // opened in another browser or phone). The server decides the rest: one
-  // inviter per new agent, never yourself, points only after real streams.
+  // Optional referral code: an ARMY Connector code (7 characters, from a
+  // /j/ link, a shared Agent Card or QR) or a LOVE IS BLIND? invite (6).
+  // Filled in by itself from a link; typed by hand otherwise. The server
+  // decides the rest: one inviter per new agent, never yourself, and it
+  // counts for them once you restore Home Base.
   const invite = el('input', 'ob-input auth-invite')
-  invite.placeholder = 'e.g. K7MQ4P'
+  invite.placeholder = 'e.g. GH7K2QX'
   invite.maxLength = 8
   invite.autocomplete = 'off'
   invite.autocapitalize = 'characters'
   invite.spellcheck = false
-  invite.value = readLibInvite() || ''
-  const inviteField = field('Invite code (optional)', invite.value ? 'Added from your invite link.' : 'From the ARMY who invited you. Leave empty if nobody did.', invite)
+  invite.value = readRef() || readLibInvite() || ''
+  const inviteField = field('Referral code (optional)', invite.value ? 'Added from your invite link.' : 'From the ARMY who invited you. Leave empty if nobody did.', invite)
 
   // Instagram and X read as one question ("at least one of these"), so they
   // sit together in one group with the rule said once, underneath both.
@@ -268,8 +270,8 @@ function buildRegister(onAuthed) {
     clearFieldError(inviteField)
     invite.value = invite.value.toUpperCase().replace(/\s+/g, '')
     const v = invite.value
-    invite.classList.toggle('is-good', !!v && !!cleanInviteCode(v))
-    invite.classList.toggle('is-bad', v.length >= 6 && !cleanInviteCode(v))
+    invite.classList.toggle('is-good', !!v && !!cleanAnyCode(v))
+    invite.classList.toggle('is-bad', v.length >= 7 && !cleanAnyCode(v))
   }
 
   xHandle.oninput = () => {
@@ -299,7 +301,7 @@ function buildRegister(onAuthed) {
     }
     if (pw.value.length < 6) { setFieldError(pwField, 'Password needs at least 6 characters'); bad = bad || pw }
     const code = invite.value.trim()
-    if (code && !cleanInviteCode(code)) { setFieldError(inviteField, 'Invite codes are 6 letters and numbers, like K7MQ4P. Leave it empty if you don’t have one.'); bad = bad || invite }
+    if (code && !cleanAnyCode(code)) { setFieldError(inviteField, 'Referral codes are 7 letters and numbers, like GH7K2QX. Leave it empty if you don’t have one.'); bad = bad || invite }
     if (bad) { bad.focus(); return }
 
     btn.disabled = true
@@ -311,8 +313,8 @@ function buildRegister(onAuthed) {
       lbUsername: null,
       xHandle: picked.xHandle,
       socialShow: showPick.hidden ? null : showPick.querySelector('input:checked')?.value || null,
-      // IS LOVE BLIND? invite: from the link (prefilled) or typed by hand.
-      inviteCode: cleanInviteCode(code) || null,
+      // Referral / event invite: from the link (prefilled) or typed by hand.
+      inviteCode: cleanAnyCode(code) || null,
     })
     btn.disabled = false
     btn.textContent = 'Create my agent file'

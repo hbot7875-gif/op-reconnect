@@ -35,7 +35,7 @@ test('Instagram and X sit in one group with the at-least-one rule said once', ()
 })
 
 test('what the forms send is unchanged (plus the social identity Show choice)', () => {
-  assert.match(auth, /call\('registerAgent', \{\s*handle: picked\.handleSource === 'instagram' \? picked\.handle : '',\s*email: email\.value\.trim\(\),\s*password: pw\.value,\s*lbUsername: null,\s*xHandle: picked\.xHandle,\s*socialShow: showPick\.hidden \? null : showPick\.querySelector\('input:checked'\)\?\.value \|\| null,\s*\/\/ IS LOVE BLIND\? invite[^\n]*\s*inviteCode: cleanInviteCode\(code\) \|\| null,\s*\}\)/)
+  assert.match(auth, /call\('registerAgent', \{\s*handle: picked\.handleSource === 'instagram' \? picked\.handle : '',\s*email: email\.value\.trim\(\),\s*password: pw\.value,\s*lbUsername: null,\s*xHandle: picked\.xHandle,\s*socialShow: showPick\.hidden \? null : showPick\.querySelector\('input:checked'\)\?\.value \|\| null,\s*\/\/ Referral \/ event invite[^\n]*\s*inviteCode: cleanAnyCode\(code\) \|\| null,\s*\}\)/)
   assert.match(auth, /call\('loginAgent', \{ agentNo, password: pw\.value \}\)/)
   assert.match(auth, /call\('requestPasswordReset', \{ email: addr \}\)/)
   assert.match(auth, /call\('resetPassword', \{ code: code\.value\.trim\(\), newPassword: pw\.value \}\)/)
@@ -68,10 +68,10 @@ test('landing hero carries the same HopeTrackers label, above the OP: ReConnect 
 })
 
 test('sign-up: optional invite code, prefilled from the link, checked before sending', () => {
-  assert.match(auth, /field\('Invite code \(optional\)'/)
-  assert.match(auth, /invite\.value = readLibInvite\(\) \|\| ''/, 'a scanned link fills it in')
+  assert.match(auth, /field\('Referral code \(optional\)'/)
+  assert.match(auth, /invite\.value = readRef\(\) \|\| readLibInvite\(\) \|\| ''/, 'a scanned link fills it in')
   assert.match(auth, /panel\.append\(social, emailField, pwField, inviteField\)/, 'last field, after the password')
-  assert.match(auth, /if \(code && !cleanInviteCode\(code\)\) \{ setFieldError\(inviteField,/, 'a malformed code stops the form with a message')
-  assert.match(auth, /inviteCode: cleanInviteCode\(code\) \|\| null,/, 'empty → no invite')
+  assert.match(auth, /if \(code && !cleanAnyCode\(code\)\) \{ setFieldError\(inviteField,/, 'a malformed code stops the form with a message')
+  assert.match(auth, /inviteCode: cleanAnyCode\(code\) \|\| null,/, 'empty → no invite')
   assert.match(auth, /res\.invite\.reason === 'unknown_code'\) toast\('That invite code wasn’t found, so nobody was credited\.'/)
 })

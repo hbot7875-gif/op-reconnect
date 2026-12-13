@@ -24,8 +24,10 @@ import {
   BIO_MAX, skinChoices, normalizeBio, bioProblem, BIO_PROBLEM_TEXT, REPORT_REASONS, cleanCardKey,
 } from '../supabase/functions/op-reconnect/lib/agent-card-rules.js'
 import {
-  CREATOR_KINDS, CREATOR_LABEL, CREATOR_SHORT, CREATOR_UNIT, unitText, nextStar,
+  CREATOR_KINDS, CREATOR_LABEL, CREATOR_UNIT, unitText, nextStar,
 } from '../supabase/functions/op-reconnect/lib/creator-tags-rules.js'
+import { chosenTags } from '../supabase/functions/op-reconnect/lib/community-tags-rules.js'
+import { tagsRowHtml, wireTags, openConnector } from './agent-card-tags.js'
 
 const MODE_LABEL = { exam: 'School/Exam', easy: 'Easy', steady: 'Easy+', medium: 'Medium', hard: 'Hard' }
 const ERRORS = {
@@ -105,7 +107,7 @@ export function agentCardHtml(card, { adjustable = false } = {}) {
       </div>
       ${fav?.artworkUrl ? `<figure class="ac-fav ac-r-${esc(fav.rarity || 'common')}" role="button" tabindex="0" title="${esc(fav.name || '')}" aria-label="Favourite Badge: ${esc(fav.name || '')}" aria-pressed="false" data-fav-name="${esc(fav.name || '')}"><img src="${esc(fav.artworkUrl)}" alt=""><figcaption>Favourite Badge</figcaption></figure>` : ''}
     </div>
-    ${creatorTagsHtml(card.creator)}
+    ${tagsRowHtml(card)}
     ${social ? `<div class="ac-social">${social}</div>` : ''}
     ${card.bio ? `<p class="ac-bio">${esc(card.bio)}</p>` : ''}
     <dl class="ac-stats">
@@ -125,20 +127,6 @@ const CREATOR_ICON = { badge: 'palette', playlist: 'headphones' }
 const MAKER_PAGE = { badge: 'badge-admin.html', playlist: 'playlist-maker.html' }
 const starsText = (n) => '★'.repeat(Math.max(0, Math.min(5, n)))
 
-/** One compact line of earned tags under the name: full labels for one tag,
- *  short ones ("Badge ★★★") when there are two, so the line never wraps.
- *  Five stars turn the tag a subtle gold. Each tag opens its creations. */
-function creatorTagsHtml(creator) {
-  const tags = CREATOR_KINDS.filter((k) => creator?.[k]?.stars > 0)
-  if (!tags.length) return ''
-  const short = tags.length > 1
-  return `<div class="ac-tags">${tags.map((k) => {
-    const t = creator[k]
-    return `<button type="button" class="ac-tag is-${k}${t.gold ? ' is-gold' : ''}" data-creator="${k}"
-      aria-label="${esc(CREATOR_LABEL[k])}, ${t.stars} star${t.stars === 1 ? '' : 's'}, ${esc(unitText(k, t.count))}. Show creations">${rcIcon(CREATOR_ICON[k])}<span>${esc(short ? CREATOR_SHORT[k] : CREATOR_LABEL[k])}</span><b aria-hidden="true">${starsText(t.stars)}</b></button>`
-  }).join('')}</div>`
-}
-
 /** Owner only, under their own card: makers with access and nothing live
  *  yet get a quiet pointer to where they can add their first. */
 function makerNudgeHtml(own) {
@@ -148,10 +136,34 @@ function makerNudgeHtml(own) {
   return lines.map((l) => `<p class="ac-own-note ac-maker-nudge">${rcIcon('zap')}<span>${l}</span></p>`).join('')
 }
 
-/** Taps on the tags open that agent's creations; back returns to the card. */
+/** Tag taps (agent-card-tags.js): creator tags open that agent's
+ *  creations, Connector its sheet, "+N" every tag; back returns to the card. */
 function wireCreatorTags(root, card, back) {
-  for (const b of root.querySelectorAll('.ac-tag[data-creator]')) {
-    b.onclick = (e) => { e.stopPropagation(); openCreatorWorks(card, b.dataset.creator, back) }
+  wireTags(root, card, { back, openWorks: openCreatorWorks, onTagsSaved: card.self ? ownTagsSaved : null })
+}
+
+/** The owner picked which tags show: patch the cached card and repaint. */
+function ownTagsSaved(tags) {
+  if (ownCache) {
+    ownCache = { ...ownCache, shown: chosenTags(ownCache.tags || {}, tags), own: { ...(ownCache.own || {}), cardTags: tags } }
+  }
+  repaintPack?.()
+}
+let repaintPack = null
+
+/** Owner-only buttons under their card: share it, invite ARMYs, edit. */
+function ownActionsHtml(primaryEdit = false) {
+  return `<div class="ac-own-actions ac-own-actions--3">
+    <button class="ac-btn" type="button" data-ac-share>${rcIcon('share')}Share card</button>
+    <button class="ac-btn" type="button" data-ac-invite>${rcIcon('heartHandshake')}Invite ARMYs</button>
+    <button class="ac-btn${primaryEdit ? ' is-primary' : ''}" type="button" data-ac-edit>${rcIcon('book')}Edit Card</button></div>`
+}
+function wireOwnActions(root, back = null) {
+  root.querySelector('[data-ac-edit]').onclick = () => openEditCard()
+  root.querySelector('[data-ac-invite]').onclick = () => openConnector({ back })
+  root.querySelector('[data-ac-share]').onclick = async () => {
+    const { openCardShare } = await import('./card-share.js')
+    openCardShare({ back })
   }
 }
 
@@ -299,6 +311,16 @@ function settlePhotos(root) {
 
 let ownCache = null // getAgentCard({ self }) for this page life; patched on save
 
+/** The owner's card as the server sends it (one call per page life), for
+ *  the share export (card-share.js). */
+export async function ownServerCard() {
+  if (!ownCache) {
+    const res = await call('getAgentCard', { agentNo: getAgentNo(), self: true }).catch(() => null)
+    if (res?.success) ownCache = res.card
+  }
+  return ownCache
+}
+
 export function ownCardFromState(state, server = null) {
   const p = state?.player || {}
   const c = p.card || {}
@@ -317,6 +339,9 @@ export function ownCardFromState(state, server = null) {
     bio: c.bioHidden ? null : (c.bio || null),
     favBadge: server?.favBadge || null,
     creator: server?.creator || null,
+    tags: server?.tags || null,
+    shown: server?.shown || [],
+    own: server?.own || null,
     skin: c.skin || 'holo',
     photo: p.equippedBadgeArtwork?.artworkUrl
       ? { artworkUrl: p.equippedBadgeArtwork.artworkUrl, artFrame: p.equippedBadgeArtwork.artFrame || null, crop: p.avatarCrop || null }
@@ -335,14 +360,15 @@ export function packAgentCard(state, { onAdjust } = {}) {
     wrap.innerHTML = `${agentCardHtml(ownCardFromState(s, ownCache), { adjustable: !!onAdjust })}
       ${s?.player?.card?.bioHidden ? `<p class="ac-own-note">${rcIcon('flag')}Your bio is hidden while the HT team reviews reports.</p>` : ''}
       ${makerNudgeHtml(ownCache?.own?.creator)}
-      <div class="ac-own-actions"><button class="ac-btn" type="button" data-ac-edit>${rcIcon('book')}Edit Card</button></div>`
+      ${ownActionsHtml()}`
     settle(wrap)
     wireCreatorTags(wrap, ownCardFromState(s, ownCache), null)
-    wrap.querySelector('[data-ac-edit]').onclick = () => openEditCard()
+    wireOwnActions(wrap)
     const adj = wrap.querySelector('.ac-photo-adjust')
     if (adj) adj.onclick = (e) => { e.stopPropagation(); onAdjust?.() }
   }
   paint()
+  repaintPack = () => { if (wrap.isConnected) paint() }
   // After paint, never blocking the Pack.
   if (!ownCache) {
     queueMicrotask(async () => {
@@ -387,10 +413,10 @@ function paintOther(body, card) {
     return
   }
   if (card.self) {
-    body.innerHTML = `${agentCardHtml(card)}${makerNudgeHtml(card.own?.creator)}<div class="ac-actions is-one"><button class="btn btn-primary ac-act" type="button" data-edit>${rcIcon('book')}Edit Card</button></div>`
+    body.innerHTML = `${agentCardHtml(card)}${makerNudgeHtml(card.own?.creator)}${ownActionsHtml(true)}`
     settle(body)
     wireCreatorTags(body, card, () => openAgentCard(card.cardKey))
-    body.querySelector('[data-edit]').onclick = () => openEditCard()
+    wireOwnActions(body, () => openAgentCard(card.cardKey))
     return
   }
   const reported = card.relation?.reportedReasons || []

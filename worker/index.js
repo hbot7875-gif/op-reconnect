@@ -137,6 +137,15 @@ export default {
 
 async function route(request, env) {
   const url = new URL(request.url)
+  // ARMY Connector links: hopetrackers.org/j/<code> → sign-up with the code
+  // filled in (the game keeps ?ref= on the device through sign-up). Nothing
+  // is recorded for the click; only a real registration counts.
+  const refMatch = url.pathname.match(/^\/j\/([A-Za-z0-9]{7})\/?$/)
+  if (refMatch) {
+    const code = refMatch[1].toUpperCase()
+    const to = /^[A-HJ-NP-Z2-9]{7}$/.test(code) ? `/game?ref=${code}` : '/game'
+    return new Response(null, { status: 302, headers: { Location: new URL(to, url).toString(), 'Cache-Control': 'public, max-age=300' } })
+  }
   const pageMatch = url.pathname.match(/^\/share\/(district|red-zone|quest|city|badge)\/([A-Za-z0-9_-]{22})\/?$/)
   if (pageMatch) {
     // A Quest link is a live invitation: the page reads the team's state now

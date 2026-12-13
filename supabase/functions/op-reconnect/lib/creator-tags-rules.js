@@ -19,6 +19,8 @@ export const CREATOR_KINDS = Object.freeze(['badge', 'playlist'])
 export const STAR_THRESHOLDS = Object.freeze({
   badge: Object.freeze([1, 10, 50, 100, 250]),
   playlist: Object.freeze([1, 5, 10, 25, 50]),
+  // ARMY Connector (community-tags-rules.js): qualified referrals.
+  connector: Object.freeze([1, 5, 10, 25, 50]),
 })
 
 export const CREATOR_LABEL = Object.freeze({ badge: 'Badge Maker', playlist: 'Playlist Maker' })

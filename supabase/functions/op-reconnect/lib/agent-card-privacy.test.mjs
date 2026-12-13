@@ -114,3 +114,23 @@ test('Creator Tags: no agent number out, progress for the owner only, admin hidd
   assert.match(ownBlock, /creator: ownCreator\(creatorN, access\)/)
   assert.equal((get.match(/ownCreator\(/g) || []).length, 1)
 })
+
+test('ARMY Connector: the agent sees card keys and codenames, never agent numbers; review is admin-only', () => {
+  const refs = read('./referrals.ts')
+  const body = (name) => refs.slice(refs.indexOf(`export async function ${name}(`), refs.indexOf('\nexport async function ', refs.indexOf(`export async function ${name}(`) + 1))
+  const mine = body('getMyReferrals')
+  assert.match(mine, /return \{ cardKey: p\.card_key, codename: [^}]*\}/)
+  assert.doesNotMatch(mine.slice(mine.indexOf('.map((r) => {')), /invitee:|agentNo:|agent_no:/)
+  for (const ret of [...body('getMyTags').matchAll(/return \{[^\n]*/g), ...body('setCardTags').matchAll(/return \{[^\n]*/g)].map((m) => m[0])) {
+    assert.doesNotMatch(ret, /agentNo|agent_no|invitee|inviter/, ret)
+  }
+  const index = read('../index.ts')
+  for (const name of ['adminReferrals', 'adminReferralDecide']) assert.match(index, new RegExp(`${name}[^\\n]*auth: 'admin'`))
+  for (const name of ['getMyReferrals', 'getMyTags', 'setCardTags']) assert.match(index, new RegExp(`${name}[^\\n]*auth: 'agent'`))
+  // Rankings pins are [code, stars] only.
+  assert.match(read('./leaderboard.ts'), /pins: pinsFor\(row\.agent_no\)/)
+  // The share export never draws the owner's serial line.
+  const share = read('../../../../js/card-share.js')
+  assert.match(share, /self: false,\s*serial: ''/)
+  assert.match(share, /\.ac-serial'\)\?\.remove\(\)/)
+})

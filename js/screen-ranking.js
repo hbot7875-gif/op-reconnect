@@ -17,6 +17,7 @@ import { getAgentNo } from './session.js'
 import { badgeById } from './badges.js'
 import { navIcon } from './nav-icons.js'
 import { creatorPinsHtml } from './creator-pins.js'
+import { tagPinsHtml } from './community-pins.js'
 
 const TABS = [
   { key: 'all', label: 'All' },
@@ -107,9 +108,11 @@ function paintList(body, agents, state) {
     }
     // "You" is its own element so it stays visible when a long codename
     // truncates, instead of being cut off as part of the name's text.
-    // Creator pins (creator-pins.js) sit right after the codename and never
-    // add height: the name truncates first, the 16px pins stay whole.
-    const pins = creatorPinsHtml(a.creator)
+    // Tag pins (community-pins.js) sit right after the codename and never
+    // add height: the name truncates first, the 16px pins stay whole. The
+    // board sends the agent's first two chosen tags ([code, stars]); an
+    // older cached board still carries { b, p } creator stars.
+    const pins = a.pins ? tagPinsHtml(a.pins) : creatorPinsHtml(a.creator)
     const name = isMe
       ? `<span class="rank-name-row"><span class="rank-name-line"><span class="rank-name">${esc(a.codename)}</span>${pins}</span><span class="rank-you">You</span></span>`
       : pins ? `<span class="rank-name-line"><span class="rank-name">${esc(a.codename)}</span>${pins}</span>` : `<span class="rank-name">${esc(a.codename)}</span>`

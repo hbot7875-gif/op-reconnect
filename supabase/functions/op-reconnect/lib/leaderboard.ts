@@ -8,7 +8,7 @@ import { resolveEquippedBadges } from './badge-profile.ts'
 import { activeRankingRows } from './ranking-rules.js'
 import { cachedJsonRev } from './cache.ts'
 import { socialState, identityAll, socialField } from './social-identity.ts'
-import { rankingCreators } from './creator-tags-rules.js'
+import { tagsFromRow, rankingPins } from './community-tags-rules.js'
 
 // The board is the same for every agent and changes slowly (XP lands on
 // polls, badges on awards), so it's computed once per 30s into rc_cache
@@ -41,20 +41,18 @@ async function computeLeaderboard(supabase: SupabaseDB, live = false) {
   // Districts owned = districts this agent restored themselves (their own
   // rc_player_districts row reached 'restored'). Not visits, contributions,
   // ReConnect help or placed collectibles. Display only: the order stays XP.
-  const [{ data: activeAgents }, { data: profiles }, { data: restoredRows }, artRes, vaultRes, libRes] = await Promise.all([
+  const [{ data: activeAgents }, { data: profiles }, { data: restoredRows }, tagRes] = await Promise.all([
     supabase.from('rc_agents').select('agent_no').is('retired_at', null),
-    supabase.from('rc_players').select('agent_no, equipped_badge_id, card_key'),
+    supabase.from('rc_players').select('agent_no, equipped_badge_id, card_key, card_tags'),
     supabase.from('rc_player_districts').select('agent_no').eq('status', 'restored').range(0, 9999),
-    // Creator Tags (creator-tags-rules.js): the same rows the Agent Card
-    // counts, read once per board rebuild for every agent, never per row.
-    supabase.from('rc_badge_art').select('uploaded_by, tpl:rc_badge_catalog!inner(active)')
-      .eq('active', true).eq('tpl.active', true).not('uploaded_by', 'is', null).range(0, 9999),
-    supabase.from('generated_playlists').select('agent_no, playlist_id')
-      .eq('source', 'shared').eq('status', 'active').not('agent_no', 'is', null).range(0, 9999),
-    supabase.from('rc_lib_maker_playlists').select('agent_no, platform, url').range(0, 9999),
+    // Community Tags: the summary the Agent Card reads (kept current by
+    // triggers), once per board rebuild for every agent, never per row.
+    supabase.from('rc_community_tags').select('agent_no, badge_n, playlist_n, connector_q').range(0, 9999),
   ])
-  // A failed creator read shows no pins rather than failing the board.
-  const creators = rankingCreators(artRes.error ? [] : artRes.data || [], vaultRes.error ? [] : vaultRes.data || [], libRes.error ? [] : libRes.data || [])
+  // A failed tag read shows no pins rather than failing the board.
+  const tagRows = new Map<string, any>((tagRes.error ? [] : tagRes.data || []).map((r: any) => [r.agent_no, r]))
+  const cardTags = new Map<string, any>((profiles || []).map((p: any) => [p.agent_no, p.card_tags ?? null]))
+  const pinsFor = (agentNo: string) => rankingPins(tagsFromRow(tagRows.get(agentNo), agentNo), cardTags.get(agentNo) ?? null)
   const owned = new Map<string, number>()
   for (const r of restoredRows || []) owned.set(r.agent_no, (owned.get(r.agent_no) || 0) + 1)
   const active = new Set((activeAgents || []).map((a: any) => String(a.agent_no)))
@@ -85,8 +83,9 @@ async function computeLeaderboard(supabase: SupabaseDB, live = false) {
     equippedBadgeArtwork: artwork.get(row.agent_no) || null,
     ...socialField(ids?.get(row.agent_no)),
     ...(cardKeys.get(row.agent_no) ? { cardKey: cardKeys.get(row.agent_no) } : {}),
-    // Creator pins beside the codename: stars only ({ b?, p? }); counts stay on the card.
-    ...(creators.get(row.agent_no) ? { creator: creators.get(row.agent_no) } : {}),
+    // Tag icons beside the codename: the agent's first two chosen tags as
+    // [code, stars] (b, p, c); counts stay on the card.
+    ...(pinsFor(row.agent_no) ? { pins: pinsFor(row.agent_no) } : {}),
   }))
 
   return agents

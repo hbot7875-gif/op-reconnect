@@ -12,6 +12,8 @@ import bcrypt from 'bcryptjs'
 import type { SupabaseDB } from './config.ts'
 import { sessionCheck } from './session-check.js'
 import { attributeLibInvite } from './love-is-blind.ts'
+import { attributeReferral } from './referrals.ts'
+import { LIB_CODE_RE, cleanAnyCode } from './community-tags-rules.js'
 import { pickAccountHandle } from './x-handle-rules.js'
 import { signupSocialColumns, socialState } from './social-identity.ts'
 
@@ -196,9 +198,14 @@ export async function registerAgent(supabase: SupabaseDB, params: Record<string,
     return { success: false, error: insErr.message }
   }
 
-  // LOVE IS BLIND? invite link: attribute the new agent to the inviter.
-  // Never fails the sign-up (love-is-blind.ts).
-  const invite = params.inviteCode ? await attributeLibInvite(supabase, agentNo, params.inviteCode) : null
+  // One code field on the sign-up form: a 7-character ARMY Connector code
+  // or a 6-character LOVE IS BLIND? invite. Either way the new agent gets one
+  // inviter (rc_referrals, counted once they restore Home Base); an event
+  // code also still reaches the event's own invite list while it runs.
+  // Neither ever fails the sign-up.
+  const code = cleanAnyCode(params.inviteCode ?? params.refCode)
+  const invite = code && LIB_CODE_RE.test(code) ? await attributeLibInvite(supabase, agentNo, code) : null
+  if (code) await attributeReferral(supabase, agentNo, code)
 
   return { success: true, agent: { agentNo, handle, email, xHandle: x.value, sessionToken }, ...(invite ? { invite: { attributed: !!invite.attributed, reason: invite.reason || null } } : {}) }
 }
