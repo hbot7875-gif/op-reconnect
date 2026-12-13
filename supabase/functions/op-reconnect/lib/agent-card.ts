@@ -26,6 +26,12 @@ import {
   cleanCardKey, normalizeBio, bioProblem, isSkin, skinUnlocked, publicCardView, cardSerial, inviteAvailability,
   REPORT_REASONS, REPORT_HIDE_AT, REPORTS_PER_DAY, BLOCKS_MAX, CHAMPION_PRO_PREFIX, skinChoices,
 } from './agent-card-rules.js'
+import { isBadgeEditor } from './badge-admin.ts'
+import { isPlaylistMaker } from './playlist-vault.ts'
+import { displayDistrictName } from './playlist-maker-rules.js'
+import {
+  publicCreator, ownCreator, creatorHidden, playlistCount, mergePlaylists, isCreatorKind, WORKS_LIMIT,
+} from './creator-tags-rules.js'
 
 const CARD_COLS = 'agent_no, codename, mode, card_key, card_bio, card_fav_badge, card_skin, card_show_district, card_share_charge, card_bio_hidden_at, card_bio_locked_until, card_live, avatar_crop'
 const agentOf = (p: any) => String(p?.agentNo || '').trim().toUpperCase()
@@ -105,6 +111,39 @@ async function blockRows(supabase: SupabaseDB, viewer: string, target: string) {
   return { blockedByMe: rows.some((r: any) => r.agent_no === viewer), blockedMe: rows.some((r: any) => r.agent_no === target) }
 }
 
+/* ── Creator Tags (creator-tags-rules.js) ─────────────────────────────── */
+
+const artUrl = (path: string | null) => (path ? `${Deno.env.get('SUPABASE_URL') || ''}/storage/v1/object/public/badge-art/${path}` : null)
+
+/** What counts toward Badge Maker / Playlist Maker, read live: active photos
+ *  on live badges, and active Vault + LIB Corner playlists (one per link).
+ *  Three small indexed reads in the card's existing wave; a failed read
+ *  counts as nothing rather than breaking the card. */
+async function creatorCounts(supabase: SupabaseDB, agentNo: string): Promise<{ badge: number, playlist: number }> {
+  if (creatorHidden(agentNo)) return { badge: 0, playlist: 0 }
+  const [art, vault, lib] = await Promise.all([
+    supabase.from('rc_badge_art').select('id, tpl:rc_badge_catalog!inner(active)', { count: 'exact', head: true })
+      .eq('uploaded_by', agentNo).eq('active', true).eq('tpl.active', true),
+    supabase.from('generated_playlists').select('playlist_id')
+      .eq('agent_no', agentNo).eq('source', 'shared').eq('status', 'active').limit(1000),
+    supabase.from('rc_lib_maker_playlists').select('platform, url').eq('agent_no', agentNo).limit(1000),
+  ])
+  return {
+    badge: art.error ? 0 : (art.count || 0),
+    playlist: playlistCount(vault.error ? [] : vault.data || [], lib.error ? [] : lib.data || []),
+  }
+}
+
+/** Maker access, for the owner's private "add your first" nudge only. */
+async function creatorAccess(supabase: SupabaseDB, agentNo: string) {
+  if (creatorHidden(agentNo)) return {}
+  const [badge, playlist] = await Promise.all([
+    isBadgeEditor(supabase, agentNo).catch(() => false),
+    isPlaylistMaker(supabase, agentNo).catch(() => false),
+  ])
+  return { badge, playlist }
+}
+
 async function unlocksFor(supabase: SupabaseDB, agentNo: string) {
   const [{ count: pro }, { count: restored }] = await Promise.all([
     supabase.from('rc_badges').select('badge_id', { count: 'exact', head: true })
@@ -151,7 +190,7 @@ export async function getAgentCard(supabase: SupabaseDB, content: GameContent, p
     return { success: true, card: { cardKey: player.card_key, serial: cardSerial(player.card_key), codename: player.codename, blocked: true } }
   }
 
-  const [districtId, favMap, reportedReasons, unlocks, friend, signals] = await Promise.all([
+  const [districtId, favMap, reportedReasons, unlocks, friend, signals, creatorN, access] = await Promise.all([
     activeDistrictId(supabase, target),
     player.card_fav_badge
       ? resolveEquippedBadges(supabase, [{ agentNo: target, badgeId: player.card_fav_badge }]).catch(() => new Map())
@@ -169,6 +208,9 @@ export async function getAgentCard(supabase: SupabaseDB, content: GameContent, p
       : Promise.resolve(supabase.rpc('rc_friend_state', { p_me: viewer, p_other: target })).then((r: any) => (r?.error ? 'none' : String(r?.data || 'none'))).catch(() => 'none'),
     // Friend Signals that fit them now ([] unless friends), same wave.
     isSelf ? Promise.resolve([]) : cardSignals(supabase, content, viewer, player.card_key).catch(() => []),
+    // Creator Tags: counts for everyone, maker access for the owner only.
+    creatorCounts(supabase, target).catch(() => ({ badge: 0, playlist: 0 })),
+    isSelf ? creatorAccess(supabase, target) : Promise.resolve({}),
   ])
   const invite = isSelf ? null : inviteOption(content, viewerQuest, districtId, player.card_show_district !== false)
 
@@ -182,6 +224,7 @@ export async function getAgentCard(supabase: SupabaseDB, content: GameContent, p
     favBadge: favMap.get(target) || null,
     relation: { reportedReasons, friend },
     invite,
+    creator: publicCreator(creatorN),
   })
   if (!isSelf && friend === 'friends' && signals.length) card.signals = signals
   if (isSelf) {
@@ -196,9 +239,79 @@ export async function getAgentCard(supabase: SupabaseDB, content: GameContent, p
       shareCharge: player.card_share_charge === true,
       unlocks,
       skins: skinChoices(unlocks || {}),
+      // Progress to the next star and the "add your first" nudge: owner only.
+      creator: ownCreator(creatorN, access),
     }
   }
   return { success: true, card }
+}
+
+/** The creations behind a Creator Tag, listed when the tag is tapped.
+ *  params.kind 'badge' | 'playlist'; params.cardKey, or params.self. Same
+ *  card rules as getAgentCard (card key only, retired / blocked → nothing);
+ *  progress to the next star only for the owner. */
+export async function getCreatorWorks(supabase: SupabaseDB, content: GameContent, params: any) {
+  const viewer = agentOf(params)
+  const kind = String(params?.kind || '')
+  if (!isCreatorKind(kind)) return fail('bad_kind')
+  const self = params.self === true
+  const key = self ? null : cleanCardKey(params.cardKey)
+  if (!self && !key) return fail('not_found')
+  const playerQ = supabase.from('rc_players').select('agent_no, codename, card_key')
+  const { data: player } = await (self ? playerQ.eq('agent_no', viewer) : playerQ.eq('card_key', key)).maybeSingle()
+  if (!player) return fail('not_found')
+  const target = player.agent_no as string
+  const isSelf = target === viewer
+  if (creatorHidden(target)) return fail('not_found')
+  if (!isSelf) {
+    const [gone, blocks] = await Promise.all([retired(supabase, target), blockRows(supabase, viewer, target).catch(() => null)])
+    if (gone) return fail('not_found')
+    if (!blocks || blocks.blockedMe || blocks.blockedByMe) return fail('not_available')
+  }
+
+  let count = 0
+  let works: any[] = []
+  let badges: number | null = null
+  if (kind === 'badge') {
+    const { data, error } = await supabase.from('rc_badge_art')
+      .select('id, template_id, storage_path, tpl:rc_badge_catalog!inner(name, active)')
+      .eq('uploaded_by', target).eq('active', true).eq('tpl.active', true)
+      .order('id', { ascending: false }).limit(1000)
+    if (error) return fail('unavailable')
+    const rows = data || []
+    count = rows.length
+    badges = new Set(rows.map((r: any) => r.template_id)).size
+    works = rows.slice(0, WORKS_LIMIT).map((r: any) => ({ url: artUrl(r.storage_path), badge: String(r.tpl?.name || '') }))
+  } else {
+    const [vault, lib] = await Promise.all([
+      supabase.from('generated_playlists').select('playlist_id, name, url, district_id, created_at')
+        .eq('agent_no', target).eq('source', 'shared').eq('status', 'active').order('created_at', { ascending: false }).limit(1000),
+      supabase.from('rc_lib_maker_playlists').select('platform, url, title, created_at')
+        .eq('agent_no', target).order('id', { ascending: false }).limit(1000),
+    ])
+    if (vault.error || lib.error) return fail('unavailable')
+    const vaultRows = vault.data || []
+    const libRows = lib.data || []
+    count = playlistCount(vaultRows, libRows)
+    // Saves by other agents, for the Vault playlists that can be listed.
+    const listedIds = vaultRows.slice(0, WORKS_LIMIT).map((r: any) => r.playlist_id).filter(Boolean)
+    const saves = new Map<string, number>()
+    if (listedIds.length) {
+      const { data: s } = await supabase.from('rc_playlist_saves').select('playlist_id, agent_no').in('playlist_id', listedIds)
+      for (const r of (s || []) as any[]) if (r.agent_no !== target) saves.set(r.playlist_id, (saves.get(r.playlist_id) || 0) + 1)
+    }
+    const district = (id: string | null) => {
+      const d: any = id ? content.districts.find((x: any) => x.id === id) : null
+      return d ? displayDistrictName(d) : null
+    }
+    works = mergePlaylists(
+      vaultRows.map((r: any) => ({ ...r, district: district(r.district_id), saves: saves.get(r.playlist_id) || 0 })),
+      libRows,
+    ).map(({ at: _at, ...p }: any) => p)
+  }
+  const out: any = { success: true, kind, codename: player.codename, cardKey: player.card_key, count, badges, works, creator: publicCreator({ [kind]: count }) }
+  if (isSelf) out.own = ownCreator({ [kind]: count }, await creatorAccess(supabase, target))?.[kind] || null
+  return out
 }
 
 /** Save the caller's own card: bio, favourite badge, style, district switch. */

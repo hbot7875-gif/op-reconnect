@@ -16,7 +16,7 @@ const fn = (name) => {
 }
 
 test('agent-facing card endpoints never return an agent number', () => {
-  for (const name of ['getAgentCard', 'saveAgentCard', 'inviteByCard', 'reportAgentCard', 'blockAgent', 'unblockAgent', 'listBlockedAgents']) {
+  for (const name of ['getAgentCard', 'getCreatorWorks', 'saveAgentCard', 'inviteByCard', 'reportAgentCard', 'blockAgent', 'unblockAgent', 'listBlockedAgents']) {
     const body = fn(name)
     for (const ret of body.match(/return \{[^\n]*/g) || []) {
       assert.doesNotMatch(ret, /agentNo|agent_no|target_no|blocked_no|reporter/, `${name}: ${ret}`)
@@ -27,7 +27,7 @@ test('agent-facing card endpoints never return an agent number', () => {
 })
 
 test('card actions take a card key, never an agent number, for the other agent', () => {
-  for (const name of ['getAgentCard', 'inviteByCard', 'reportAgentCard', 'blockAgent', 'unblockAgent']) {
+  for (const name of ['getAgentCard', 'getCreatorWorks', 'inviteByCard', 'reportAgentCard', 'blockAgent', 'unblockAgent']) {
     const body = fn(name)
     assert.match(body, /cleanCardKey\(params\.cardKey\)|targetByKey\(supabase, params\)/, name)
     assert.doesNotMatch(body, /params\.(targetAgentNo|inviteeAgentNo|otherAgentNo)/, name)
@@ -40,7 +40,7 @@ test('only the admin endpoints show agent numbers', () => {
   for (const name of ['adminCardReports', 'adminModerateCard']) {
     assert.match(index, new RegExp(`${name}[^\\n]*auth: 'admin'`), `${name} is admin-only`)
   }
-  for (const name of ['getAgentCard', 'saveAgentCard', 'inviteByCard', 'reportAgentCard', 'blockAgent', 'unblockAgent', 'listBlockedAgents']) {
+  for (const name of ['getAgentCard', 'getCreatorWorks', 'saveAgentCard', 'inviteByCard', 'reportAgentCard', 'blockAgent', 'unblockAgent', 'listBlockedAgents']) {
     assert.match(index, new RegExp(`${name}[^\\n]*auth: 'agent'`), `${name} needs a signed-in agent`)
   }
 })
@@ -97,4 +97,20 @@ test('quest lobbies and Find teammates act by card key; agent numbers are legacy
   assert.doesNotMatch(lobby, /data-seat-cancel="\$\{esc\(s\.agentNo/)
   const sd = readFileSync(new URL('../../../../js/screen-district.js', import.meta.url), 'utf8')
   assert.match(sd, /targetCardKey: p\.cardKey/)
+})
+
+test('Creator Tags: no agent number out, progress for the owner only, admin hidden', () => {
+  const works = fn('getCreatorWorks')
+  const out = works.match(/const out: any = \{[^\n]*/)[0]
+  assert.doesNotMatch(out, /agentNo|agent_no|uploaded_by|storage_path/)
+  assert.match(works, /if \(isSelf\) out\.own = /)
+  assert.match(works, /if \(creatorHidden\(target\)\) return fail\('not_found'\)/)
+  assert.match(works, /blocks\.blockedMe \|\| blocks\.blockedByMe/)
+  const get = fn('getAgentCard')
+  assert.match(get, /creator: publicCreator\(creatorN\)/)
+  assert.match(get, /isSelf \? creatorAccess\(supabase, target\) : Promise\.resolve\(\{\}\)/)
+  // ownCreator (progress + nudge) only inside the owner's `own` block.
+  const ownBlock = get.slice(get.indexOf('card.own = {'))
+  assert.match(ownBlock, /creator: ownCreator\(creatorN, access\)/)
+  assert.equal((get.match(/ownCreator\(/g) || []).length, 1)
 })

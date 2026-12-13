@@ -48,7 +48,7 @@ import { submitReconnectPuzzleAnswer } from './lib/reconnect-puzzle.ts'
 import { getLeaderboard } from './lib/leaderboard.ts'
 import { setEquippedBadge, getBadgeCollection, setAvatarCrop } from './lib/badge-profile.ts'
 import {
-  getAgentCard, saveAgentCard, reportAgentCard, inviteByCard, blockAgent, unblockAgent, listBlockedAgents,
+  getAgentCard, getCreatorWorks, saveAgentCard, reportAgentCard, inviteByCard, blockAgent, unblockAgent, listBlockedAgents,
   adminCardReports, adminModerateCard,
 } from './lib/agent-card.ts'
 import { getFriends, friendAction, sendFriendSignal, thankFriendSignals } from './lib/friends.ts'
@@ -253,6 +253,7 @@ const ROUTES: Record<string, Route> = {
   getBadgeCollection: { auth: 'agent', handler: (sb, p) => getBadgeCollection(sb, p) },
   // Agent Card (lib/agent-card.ts): loaded only when a card is opened.
   getAgentCard: { auth: 'agent', handler: async (sb, p) => getAgentCard(sb, await loadContent(sb), p) },
+  getCreatorWorks: { auth: 'agent', handler: async (sb, p) => getCreatorWorks(sb, await loadContent(sb), p) },
   saveAgentCard: { auth: 'agent', handler: async (sb, p) => saveAgentCard(sb, await loadContent(sb), p) },
   inviteByCard: { auth: 'agent', handler: async (sb, p) => inviteByCard(sb, await loadContent(sb), p) },
   reportAgentCard: { auth: 'agent', handler: (sb, p) => reportAgentCard(sb, p) },

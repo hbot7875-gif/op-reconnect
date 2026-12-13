@@ -192,7 +192,7 @@ export function liveStreak(live, now = Date.now()) {
  *  board:  the agent's cached Rankings row ({ xp, level, districtsOwned,
  *          equippedBadgeArtwork, social }) and its 1-based place
  *  district: { id, name, wardName } of the agent's active attempt or null */
-export function publicCardView({ player, board = null, place = null, levelName = '', district = null, favBadge = null, relation = {}, invite = null, now = Date.now() }) {
+export function publicCardView({ player, board = null, place = null, levelName = '', district = null, favBadge = null, relation = {}, invite = null, creator = null, now = Date.now() }) {
   const showDistrict = player.card_show_district !== false
   const live = player.card_live || null
   const pct = district && live && live.d === district.id && Number.isFinite(Number(live.p)) ? Number(live.p) : null
@@ -220,6 +220,8 @@ export function publicCardView({ player, board = null, place = null, levelName =
     relation: { blockedByMe: !!relation.blockedByMe, reportedReasons: (relation.reportedReasons || []).filter((r) => REPORT_REASONS.includes(r)),
       friend: ['none', 'sent', 'received', 'friends'].includes(relation.friend) ? relation.friend : 'none' },
     invite: invite || null,
+    // Creator Tags earned ({ badge?, playlist? } of { stars, count, gold }), or null.
+    creator: creator || null,
   }
 }
 

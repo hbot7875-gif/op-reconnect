@@ -23,6 +23,9 @@ import { friendAct, friendErrText, forgetFriends, confirmSignal, signalIcon, sig
 import {
   BIO_MAX, skinChoices, normalizeBio, bioProblem, BIO_PROBLEM_TEXT, REPORT_REASONS, cleanCardKey,
 } from '../supabase/functions/op-reconnect/lib/agent-card-rules.js'
+import {
+  CREATOR_KINDS, CREATOR_LABEL, CREATOR_SHORT, CREATOR_UNIT, unitText, nextStar,
+} from '../supabase/functions/op-reconnect/lib/creator-tags-rules.js'
 
 const MODE_LABEL = { exam: 'School/Exam', easy: 'Easy', steady: 'Easy+', medium: 'Medium', hard: 'Hard' }
 const ERRORS = {
@@ -102,6 +105,7 @@ export function agentCardHtml(card, { adjustable = false } = {}) {
       </div>
       ${fav?.artworkUrl ? `<figure class="ac-fav ac-r-${esc(fav.rarity || 'common')}" role="button" tabindex="0" title="${esc(fav.name || '')}" aria-label="Favourite Badge: ${esc(fav.name || '')}" aria-pressed="false" data-fav-name="${esc(fav.name || '')}"><img src="${esc(fav.artworkUrl)}" alt=""><figcaption>Favourite Badge</figcaption></figure>` : ''}
     </div>
+    ${creatorTagsHtml(card.creator)}
     ${social ? `<div class="ac-social">${social}</div>` : ''}
     ${card.bio ? `<p class="ac-bio">${esc(card.bio)}</p>` : ''}
     <dl class="ac-stats">
@@ -113,6 +117,90 @@ export function agentCardHtml(card, { adjustable = false } = {}) {
     ${now}
     ${statusPill(card) ? `<footer class="ac-foot">${statusPill(card)}</footer>` : ''}
   </article>`
+}
+
+/* ── Creator Tags ──────────────────────────────────────────────────────── */
+
+const CREATOR_ICON = { badge: 'palette', playlist: 'headphones' }
+const MAKER_PAGE = { badge: 'badge-admin.html', playlist: 'playlist-maker.html' }
+const starsText = (n) => '★'.repeat(Math.max(0, Math.min(5, n)))
+
+/** One compact line of earned tags under the name: full labels for one tag,
+ *  short ones ("Badge ★★★") when there are two, so the line never wraps.
+ *  Five stars turn the tag a subtle gold. Each tag opens its creations. */
+function creatorTagsHtml(creator) {
+  const tags = CREATOR_KINDS.filter((k) => creator?.[k]?.stars > 0)
+  if (!tags.length) return ''
+  const short = tags.length > 1
+  return `<div class="ac-tags">${tags.map((k) => {
+    const t = creator[k]
+    return `<button type="button" class="ac-tag is-${k}${t.gold ? ' is-gold' : ''}" data-creator="${k}"
+      aria-label="${esc(CREATOR_LABEL[k])}, ${t.stars} star${t.stars === 1 ? '' : 's'}, ${esc(unitText(k, t.count))}. Show creations">${rcIcon(CREATOR_ICON[k])}<span>${esc(short ? CREATOR_SHORT[k] : CREATOR_LABEL[k])}</span><b aria-hidden="true">${starsText(t.stars)}</b></button>`
+  }).join('')}</div>`
+}
+
+/** Owner only, under their own card: makers with access and nothing live
+ *  yet get a quiet pointer to where they can add their first. */
+function makerNudgeHtml(own) {
+  const lines = CREATOR_KINDS.filter((k) => own?.[k]?.canMake && !own[k].count).map((k) => (k === 'badge'
+    ? `You can make badges. <a href="${MAKER_PAGE.badge}">Add your first photo</a> to earn Badge Maker.`
+    : `You can add playlists. <a href="${MAKER_PAGE.playlist}">Add your first playlist</a> to earn Playlist Maker.`))
+  return lines.map((l) => `<p class="ac-own-note ac-maker-nudge">${rcIcon('zap')}<span>${l}</span></p>`).join('')
+}
+
+/** Taps on the tags open that agent's creations; back returns to the card. */
+function wireCreatorTags(root, card, back) {
+  for (const b of root.querySelectorAll('.ac-tag[data-creator]')) {
+    b.onclick = (e) => { e.stopPropagation(); openCreatorWorks(card, b.dataset.creator, back) }
+  }
+}
+
+export async function openCreatorWorks(card, kind, back = null) {
+  const sheet = sheetShell('ac-works')
+  sheet.setAttribute('aria-label', CREATOR_LABEL[kind] || 'Creations')
+  const body = sheet.querySelector('.ac-sheet-body')
+  body.innerHTML = `<div class="eyebrow">${esc(card.codename)}</div><div class="ac-loading" role="status">Loading creations…</div>`
+  showOverlay(sheet)
+  const res = await call('getCreatorWorks', card.self
+    ? { agentNo: getAgentNo(), self: true, kind }
+    : { agentNo: getAgentNo(), cardKey: card.cardKey, kind }).catch(() => null)
+  if (!sheet.isConnected) return
+  if (!res?.success) { body.innerHTML = `<div class="eyebrow">${esc(card.codename)}</div><p class="ac-note">${esc(res?.error === 'not_found' || res?.error === 'not_available' ? errText(res.error) : 'Couldn’t load these right now. Try again.')}</p>`; return }
+  body.innerHTML = creatorWorksHtml(res, { back: !!back })
+  const backBtn = body.querySelector('[data-back]')
+  if (backBtn) backBtn.onclick = () => back()
+}
+
+/** The sheet: tag + stars, count, owner-only progress, then the creations. */
+export function creatorWorksHtml(res, { back = false } = {}) {
+  const kind = res.kind
+  const tag = res.creator?.[kind] || null
+  const own = res.own || null
+  const sub = [unitText(kind, res.count || 0)]
+  if (kind === 'badge' && res.badges) sub.push(`on ${res.badges} badge${res.badges === 1 ? '' : 's'}`)
+  const next = own ? (own.next ?? nextStar(kind, res.count || 0)) : null
+  const progress = own
+    ? (next
+      ? `<div class="ac-wk-prog"><div class="ac-wk-prog-row"><span>${esc(`${next.toGo} more ${next.toGo === 1 ? CREATOR_UNIT[kind][0] : CREATOR_UNIT[kind][1]} to`)} <b>${starsText(next.stars)}</b></span><small>Only you see this</small></div><div class="ac-bar"><i style="width:${next.pct}%"></i></div></div>`
+      : `<div class="ac-wk-prog is-top"><div class="ac-wk-prog-row"><span>Top star reached</span><small>Only you see this</small></div></div>`)
+    : ''
+  const items = Array.isArray(res.works) ? res.works : []
+  const list = kind === 'badge'
+    ? `<ul class="ac-wk-grid">${items.map((w) => `<li><img src="${esc(w.url || '')}" alt="${esc(w.badge || 'Badge photo')}" loading="lazy" decoding="async"><span>${esc(w.badge || '')}</span></li>`).join('')}</ul>`
+    : `<ul class="ac-wk-list">${items.map((p) => {
+      const meta = [p.district || p.event || null, p.platform === 'apple' ? 'Apple Music' : null, p.saves ? `Saved by ${p.saves}` : null].filter(Boolean)
+      return `<li><span class="ac-wk-ico">${rcIcon('listMusic')}</span><span class="ac-wk-txt"><b>${esc(p.name || 'Playlist')}</b><small>${esc(meta.join(' · '))}</small></span><a class="ac-wk-open" href="${esc(p.url || '#')}" target="_blank" rel="noopener noreferrer">Open</a></li>`
+    }).join('')}</ul>`
+  const more = (res.count || 0) - items.length
+  return `<div class="eyebrow">${esc(res.codename || '')}</div>
+    <div class="ac-wk-head">
+      ${tag ? `<span class="ac-tag is-${kind}${tag.gold ? ' is-gold' : ''} is-static">${rcIcon(CREATOR_ICON[kind])}<span>${esc(CREATOR_LABEL[kind])}</span><b aria-hidden="true">${starsText(tag.stars)}</b></span>` : `<span class="ac-tag is-${kind} is-static">${rcIcon(CREATOR_ICON[kind])}<span>${esc(CREATOR_LABEL[kind])}</span></span>`}
+      <span class="ac-wk-sub">${esc(sub.join(' · '))}</span>
+    </div>
+    ${progress}
+    ${items.length ? list : `<p class="ac-note">Nothing live right now.</p>`}
+    ${more > 0 ? `<p class="ac-wk-more">+${more} more</p>` : ''}
+    ${back ? '<div class="ac-actions is-one"><button class="btn btn-ghost ac-act" type="button" data-back>Back to card</button></div>' : ''}`
 }
 
 /** A codename never breaks inside a word. Spaces may wrap it to a second
@@ -198,6 +286,7 @@ export function ownCardFromState(state, server = null) {
     social: server?.social || null,
     bio: c.bioHidden ? null : (c.bio || null),
     favBadge: server?.favBadge || null,
+    creator: server?.creator || null,
     skin: c.skin || 'holo',
     photo: p.equippedBadgeArtwork?.artworkUrl
       ? { artworkUrl: p.equippedBadgeArtwork.artworkUrl, artFrame: p.equippedBadgeArtwork.artFrame || null, crop: p.avatarCrop || null }
@@ -215,8 +304,10 @@ export function packAgentCard(state, { onAdjust } = {}) {
     const s = getState() || state
     wrap.innerHTML = `${agentCardHtml(ownCardFromState(s, ownCache), { adjustable: !!onAdjust })}
       ${s?.player?.card?.bioHidden ? `<p class="ac-own-note">${rcIcon('flag')}Your bio is hidden while the HT team reviews reports.</p>` : ''}
+      ${makerNudgeHtml(ownCache?.own?.creator)}
       <div class="ac-own-actions"><button class="ac-btn" type="button" data-ac-edit>${rcIcon('book')}Edit Card</button></div>`
     settle(wrap)
+    wireCreatorTags(wrap, ownCardFromState(s, ownCache), null)
     wrap.querySelector('[data-ac-edit]').onclick = () => openEditCard()
     const adj = wrap.querySelector('.ac-photo-adjust')
     if (adj) adj.onclick = (e) => { e.stopPropagation(); onAdjust?.() }
@@ -266,8 +357,9 @@ function paintOther(body, card) {
     return
   }
   if (card.self) {
-    body.innerHTML = `${agentCardHtml(card)}<div class="ac-actions is-one"><button class="btn btn-primary ac-act" type="button" data-edit>${rcIcon('book')}Edit Card</button></div>`
+    body.innerHTML = `${agentCardHtml(card)}${makerNudgeHtml(card.own?.creator)}<div class="ac-actions is-one"><button class="btn btn-primary ac-act" type="button" data-edit>${rcIcon('book')}Edit Card</button></div>`
     settle(body)
+    wireCreatorTags(body, card, () => openAgentCard(card.cardKey))
     body.querySelector('[data-edit]').onclick = () => openEditCard()
     return
   }
@@ -282,6 +374,7 @@ function paintOther(body, card) {
       <button type="button" data-block>${rcIcon('lock')}Block</button>
     </div>`
   settle(body)
+  wireCreatorTags(body, card, () => openAgentCard(card.cardKey))
   const inv = body.querySelector('[data-invite]')
   if (inv) {
     inv.onclick = async () => {
