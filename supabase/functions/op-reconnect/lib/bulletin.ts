@@ -24,6 +24,7 @@ import { throttle } from './auth.ts'
 import { inviteActivity, findMyMission, inviteReconnectMission } from './reconnect-missions.ts'
 import { missionLive, saveInviteFor } from './quest-invites.ts'
 import { createShareSnapshot } from './share-snapshots.ts'
+import { threadGuideMarks } from './guide.ts'
 import {
   KINDS, ASK_TOPICS, PLATFORMS, BODY_MAX, REPLY_MAX, NOTE_MAX, LINK_NAME_MAX, REPORT_REASONS, PAGE_SIZE, UUID_RE,
   cleanText, textProblem, parsePlaylistLink, askState, countState, shownPercent,
@@ -423,8 +424,14 @@ export async function getBulletinThread(supabase: SupabaseDB, content: GameConte
   if (error) return fail('thread_unavailable')
   if (!data) return fail('not_found')
   const replies: any[] = data.replies || []
-  const art = await artFor(supabase, [data.post?.who, ...replies.map((r) => r.who)])
   const p = data.post
+  const [art, marks] = await Promise.all([
+    artFor(supabase, [data.post?.who, ...replies.map((r) => r.who)]),
+    // HT Guide: a "Guide" chip on replies by Guides, "New agent" on questions
+    // from agents still on Home Base. Never fails the thread.
+    threadGuideMarks(supabase, p?.kind === 'ask' ? p?.who?.no || null : null, replies.map((r) => r.who?.no))
+      .catch(() => ({ guides: new Set<string>(), newAgent: false })),
+  ])
   return {
     success: true,
     post: {
@@ -435,11 +442,12 @@ export async function getBulletinThread(supabase: SupabaseDB, content: GameConte
       mine: p.mine === true, everReplied: p.everReplied === true,
       district: p.districtId ? { id: p.districtId, name: districtsOf(content).name(p.districtId) } : null,
       who: face(p.who, art),
+      newAgent: marks.newAgent === true,
     },
     replies: replies.map((r) => ({
       id: String(r.id), body: r.body || null,
       link: r.linkUrl ? { url: r.linkUrl, platform: r.linkPlatform, name: r.linkName || null } : null,
-      createdAt: r.createdAt, mine: r.mine === true, who: face(r.who, art),
+      createdAt: r.createdAt, mine: r.mine === true, who: face(r.who, art), guide: marks.guides.has(r.who?.no),
     })),
     myReplies: Number(data.myReplies) || 0,
   }

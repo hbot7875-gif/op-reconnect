@@ -54,20 +54,27 @@ function heartsSvg(k, n, t) {
     ${spark(n, t, 18.6, 11)}`
 }
 
-// Wings first (four soft teardrops), then the dress and head on top. Big,
-// simple shapes so the silhouette still reads at 16px.
+// A small fairy, front view: two pointed upper wings and two rounded lower
+// wings behind the shoulders, a bell dress, a big round head with a hair
+// cap and bun, and a tiny wand with a star in her right hand. Head, dress
+// and wand star are the shapes that still read at 16px.
 function fairySvg(k, n, t) {
   const g = `url(#cmpin-${k})`
-  const w = `fill="${g}" stroke="${t.rim}" stroke-width="${rimW(n) - 0.15}" stroke-linejoin="round"`
-  return `<path d="M11.2 10.6C8.2 5.2 2.6 4.6 2.4 8.4c-.2 3 4 4.6 8.8 3.6z" ${w}/>
-    <path d="M12.8 10.6c3-5.4 8.6-6 8.8-2.2.2 3-4 4.6-8.8 3.6z" ${w}/>
-    <path d="M11.2 12.6c-3.2.2-6.8 2.2-5.8 4.8.9 2.2 4.4-.2 6.2-3.6z" ${w}/>
-    <path d="M12.8 12.6c3.2.2 6.8 2.2 5.8 4.8-.9 2.2-4.4-.2-6.2-3.6z" ${w}/>
-    <path d="M5 7.6c.6-.9 1.6-1.3 2.6-1.1M19 7.6c-.6-.9-1.6-1.3-2.6-1.1" fill="none" stroke="#fff" stroke-opacity="${t.shine}" stroke-width="1" stroke-linecap="round"/>
-    <path d="M12 9.4c1.1 0 1.5.9 1.7 2.1l1.6 7.4c.2.8-.4 1.5-1.2 1.5H9.9c-.8 0-1.4-.7-1.2-1.5l1.6-7.4c.2-1.2.6-2.1 1.7-2.1z" fill="${t.dress}" stroke="${t.rim}" stroke-width="1"/>
-    <circle cx="12" cy="6.4" r="2.5" fill="#fbe4d4" stroke="${t.rim}" stroke-width="1"/>
-    <path d="M10.9 5.6c.3-.5.8-.8 1.4-.8" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width=".9" stroke-linecap="round"/>
-    ${spark(n, t, 19.6, 16.2)}`
+  const w = `fill="${g}" stroke="${t.rim}" stroke-width="${rimW(n) - 0.2}" stroke-linejoin="round"`
+  return `<path d="M9.4 11.4C6.4 10.8 2.6 8.6 2.1 5.6c-.15-.9.5-1.4 1.3-1.1 2.9 1 5.5 3.6 6.8 6.5z" ${w}/>
+    <path d="M11.6 11.4c3-.6 6.8-2.8 7.3-5.8.15-.9-.5-1.4-1.3-1.1-2.9 1-5.5 3.6-6.8 6.5z" ${w}/>
+    <path d="M9.5 12.6c-2.6.5-5.3 2.3-5 4.4.1.7.8 1 1.4.7 1.8-.9 3.2-2.7 3.9-4.6z" ${w}/>
+    <path d="M11.5 12.6c2.6.5 5.3 2.3 5 4.4-.1.7-.8 1-1.4.7-1.8-.9-3.2-2.7-3.9-4.6z" ${w}/>
+    <path d="M4.2 6.2c.9.3 1.9 1 2.7 1.8M16.8 6.2c-.9.3-1.9 1-2.7 1.8" fill="none" stroke="#fff" stroke-opacity="${t.shine}" stroke-width=".9" stroke-linecap="round"/>
+    <path d="M10.5 10c1.1 0 1.6.7 1.8 1.7l1.8 7.3c.2.9-.4 1.6-1.3 1.6H8.2c-.9 0-1.5-.7-1.3-1.6l1.8-7.3c.2-1 .7-1.7 1.8-1.7z" fill="${t.dress}" stroke="${t.rim}" stroke-width="1"/>
+    <path d="M12.3 11.6l3.1 1.5" stroke="${t.rim}" stroke-width="2.1" stroke-linecap="round"/>
+    <path d="M12.3 11.6l3.1 1.5" stroke="#fbe4d4" stroke-width="1" stroke-linecap="round"/>
+    <path d="M15.4 13.1l3.6-3.4" stroke="${t.rim}" stroke-width="1.1" stroke-linecap="round"/>
+    <path d="M20.2 6.3l.62 1.27 1.4.2-1.01.99.24 1.39-1.25-.66-1.25.66.24-1.39-1.01-.99 1.4-.2z" fill="#fff6d2" stroke="${t.rim}" stroke-width=".75" stroke-linejoin="round"/>
+    <circle cx="10.5" cy="6.4" r="3.45" fill="#fbe4d4" stroke="${t.rim}" stroke-width="1"/>
+    <path d="M7.1 6.3c0-2.2 1.5-3.4 3.4-3.4s3.4 1.2 3.4 3.4c-.9-1.1-2-1.6-3.4-1.6s-2.5.5-3.4 1.6z" fill="${t.rim}"/>
+    <circle cx="10.5" cy="2.3" r="1.15" fill="${t.rim}"/>
+`
 }
 
 const LABEL = { c: 'ARMY Connector', g: 'HT Guide' }

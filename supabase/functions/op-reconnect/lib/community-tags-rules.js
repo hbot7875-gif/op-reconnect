@@ -9,19 +9,29 @@
 //   • Agents choose which tags show: up to 4 on the Agent Card ("+N" for
 //     the rest), the first 2 as icons in Rankings. Default: highest stars.
 //   • No XP or currency; 3★ / 5★ open the Purple / Golden Connection themes.
+//
+// Phase 2 — HT Guide (owner, 2026-12-13): an assist counts when a Guide gave
+// meaningful help with Home Base (a Backup Pass finished or banked for the
+// agent, streams in their Home Base ReConnect team, or the reply they marked
+// as the Helpful answer on their Bulletin question) and the agent restored
+// Home Base within 14 days after. Any agent still on Home Base can be
+// helped, whatever their account age. One assist per agent per Guide, ever.
+// Guides earn with 5+ restored districts and a 30-day-old account (help
+// before launch counts for Guides who are eligible now). Stars 1/3/7/15/30.
+// "Happy to help" is an optional switch; earning needs no sign-up.
 
 import { STAR_THRESHOLDS, starsFor, nextStar, creatorHidden } from './creator-tags-rules.js'
 
 /** Every tag the system knows, in display order for ties. Phase 1 earns the
  *  first three; the others are reserved so card_tags never needs migrating. */
 export const ALL_TAGS = Object.freeze(['badge', 'playlist', 'connector', 'ambassador', 'guide', 'partner'])
-export const LIVE_TAGS = Object.freeze(['badge', 'playlist', 'connector'])
+export const LIVE_TAGS = Object.freeze(['badge', 'playlist', 'connector', 'guide'])
 export const CARD_TAGS_MAX = 4
 export const RANK_PINS_MAX = 2
 
 export const TAG_LABEL = Object.freeze({ badge: 'Badge Maker', playlist: 'Playlist Maker', connector: 'ARMY Connector', ambassador: 'HT Ambassador', guide: 'HT Guide', partner: 'HT Partner' })
 export const TAG_SHORT = Object.freeze({ badge: 'Badge', playlist: 'Playlist', connector: 'Connector', ambassador: 'Ambassador', guide: 'Guide', partner: 'Partner' })
-export const TAG_UNIT = Object.freeze({ badge: ['photo', 'photos'], playlist: ['playlist', 'playlists'], connector: ['ARMY connected', 'ARMYs connected'] })
+export const TAG_UNIT = Object.freeze({ badge: ['photo', 'photos'], playlist: ['playlist', 'playlists'], connector: ['ARMY connected', 'ARMYs connected'], guide: ['agent helped', 'agents helped'] })
 /** Rankings pin codes (short on the wire; the board goes to everyone). */
 export const PIN_CODE = Object.freeze({ badge: 'b', playlist: 'p', connector: 'c', ambassador: 'a', guide: 'g', partner: 'f' })
 
@@ -33,7 +43,7 @@ export function tagUnitText(kind, n) {
 /** Earned tags from a rc_community_tags row: { kind: { stars, count, gold } }. */
 export function tagsFromRow(row, agentNo = '') {
   if (!row || creatorHidden(agentNo || row.agent_no)) return {}
-  const counts = { badge: row.badge_n, playlist: row.playlist_n, connector: row.connector_q }
+  const counts = { badge: row.badge_n, playlist: row.playlist_n, connector: row.connector_q, guide: row.guide_n }
   const out = {}
   for (const kind of LIVE_TAGS) {
     const n = Math.max(0, Math.floor(Number(counts[kind]) || 0))
@@ -72,6 +82,26 @@ export function ownConnector(row) {
   const p = Math.max(0, Number(row?.connector_p) || 0)
   const f = Math.max(0, Number(row?.connector_f) || 0)
   return { qualified: q, pending: p, review: f, total: q + p + f, stars: starsFor('connector', q), next: nextStar('connector', q) }
+}
+
+/* ── HT Guide ──────────────────────────────────────────────────────── */
+
+export const GUIDE_MIN_RESTORED = 5
+export const GUIDE_MIN_DAYS = 30
+export const GUIDE_WINDOW_DAYS = 14
+export const GUIDE_KINDS = Object.freeze({ backup: 'Backup Pass', reconnect: 'ReConnect team', bulletin: 'Helpful answer' })
+
+/** Can this agent earn Guide assists now? */
+export function guideEligibility({ restored = 0, createdAt = null, now = Date.now() } = {}) {
+  const days = createdAt ? Math.floor((now - Date.parse(createdAt)) / 86_400_000) : 0
+  const r = Math.max(0, Number(restored) || 0)
+  return { ok: r >= GUIDE_MIN_RESTORED && days >= GUIDE_MIN_DAYS, restored: r, needRestored: GUIDE_MIN_RESTORED, days: Math.max(0, days), needDays: GUIDE_MIN_DAYS }
+}
+
+/** Owner-only Guide numbers + progress. */
+export function ownGuide(row) {
+  const n = Math.max(0, Number(row?.guide_n) || 0)
+  return { assists: n, stars: starsFor('guide', n), next: nextStar('guide', n) }
 }
 
 /* ── Referral codes ─────────────────────────────────────────────────── */

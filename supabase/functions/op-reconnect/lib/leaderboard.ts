@@ -47,7 +47,7 @@ async function computeLeaderboard(supabase: SupabaseDB, live = false) {
     supabase.from('rc_player_districts').select('agent_no').eq('status', 'restored').range(0, 9999),
     // Community Tags: the summary the Agent Card reads (kept current by
     // triggers), once per board rebuild for every agent, never per row.
-    supabase.from('rc_community_tags').select('agent_no, badge_n, playlist_n, connector_q').range(0, 9999),
+    supabase.from('rc_community_tags').select('agent_no, badge_n, playlist_n, connector_q, guide_n').range(0, 9999),
   ])
   // A failed tag read shows no pins rather than failing the board.
   const tagRows = new Map<string, any>((tagRes.error ? [] : tagRes.data || []).map((r: any) => [r.agent_no, r]))

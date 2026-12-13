@@ -12,11 +12,11 @@ import { rcIcon } from './reconnect-icons.js'
 import { tagPinSvg } from './community-pins.js'
 import { friendAct, friendErrText } from './friends.js'
 import {
-  TAG_LABEL, TAG_SHORT, PIN_CODE, CARD_TAGS_MAX, tagUnitText, chosenTags, refLink,
+  TAG_LABEL, TAG_SHORT, PIN_CODE, CARD_TAGS_MAX, tagUnitText, chosenTags, refLink, GUIDE_KINDS,
 } from '../supabase/functions/op-reconnect/lib/community-tags-rules.js'
 import { nextStar } from '../supabase/functions/op-reconnect/lib/creator-tags-rules.js'
 
-export const TAG_ICON = Object.freeze({ badge: 'palette', playlist: 'headphones', connector: 'heartHandshake' })
+export const TAG_ICON = Object.freeze({ badge: 'palette', playlist: 'headphones', connector: 'heartHandshake', guide: 'wand' })
 const starsText = (n) => '★'.repeat(Math.max(0, Math.min(5, n)))
 const CREATOR = ['badge', 'playlist']
 
@@ -51,6 +51,7 @@ export function wireTags(root, card, { back = null, openWorks, onTagsSaved } = {
       const k = b.dataset.tag
       if (CREATOR.includes(k)) return openWorks?.(card, k, back)
       if (k === 'connector' && card.self) return openConnector({ back })
+      if (k === 'guide' && card.self) return openGuide({ back })
       return openTagSheet(card, { back, openWorks, onTagsSaved })
     }
   }
@@ -62,6 +63,7 @@ const ABOUT = {
   badge: 'Badge photos they made that are live in HT.',
   playlist: 'Playlists they shared in the Vault or the LOVE IS BLIND? corner.',
   connector: 'ARMYs who joined with their code and restored Home Base.',
+  guide: 'Agents they helped who then restored Home Base.',
 }
 
 /** Every tag with stars and counts. The owner also sees progress and picks
@@ -77,7 +79,7 @@ export function openTagSheet(card, { back = null, openWorks, onTagsSaved } = {})
   const progressOf = (k) => {
     if (!own) return ''
     const n = tags[k]?.count || 0
-    const next = k === 'connector' ? own.connector?.next : (own.creator?.[k]?.next ?? nextStar(k, n))
+    const next = k === 'connector' ? own.connector?.next : k === 'guide' ? (own.guide?.next ?? nextStar(k, n)) : (own.creator?.[k]?.next ?? nextStar(k, n))
     return next ? `${next.toGo} more for ${starsText(next.stars)}` : 'Top star reached'
   }
   const paint = () => {
@@ -101,6 +103,7 @@ export function openTagSheet(card, { back = null, openWorks, onTagsSaved } = {})
         const k = b.dataset.open
         if (CREATOR.includes(k)) openWorks?.(card, k, () => openTagSheet(card, { back, openWorks, onTagsSaved }))
         else if (k === 'connector' && own) openConnector({ back: () => openTagSheet(card, { back, openWorks, onTagsSaved }) })
+        else if (k === 'guide' && own) openGuide({ back: () => openTagSheet(card, { back, openWorks, onTagsSaved }) })
       }
     }
     for (const b of body.querySelectorAll('[data-pick]')) {
@@ -200,4 +203,64 @@ export async function openConnector({ back = null, onShare } = {}) {
   }
   const bk = body.querySelector('[data-back]')
   if (bk) bk.onclick = () => back()
+}
+
+/* ── HT Guide sheet ───────────────────────────────────────────────────── */
+
+/** Pure: the Guide sheet body from getMyGuide (also used by the harness). */
+export function guideHtml(res) {
+  const g = res.guide || { assists: 0, stars: 0, next: null }
+  const e = res.eligibility || { ok: false, restored: 0, needRestored: 5, days: 0, needDays: 30 }
+  const next = g.next
+  const list = res.helped || []
+  return `<div class="eyebrow">HT Guide</div>
+    <div class="cn-head">${tagPinSvg('g', Math.max(1, g.stars), g.stars ? 'cn-pin' : 'cn-pin is-muted')}
+      <span><b class="cn-title">HT Guide ${starsText(g.stars)}</b><small>Help a new agent with <b>Home Base</b>. It counts when they restore it within 14 days.</small></span></div>
+    ${e.ok ? '' : `<p class="cn-review gd-wait">You can earn Guide stars with ${e.needRestored} restored districts and ${e.needDays} days in HT. You have ${Math.min(e.restored, e.needRestored)}/${e.needRestored} and ${Math.min(e.days, e.needDays)}/${e.needDays} days.</p>`}
+    <div class="cn-kpis gd-kpis"><div><b>${g.assists}</b><small>Agents helped</small></div><div><b>${next ? next.need : '—'}</b><small>${next ? `For ${starsText(next.stars)}` : 'Top star'}</small></div></div>
+    <div class="cn-prog">${next
+      ? `<div class="cn-prog-row"><span>Next ${starsText(next.stars)}</span><b>${g.assists} / ${next.need}</b></div><div class="ac-bar"><i style="width:${next.pct}%"></i></div>`
+      : '<div class="cn-prog-row"><span>Top star reached</span></div>'}</div>
+    <button type="button" class="gd-switch${res.optin ? ' is-on' : ''}" role="switch" aria-checked="${res.optin ? 'true' : 'false'}" data-optin>
+      <span><b>I’m happy to help</b><small>New agents’ questions show in your Helping Zone. Optional.</small></span><i aria-hidden="true"></i></button>
+    <div class="gd-counts"><b>What counts</b>
+      <ul><li>Finishing or banking a Backup Pass for their Home Base</li><li>Streaming in their Home Base ReConnect team</li><li>Your reply marked <i>Helpful answer</i> on their question</li></ul>
+      <small>Once per agent. Replies alone or just joining a team don’t count.</small></div>
+    ${list.length ? `<ul class="cn-list">${list.map((r) => {
+      const when = r.creditedAt ? new Date(r.creditedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : ''
+      return `<li><button type="button" class="cn-who" data-card="${esc(r.cardKey)}"><b>${esc(r.codename)}</b><small>${esc(GUIDE_KINDS[r.kind] || '')} · ${esc(when)}</small></button>
+        <span class="cn-state is-ok">Home Base ✓</span></li>`
+    }).join('')}</ul>` : '<p class="cn-empty">No agents yet. Help someone on Home Base and they’ll show up here.</p>'}
+    <p class="cn-only">Only you see this list.</p>`
+}
+
+export async function openGuide({ back = null } = {}) {
+  const sheet = el('div', 'sheet ac-sheet cn-sheet gd-sheet')
+  sheet.setAttribute('aria-label', 'HT Guide')
+  sheet.innerHTML = '<div class="ac-sheet-body"><div class="ac-loading" role="status">Loading…</div></div>'
+  const body = sheet.querySelector('.ac-sheet-body')
+  showOverlay(sheet)
+  const res = await call('getMyGuide', { agentNo: getAgentNo() }).catch(() => null)
+  if (!sheet.isConnected) return
+  if (!res?.success) { body.innerHTML = '<p class="ac-note">Couldn’t open this right now. Try again.</p>'; return }
+  body.innerHTML = guideHtml(res) + `<div class="ac-actions is-one"><button class="btn btn-ghost ac-act" type="button" data-back>${back ? 'Back' : 'Close'}</button></div>`
+  wireGuideSwitch(body, res)
+  body.querySelector('[data-back]').onclick = () => (back ? back() : hideOverlay())
+}
+
+/** The optional switch: one write when tapped. */
+export function wireGuideSwitch(root, res) {
+  const sw = root.querySelector('[data-optin]')
+  if (!sw) return
+  sw.onclick = async () => {
+    const on = !res.optin
+    sw.disabled = true
+    const r = await call('setGuideOptin', { agentNo: getAgentNo(), on }).catch(() => null)
+    sw.disabled = false
+    if (!r?.success) { toast('Couldn’t save right now. Try again.'); return }
+    res.optin = on
+    sw.classList.toggle('is-on', on)
+    sw.setAttribute('aria-checked', String(on))
+    toast(on ? 'Thanks! New agents’ questions will show in your Helping Zone.' : 'Turned off')
+  }
 }

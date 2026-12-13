@@ -17,7 +17,7 @@ const STANDIN = `
   create role anon; create role authenticated; create role service_role;
   create table rc_agents (agent_no text primary key, email text, handle text, x_handle text, lb_username text,
     statsfm_username text, musicat_public_id text, retired_at timestamptz);
-  create table rc_players (agent_no text primary key references rc_agents, codename text, card_key uuid default gen_random_uuid());
+  create table rc_players (agent_no text primary key references rc_agents, codename text, card_key uuid default gen_random_uuid(), card_skin text);
   create table rc_badge_catalog (id text primary key, active boolean default true);
   create table rc_badge_art (id bigserial primary key, template_id text references rc_badge_catalog, uploaded_by text, active boolean default true);
   create table generated_playlists (playlist_id text primary key, agent_no text, source text, status text default 'active');

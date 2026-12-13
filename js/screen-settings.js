@@ -309,6 +309,13 @@ function paintSections(body, state) {
       body: 'Questions and talk with other agents.',
       href: COMMUNITY_LINKS.discussion,
     },
+    // HT Guide (Community Tags Phase 2): optional, opens the Guide sheet
+    // with the "happy to help" switch. No read until it's opened.
+    {
+      icon: 'wand', name: 'HT Guide', value: '',
+      body: 'Help new agents on Home Base. Optional.',
+      onClick: () => import('./agent-card-tags.js').then((m) => m.openGuide()),
+    },
   ]))
 
   // War of Cards' closed test. The server refuses everyone else (run-ami.ts:

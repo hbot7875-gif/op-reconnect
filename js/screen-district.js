@@ -27,6 +27,7 @@ import { trackEngagementOnce } from './engagement.js'
 import { reconnectPlayerNext, sharedTracksPitch, questRuleNotes, eraCardsPitch, playlistLinkName } from './reconnect-player-ui.js'
 import { eraCardsRoster } from './reconnect-era-roster.js'
 import { rcIcon } from './reconnect-icons.js'
+import { homeBaseGuideCard } from './home-base-guide.js'
 import { contributionsSection } from './district-contributions.js'
 import { lobbySeats, lobbySeatsHtml, spotsLeftLabel, seatNeeds, seatNeedsPhrase, newlyJoined, milestoneState, MILESTONES,
   noteMissionOpen, celebrateOnce, QUICK_REPLIES, asBottomSheet } from './reconnect-lobby.js'
@@ -185,6 +186,9 @@ export function renderDistrictScreen(container, state, wardId, districtId) {
       : null
     const vaultBox = districtVaultCard(districtId, districtDisplayName(mapD))
     renderBoard(board, d, { reconnectBox, vaultBox })
+    // HT Guide: the new-agent checklist on Home Base, above the mission.
+    const hbg = homeBaseGuideCard(d)
+    if (hbg) (reconnectBox?.isConnected ? reconnectBox.before(hbg) : board.prepend(hbg))
     if (d.reconnect?.done) maybeCelebrateQuest(d)
     // A team this agent joined as a recruit somewhere else: the way back to it.
     // Above this district's own missions, not among them: helping a team

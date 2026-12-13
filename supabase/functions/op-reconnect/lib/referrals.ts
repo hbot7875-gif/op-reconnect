@@ -12,13 +12,13 @@
 // direction hide an invitee from the inviter's list.
 import type { SupabaseDB } from './config.ts'
 import {
-  cleanAnyCode, cleanCardTags, newRefCode, refLink, referralState, ownConnector, tagsFromRow, chosenTags, LIB_CODE_RE,
+  cleanAnyCode, cleanCardTags, newRefCode, refLink, referralState, ownConnector, ownGuide, tagsFromRow, chosenTags, LIB_CODE_RE,
 } from './community-tags-rules.js'
 import { creatorHidden } from './creator-tags-rules.js'
 
 const agentOf = (p: any) => String(p?.agentNo || '').trim().toUpperCase()
 const fail = (error: string) => ({ success: false, error })
-export const TAG_COLS = 'agent_no, badge_n, playlist_n, connector_q, connector_p, connector_f'
+export const TAG_COLS = 'agent_no, badge_n, playlist_n, connector_q, connector_p, connector_f, guide_n'
 
 /** One agent's tag summary row (null when they have nothing to count). */
 export async function tagRow(supabase: SupabaseDB, agentNo: string) {
@@ -141,7 +141,7 @@ export async function getMyTags(supabase: SupabaseDB, params: any) {
     supabase.from('rc_players').select('card_tags').eq('agent_no', me).maybeSingle(),
   ])
   const tags = tagsFromRow(row, me)
-  return { success: true, tags, shown: chosenTags(tags, pl.data?.card_tags ?? null), cardTags: pl.data?.card_tags ?? null, connector: ownConnector(row) }
+  return { success: true, tags, shown: chosenTags(tags, pl.data?.card_tags ?? null), cardTags: pl.data?.card_tags ?? null, connector: ownConnector(row), guide: ownGuide(row) }
 }
 
 /* ── Admin: flagged referrals ─────────────────────────────────────────── */

@@ -24,7 +24,8 @@ import { socialLineHtml } from './social-line.js'
 import { el, esc, toast, showOverlay, hideOverlay, getState } from './state.js'
 import { call } from './api.js'
 import { getAgentNo } from './session.js'
-import { goDistrict } from './router.js'
+import { goDistrict, goBulletin } from './router.js'
+import { ASK_TOPICS } from '../supabase/functions/op-reconnect/lib/bulletin-rules.js'
 import { openBackupPassFlow, markBackupHelpSeen, openAskFriends } from './backup-pass.js'
 
 const JOIN_ERRORS = {
@@ -333,6 +334,47 @@ function requestsBlock(requests, busy, api) {
   return box
 }
 
+/* ── HT Guide ──────────────────────────────────────────────────────────── */
+
+/** Agents still on Home Base: a way to ask a Guide (a Bulletin question). */
+function askGuideBlock(api) {
+  const box = el('div', 'hz-block hz-guide-ask')
+  box.innerHTML = `<div class="hz-ga-txt"><b>Need help with Home Base?</b><small>Ask a Guide. They’ve restored districts before and offered to help.</small></div>`
+  const b = el('button', 'btn-mini hz-help', 'Ask a Guide')
+  b.type = 'button'
+  b.onclick = () => api.askGuide()
+  box.appendChild(b)
+  return box
+}
+
+/** Guides who switched on "happy to help": new agents asking or looking
+ *  for a Home Base team. Tapping opens the post on the Bulletin. */
+function guideListBlock(guide, api) {
+  const asks = guide.asks || []
+  const box = el('div', 'hz-block hz-list hz-guide-list')
+  box.appendChild(sectionRow('New agents asking for help', asks.length ? String(asks.length) : ''))
+  if (!asks.length) {
+    box.appendChild(el('div', 'hz-quiet', 'No new agents are asking right now. Thanks for being here.'))
+    return box
+  }
+  const rows = el('div', 'hz-reqs')
+  for (const a of asks) {
+    const row = el('div', 'hz-req hz-ga-row')
+    const what = a.kind === 'team' ? 'Looking for a Home Base team' : (ASK_TOPICS[a.topic] || 'Question')
+    row.innerHTML = `<div class="hz-req-main"><span class="hz-req-who">${esc(a.codename)} <span class="hz-new">New agent</span></span>
+      <span class="hz-req-song">${esc(what)}</span>
+      ${a.body ? `<span class="hz-req-meta hz-ga-body">${esc(a.body)}</span>` : ''}
+      <span class="hz-req-meta">${a.replies ? `${a.replies} repl${a.replies === 1 ? 'y' : 'ies'}` : 'No replies yet'}</span></div>`
+    const b = el('button', 'btn-mini hz-help', a.kind === 'team' ? 'View ↗' : 'Help ↗')
+    b.type = 'button'
+    b.onclick = () => api.openPost(a)
+    row.appendChild(b)
+    rows.appendChild(row)
+  }
+  box.appendChild(rows)
+  return box
+}
+
 /* ── the Zone ──────────────────────────────────────────────────────────── */
 
 /** Builds the whole sheet from one payload. Pure apart from `api`, so the
@@ -347,6 +389,8 @@ export function helpingZoneSheet(data, api) {
   )
 
   const body = el('div', 'hz-body')
+  if (data.askGuide && api.askGuide) body.appendChild(askGuideBlock(api))
+  if (data.guide?.optin && api.openPost) body.appendChild(guideListBlock(data.guide, api))
   if (data.asHelper) body.appendChild(helpingBlock(data.asHelper, api))
   body.appendChild(data.asOwner ? ownPassBlock(data.asOwner, api) : passesBlock(data.backupPasses || 0, api))
   body.appendChild(requestsBlock(data.openRequests || [], !!data.asHelper, api))
@@ -365,6 +409,8 @@ export async function openHelpingZone() {
   const api = {
     call, toast, hide: hideOverlay, show: showOverlay, state: getState, goDistrict,
     agentNo: getAgentNo, openPass: openBackupPassFlow, reload: openHelpingZone,
+    askGuide: () => import('./screen-bulletin.js').then((m) => m.openAskGuide()),
+    openPost: (a) => { hideOverlay(); goBulletin(null, a.kind === 'team' ? 'team' : 'ask', a.id) },
   }
 
   const loading = el('div', 'sheet hz-sheet')
@@ -397,6 +443,6 @@ export function helpingZonePreview(data, api = {}) {
   return helpingZoneSheet(data, {
     call: async () => ({ success: false }), toast: noop, hide: noop, show: noop,
     state: () => ({}), goDistrict: noop, agentNo: () => 'AGENT000',
-    openPass: noop, reload: noop, ...api,
+    openPass: noop, reload: noop, askGuide: noop, openPost: noop, ...api,
   })
 }
