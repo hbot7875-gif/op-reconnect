@@ -95,3 +95,10 @@ test('friendView help flag: friend has an open request, viewer not already helpi
   assert.equal(friendView({ ...row, x: {} }).help, false)
   assert.equal('no' in friendView(row), false, 'no agent number on the wire')
 })
+
+test('Backup Pass: picking a goal only selects it; the pass is spent on Open', () => {
+  const bp = src('../../../../js/backup-pass.js')
+  assert.match(bp, /row\.onclick = \(\) => showOverlay\(confirmGoalSheet\(item, district, g\)\)/)
+  assert.match(bp, /function confirmGoalSheet[\s\S]{0,900}Open Backup Pass[\s\S]{0,300}confirmOpen\(item, district, goal\)/)
+  assert.doesNotMatch(bp, /row\.onclick = \(\) => confirmOpen/)
+})

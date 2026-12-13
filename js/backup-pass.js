@@ -76,7 +76,7 @@ function goalPicker(item, district) {
         <span class="bg-label">${g.kind === 'album' ? '💿' : '🎵'} ${esc(g.label)}</span>
         <span class="bg-progress muted">${g.progress}/${g.target}</span>
       `
-      row.onclick = () => confirmOpen(item, district, g)
+      row.onclick = () => showOverlay(confirmGoalSheet(item, district, g))
       list.appendChild(row)
     }
     sheet.appendChild(list)
@@ -85,6 +85,27 @@ function goalPicker(item, district) {
   const close = el('button', 'btn btn-ghost', 'Close')
   close.onclick = hideOverlay
   sheet.appendChild(close)
+  return sheet
+}
+
+// Picking a goal only selects it: the pass is spent on Open, here.
+function confirmGoalSheet(item, district, goal) {
+  const sheet = el('div', 'sheet backup-sheet')
+  sheet.append(el('div', 'eyebrow', 'BACKUP PASS'), el('h3', '', 'Open this goal to a helper?'),
+    el('p', 'muted', `${goal.kind === 'album' ? '💿' : '🎵'} ${esc(goal.label)} · ${goal.progress}/${goal.target}`),
+    el('p', 'muted', 'This uses 1 Backup Pass. If you finish the goal solo first, it just cancels, no loss.'))
+  const open = el('button', 'btn btn-primary', 'Open Backup Pass')
+  open.type = 'button'
+  open.onclick = async () => {
+    open.disabled = true
+    open.textContent = 'Opening…'
+    await confirmOpen(item, district, goal)
+    if (open.isConnected) hideOverlay() // not opened (the toast says why)
+  }
+  const back = el('button', 'btn btn-ghost', 'Back')
+  back.type = 'button'
+  back.onclick = () => showOverlay(goalPicker(item, district))
+  sheet.append(open, back)
   return sheet
 }
 
