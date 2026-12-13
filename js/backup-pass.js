@@ -12,14 +12,14 @@ import { openFriendPicker, inviteErr } from './friends.js'
 /* Friends Phase 3: "Ask a friend". The request stays the normal public one
    (anyone can still join, first come); this only sends up to 3 friends a
    personal note with the goal, what's left and the deadline. */
-export function openAskFriends() {
+export function openAskFriends(preloaded = null) {
   openFriendPicker({
     eyebrow: 'Backup Pass', title: 'Ask a friend',
     note: 'Your Backup Pass stays open to every agent. Friends you ask also get a personal note with your goal, what’s left and the deadline. The first agent to join helps.',
     actionLabel: 'Ask', sentLabel: 'Asked',
     stateLabel: { goal: 'Asked this week', busy: 'Helping someone' },
     limitNote: (left) => (left > 0 ? `You can ask ${left} more friend${left === 1 ? '' : 's'} for this Backup Pass.` : 'You’ve asked 3 friends for this Backup Pass.'),
-    load: () => call('backupAskFriends', { agentNo: getAgentNo() }),
+    load: () => (preloaded ? Promise.resolve(preloaded) : call('backupAskFriends', { agentNo: getAgentNo() })),
     send: (cardKey) => call('backupAskFriend', { agentNo: getAgentNo(), cardKey }),
     errText: inviteErr,
   })

@@ -13,6 +13,7 @@ const mig = (f) => readFileSync(new URL(`../../../migrations/${f}`, import.meta.
 const P1 = mig('20261213120000_rc_friends_phase1.sql')
 const P2 = mig('20261214120000_rc_friend_signals.sql')
 const P3 = mig('20261215120000_rc_friends_phase3.sql')
+const P4 = mig('20261217120000_rc_friends_help.sql')
 const mod = process.env.PGLITE_MODULE
 const skip = mod ? false : 'PGLITE_MODULE not set'
 
@@ -49,7 +50,7 @@ async function setup(n = 7) {
   await db.exec(STANDIN)
   for (let i = 1; i <= n; i++) await db.query('insert into rc_players (agent_no, codename) values ($1, $2)', [`A${i}`, `Agent ${i}`])
   for (let i = 2; i <= n; i++) await db.query("insert into rc_friends values ('A1', $1), ($1, 'A1')", [`A${i}`])
-  await db.exec(P1); await db.exec(P2); await db.exec(P3); await db.exec(P3)
+  await db.exec(P1); await db.exec(P2); await db.exec(P3); await db.exec(P3); await db.exec(P4)
   return db
 }
 const val = async (db, sql, args) => Object.values((await db.query(sql, args)).rows[0] || {})[0]
@@ -178,3 +179,20 @@ test('daily cap is shared with Phase 2; invites cannot be thanked; ACL', { skip 
     assert.equal(await val(db, "select has_function_privilege('service_role', $1, 'execute') r", [fn]), true)
   }
 })
+
+test('Help on a friend row: bk only while their request is open to anyone', { skip }, async () => {
+  const db = await setup()
+  const bk = async () => (await val(db, "select rc_friend_extra('A2', 'A1', false, true, 0, true, true) r"))?.bk ?? null
+  assert.equal(await bk(), null)
+  const rq = await openReq(db)
+  assert.equal(await bk(), true)
+  await db.query("update rc_backup_requests set status = 'joined', helper_agent_no = 'A3' where id = $1::uuid", [rq])
+  assert.equal(await bk(), null, 'someone joined')
+  await db.query("update rc_backup_requests set status = 'open', helper_agent_no = null, expires_at = now() - interval '1 minute' where id = $1::uuid", [rq])
+  assert.equal(await bk(), null, 'expired')
+  // Everything else rc_friend_extra returned is unchanged, and it stays service-role only.
+  const x = await val(db, "select rc_friend_extra('A2', 'A1', false, true, 0, true, true) r")
+  for (const k of ['nr', 'rs', 'sent', 'refs', 'rem']) assert.ok(k in x || x[k] === undefined)
+  assert.equal(await val(db, "select has_function_privilege('anon', 'rc_friend_extra(text,text,boolean,boolean,integer,boolean,boolean)', 'execute')"), false)
+})
+

@@ -52,7 +52,7 @@ import {
   adminCardReports, adminModerateCard,
 } from './lib/agent-card.ts'
 import { getFriends, friendAction, sendFriendSignal, thankFriendSignals } from './lib/friends.ts'
-import { wocInviteFriends, wocInviteFriend, backupAskFriends, backupAskFriend, backupAskStatus } from './lib/friends-invites.ts'
+import { wocInviteFriends, wocInviteFriend, backupAskFriends, backupAskFriend, backupAskStatus, friendBackupDetail } from './lib/friends-invites.ts'
 import {
   getBulletin, getBulletinCompose, postBulletin, editBulletinPost, removeBulletinPost, bulletinInterest, getBulletinInterest,
   getBulletinThread, replyBulletin, removeBulletinReply, resolveBulletinPost, reportBulletin, resumeBulletinDelivery,
@@ -271,6 +271,7 @@ const ROUTES: Record<string, Route> = {
   backupAskFriends: { auth: 'agent', handler: (sb, p) => backupAskFriends(sb, p) },
   backupAskFriend: { auth: 'agent', handler: async (sb, p) => backupAskFriend(sb, await loadContent(sb), p) },
   backupAskStatus: { auth: 'agent', handler: (sb, p) => backupAskStatus(sb, p) },
+  friendBackupDetail: { auth: 'agent', handler: async (sb, p) => friendBackupDetail(sb, await loadContent(sb), p) },
   // City Bulletin (lib/bulletin.ts): loaded only when the Bulletin is open.
   getBulletin: { auth: 'agent', handler: async (sb, p) => getBulletin(sb, await loadContent(sb), p) },
   getBulletinCompose: { auth: 'agent', handler: async (sb, p) => getBulletinCompose(sb, await loadContent(sb), p) },

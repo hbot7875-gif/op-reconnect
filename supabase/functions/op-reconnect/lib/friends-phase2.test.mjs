@@ -70,7 +70,7 @@ test('client: one button per row after Invite, bell wording and grouping', async
     'is cheering you on! You’ve got this!', 'congratulates you on restoring', 'sent you a 💜', 'are cheering you on!']) {
     assert.ok(src.includes(s), s)
   }
-  assert.match(src, /canInvite\(f\) \? null : signalPick\(f\)/)
+  assert.match(src, /canInvite\(f\) \|\| help \? null : signalPick\(f\)/)
   assert.ok(!/agentNo:\s*f\./.test(src), 'rows never send agent numbers')
   const hud = readFileSync(new URL('../../../../js/ui-hud.js', import.meta.url), 'utf8')
   assert.match(hud, /friendSignalCards\(state\)\.length/, 'counted on the bell')

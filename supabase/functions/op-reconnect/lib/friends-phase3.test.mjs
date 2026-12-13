@@ -67,3 +67,31 @@ test('Backup Pass card: still-to-go and deadline made current when the bell open
   const hud = src('../../../../js/ui-hud.js')
   assert.match(hud, /call\('backupAskStatus'[\s\S]{0,500}data-togo[\s\S]{0,200}endsLine\(a\.e\)/)
 })
+
+test('Pack → Friends shortcuts reuse the existing flows; Help on a row joins normally', async () => {
+  const fr = src('../../../../js/friends.js')
+  assert.match(fr, /\$\{strip\}\$\{SHORTCUTS\}<div class="frd-list">/, 'shortcuts sit right under the quest strip')
+  assert.match(fr, /data-short="woc"[\s\S]{0,200}War of Cards[\s\S]{0,60}Play with friends/)
+  assert.match(fr, /data-short="backup"[\s\S]{0,200}Backup Pass[\s\S]{0,60}Ask friends for help/)
+  // War of Cards: reuse the seated room, else the normal create, then the picker.
+  assert.match(fr, /async function wocShortcut[\s\S]{0,1600}call\('wocInviteFriends'[\s\S]{0,600}no_room[\s\S]{0,700}call\('runAmiCreateRoom'/)
+  // Backup Pass: open request reused; else the normal open flow with an unused pass.
+  assert.match(fr, /async function backupShortcut[\s\S]{0,600}call\('backupAskFriends'[\s\S]{0,120}openAskFriends\(res\)[\s\S]{0,400}openBackupPassFlow\(item\)/)
+  // Help: the normal join only, never a new claim path.
+  assert.match(fr, /async function openFriendHelp[\s\S]{0,2000}call\('joinBackupRequest'/)
+  assert.doesNotMatch(fr, /setInterval|setTimeout\([^)]*call\(/, 'no polling')
+  const rules = src('./friends-rules.js')
+  assert.match(rules, /help: x\?\.bk === true && !viewerHelping/)
+  const inv = src('./friends-invites.ts')
+  assert.match(inv, /export async function friendBackupDetail[\s\S]{0,700}from\('rc_friends'\)[\s\S]{0,200}fail\('not_friends'\)/)
+  assert.match(src('../index.ts'), /friendBackupDetail: \{ auth: 'agent'/)
+})
+
+test('friendView help flag: friend has an open request, viewer not already helping', async () => {
+  const { friendView } = await import('./friends-rules.js')
+  const row = { no: 'A2', codename: 'Two', cardKey: 'k2', x: { bk: true } }
+  assert.equal(friendView(row).help, true)
+  assert.equal(friendView(row, { viewerHelping: true }).help, false)
+  assert.equal(friendView({ ...row, x: {} }).help, false)
+  assert.equal('no' in friendView(row), false, 'no agent number on the wire')
+})

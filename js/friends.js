@@ -16,6 +16,7 @@ import { photoOnly, photoOnlyCached } from './badge-photo-only.js'
 import { goDistrict, goResources, goBulletin, goRunAmi } from './router.js'
 import { wantInviteDrawer } from './invite-intent.js'
 import { inviteErrText } from './agent-card.js'
+import { openAskFriends, openBackupPassFlow } from './backup-pass.js'
 
 /* ── Shared: actions, errors, the poll's counts ────────────────────────── */
 
@@ -167,14 +168,15 @@ export function endsLine(iso) {
 
 /** A sheet listing friends from load(); each ready row has a text button
  *  (Invite / Ask). send(cardKey) returns the server's answer. */
-export function openFriendPicker({ eyebrow, title, note, actionLabel, sentLabel, stateLabel = {}, load, send, errText, limitNote = null }) {
+export function openFriendPicker({ eyebrow, title, note, actionLabel, sentLabel, stateLabel = {}, load, send, errText, limitNote = null, extra = null }) {
   const sheet = el('div', 'sheet ac-sheet frd-pick')
   sheet.setAttribute('aria-label', title)
   sheet.innerHTML = `<div class="ac-sheet-body"><div class="eyebrow">${esc(eyebrow)}</div><h3 class="frd-pick-title">${esc(title)}</h3>
     <p class="ac-note">${esc(note)}</p><p class="frd-pick-limit" hidden></p>
     <div class="frd-list frd-pick-list" aria-busy="true"><div class="frd-skel"></div><div class="frd-skel"></div></div>
-    <div class="ac-actions is-one"><button class="btn btn-ghost ac-act" type="button" data-close>Done</button></div></div>`
+    <div class="ac-actions${extra ? '' : ' is-one'}"><button class="btn btn-ghost ac-act" type="button" data-close>Done</button>${extra ? `<button class="btn btn-primary ac-act" type="button" data-extra>${esc(extra.label)}</button>` : ''}</div></div>`
   sheet.querySelector('[data-close]').onclick = hideOverlay
+  if (extra) sheet.querySelector('[data-extra]').onclick = () => { hideOverlay(); extra.onClick() }
   const list = sheet.querySelector('.frd-pick-list')
   const limit = sheet.querySelector('.frd-pick-limit')
   let left = null
@@ -230,6 +232,10 @@ export const INVITE_ERR = {
   not_friends: 'You’re not friends any more.',
 }
 export const inviteErr = (code) => INVITE_ERR[code] || 'Something went wrong. Try again.'
+const JOIN_ERR = {
+  not_open: 'Another agent is already helping with this one.', expired: 'This Backup Pass has ended.', not_found: 'This Backup Pass isn’t available any more.',
+  already_helping_elsewhere: 'You’re already helping another agent.', already_paired_this_goal: 'You’ve already helped them with this goal.',
+}
 /** 💜 Thanks for a bell card's signals. */
 export async function thankFriends(ids) {
   return call('thankFriendSignals', { agentNo: getAgentNo(), ids }).catch(() => null)
@@ -426,9 +432,11 @@ export function confirmSignal({ cardKey, codename, kind, districtName = null }, 
 }
 
 function friendRow(f) {
-  const sig = canInvite(f) ? null : signalPick(f)
+  const help = !canInvite(f) && f.help
+  const sig = canInvite(f) || help ? null : signalPick(f)
   const act = canInvite(f)
     ? `<button type="button" class="rl-act is-invite" data-inv="${esc(f.cardKey)}" aria-label="Invite ${esc(f.codename)}">${rcIcon('handshake')}<span>Invite</span></button>`
+    : help ? `<button type="button" class="rl-act is-help" data-help="${esc(f.cardKey)}" aria-label="Help ${esc(f.codename)} with their Backup Pass">${rcIcon('heart')}<span>Help</span></button>`
     : sig ? signalBtn(f, sig)
     : rcIcon('chevronDown').replace('class="rl-i', 'class="rl-i frd-go')
   return `<div class="frd-row" ${rowAttrs(f)}>${avatar(f)}<span class="frd-mid">${nameHtml(f)}${whereHtml(f)}${metaHtml(f)}</span>${act}</div>`
@@ -440,6 +448,99 @@ function requestRow(r) {
 function sentRow(r) {
   return `<div class="frd-row" ${rowAttrs(r)}>${avatar(r)}<span class="frd-mid"><span class="frd-name">${esc(r.codename)}</span><span class="frd-where is-between"><span>Pending · ${esc(age(r.at))}</span></span></span>
     <button type="button" class="rl-act is-quiet" data-cancel="${esc(r.cardKey)}"><span>Cancel</span></button></div>`
+}
+
+/* ── Shortcuts: War of Cards + Backup Pass, right under the quest strip ──
+   Both only start the existing flows (room create, pass open, friend
+   picker); every check, limit and privacy rule stays on the server. */
+const SHORTCUTS = `<div class="frd-shorts">
+  <button type="button" class="frd-short is-woc" data-short="woc">${rcIcon('gamepad')}<b>War of Cards</b><small>Play with friends</small></button>
+  <button type="button" class="frd-short is-backup" data-short="backup">${rcIcon('ticket')}<b>Backup Pass</b><small>Ask friends for help</small></button></div>`
+
+function infoSheet(eyebrow, title, text, action = null) {
+  const sheet = el('div', 'sheet ac-sheet frd-pick')
+  sheet.innerHTML = `<div class="ac-sheet-body"><div class="eyebrow">${esc(eyebrow)}</div><h3 class="frd-pick-title">${esc(title)}</h3>
+    <p class="ac-note">${esc(text)}</p><div class="ac-actions${action ? '' : ' is-one'}"><button class="btn btn-ghost ac-act" type="button" data-close>${action ? 'Not now' : 'OK'}</button>${action ? `<button class="btn btn-primary ac-act" type="button" data-go>${esc(action.label)}</button>` : ''}</div></div>`
+  sheet.querySelector('[data-close]').onclick = hideOverlay
+  if (action) sheet.querySelector('[data-go]').onclick = (e) => action.onClick(e.currentTarget)
+  showOverlay(sheet)
+}
+const wocErr = async (code) => (await import('./run-ami-cards.js')).errorText(code) || inviteErr(code)
+
+/** War of Cards: reuse the room you're seated in, or create one (the
+ *  normal create, Bomb and access checks), then pick friends to invite. */
+async function wocShortcut() {
+  const st = getState()
+  if (!st?.runAmiTester && !st?.album?.complete) {
+    infoSheet('War of Cards', 'Play with friends', await wocErr('not_invited'))
+    return
+  }
+  const pick = (preloaded) => openFriendPicker({
+    eyebrow: 'War of Cards', title: 'Invite friends to your room',
+    note: 'Friends who can play War of Cards. They get an invite with your room’s code.',
+    actionLabel: 'Invite', sentLabel: 'Invited',
+    load: () => (preloaded ? Promise.resolve(preloaded) : call('wocInviteFriends', { agentNo: getAgentNo() })),
+    send: (cardKey) => call('wocInviteFriend', { agentNo: getAgentNo(), cardKey }),
+    errText: inviteErr,
+    extra: { label: 'Open room', onClick: () => goRunAmi() },
+  })
+  const res = await call('wocInviteFriends', { agentNo: getAgentNo() }).catch(() => null)
+  if (res?.success) return pick(res)
+  if (res?.error !== 'no_room') { toast(inviteErr(res?.error)); return }
+  infoSheet('War of Cards', 'Create a room?', 'You’ll take the first seat, then pick friends to invite. Your ARMY Bomb needs to be active to play.', {
+    label: 'Create room',
+    onClick: async (btn) => {
+      btn.disabled = true
+      btn.textContent = 'Creating…'
+      const made = await call('runAmiCreateRoom', { agentNo: getAgentNo() }).catch(() => null)
+      if (!made?.success) { hideOverlay(); toast(await wocErr(made?.error)); return }
+      hideOverlay()
+      pick(null)
+    },
+  })
+}
+
+/** Backup Pass: an open request with no helper yet is reused (ask more
+ *  friends); one a helper joined shows its status; otherwise an unused pass
+ *  opens the normal pick-a-goal flow, which asks friends right after. */
+async function backupShortcut() {
+  const st = getState()
+  if (st?.backupMine) return openBackupPassFlow(null)
+  const res = await call('backupAskFriends', { agentNo: getAgentNo() }).catch(() => null)
+  if (res?.success) return openAskFriends(res)
+  if (res?.error === 'request_taken') return openBackupPassFlow(null)
+  if (res && res.error !== 'no_open_request') { toast(inviteErr(res.error)); return }
+  const item = (st?.items || []).find((x) => x.itemId === 'backup-pass' && !x.usedAt)
+  if (item) return openBackupPassFlow(item)
+  infoSheet('Backup Pass', 'No Backup Pass right now', 'Backup Passes sometimes land in your Pack when a district is restored. Open one on an unfinished goal and your friends can help with it.')
+}
+
+/** Help on a friend's row: their open Backup Pass (goal, what's left,
+ *  deadline), then the normal join (first agent to join helps). */
+async function openFriendHelp(f, gone) {
+  const res = await call('friendBackupDetail', { agentNo: getAgentNo(), cardKey: f.cardKey }).catch(() => null)
+  if (!res?.success) { toast(inviteErr(res?.error)); if (res?.error === 'request_taken') gone(); return }
+  const x = res.request
+  const sheet = el('div', 'sheet ac-sheet frd-pick')
+  sheet.innerHTML = `<div class="ac-sheet-body"><div class="eyebrow">Backup Pass</div><h3 class="frd-pick-title">Help ${esc(f.codename)}?</h3>
+    <dl class="frd-ask"><div><dt>District</dt><dd>${esc(x.d || '')}</dd></div>
+      <div><dt>${x.k === 'album' ? 'Album' : 'Track'}</dt><dd>${esc(x.g || '')}</dd></div>
+      <div><dt>Still to go</dt><dd>${esc(String(x.r))} stream${x.r === 1 ? '' : 's'}</dd></div>
+      <div><dt>Deadline</dt><dd>${esc(endsLine(x.e))}</dd></div></dl>
+    <p class="ac-note">Your streams of this goal count with theirs. The first agent to join helps.</p>
+    <div class="ac-actions"><button class="btn btn-ghost ac-act" type="button" data-close>Not now</button><button class="btn btn-primary ac-act" type="button" data-join>Help</button></div></div>`
+  sheet.querySelector('[data-close]').onclick = hideOverlay
+  const join = sheet.querySelector('[data-join]')
+  join.onclick = async () => {
+    join.disabled = true
+    join.textContent = 'Joining…'
+    const r = await call('joinBackupRequest', { agentNo: getAgentNo(), requestId: x.rq }).catch(() => null)
+    hideOverlay()
+    if (r?.success) { toast(`You’re helping ${f.codename}`); gone(); return }
+    toast(JOIN_ERR[r?.error] || 'Couldn’t join that. Try again.')
+    if (r?.error === 'not_open' || r?.error === 'not_found' || r?.error === 'expired') gone()
+  }
+  showOverlay(sheet)
 }
 
 /** The section element for renderResources. Header now; list when seen. */
@@ -483,7 +584,7 @@ export function friendsSection(state) {
         ? `<div class="frd-quest"><div><b>Your ${esc(q.districtName || '')} quest${q.spots ? ` · ${plural(q.spots, 'spot')} open` : ''}</b><small>${plural(joinable, 'friend')} can join now</small></div><button type="button" class="rl-act is-accept" data-invite-friends>${rcIcon('userPlus')}<span>Invite friends</span></button></div>`
         : ''
       const more = pendingKeys().length ? `<button type="button" class="frd-more" data-more>Show more</button>` : ''
-      body = `${strip}<div class="frd-list">${data.friends.map(friendRow).join('')}${more}</div>`
+      body = `${strip}${SHORTCUTS}<div class="frd-list">${data.friends.map(friendRow).join('')}${more}</div>`
     }
     sec.innerHTML = `${head}<div class="frd-tabs" role="tablist" aria-label="Friends lists">${t('friends', 'Friends')}${t('requests', 'Requests')}${t('sent', 'Sent')}</div>${body}`
     settleAvatars(sec)
@@ -544,6 +645,13 @@ export function friendsSection(state) {
         },
       })
       return
+    }
+    if (b.dataset.short === 'woc') return wocShortcut()
+    if (b.dataset.short === 'backup') return backupShortcut()
+    if (b.dataset.help) {
+      const f = data?.friends?.find((x) => x.cardKey === b.dataset.help)
+      if (!f) return
+      return openFriendHelp(f, () => { f.help = false; save(); if (sec.isConnected) paint() })
     }
     if (b.hasAttribute('data-invite-friends')) {
       const d = getState()?.activeDistrict

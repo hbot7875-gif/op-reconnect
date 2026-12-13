@@ -51,11 +51,14 @@ export async function getFriends(supabase: SupabaseDB, content: GameContent, par
     : null
   const more = keys !== null
   if (more && !keys.length) return { success: true, more: true, friends: [] }
-  const [res, quest] = await Promise.all([
+  const [res, quest, viewerHelping] = await Promise.all([
     more
       ? supabase.rpc('rc_friends_by_keys', { p_me: me, p_keys: keys })
       : supabase.rpc('rc_friends_view', { p_me: me, p_limit: FRIENDS_PAGE }),
     activeQuest(supabase, me).catch(() => null),
+    // Helping someone already? Then no Help on friends' rows (one job at a time).
+    supabase.from('rc_backup_requests').select('id').eq('helper_agent_no', me).eq('status', 'joined').limit(1)
+      .then((r: any) => !!(r.data && r.data.length)).catch(() => false),
   ])
   if (res.error) return fail('friends_unavailable')
   const data: any = res.data || {}
@@ -69,7 +72,7 @@ export async function getFriends(supabase: SupabaseDB, content: GameContent, par
   const out: any = {
     success: true,
     more,
-    friends: friends.map((r) => friendView(r, { art: art.get(r.no), districtName, viewerQuest: quest, msLeftOf, now, hoursPerCell: HOURS_PER_CHARGE_CELL })),
+    friends: friends.map((r) => friendView(r, { art: art.get(r.no), districtName, viewerQuest: quest, msLeftOf, now, hoursPerCell: HOURS_PER_CHARGE_CELL, viewerHelping })),
   }
   if (!more) {
     out.total = Number(data.total) || 0

@@ -133,7 +133,7 @@ const bulletinOf = (bp) => (bp?.id && BULLETIN_KINDS.includes(bp.k) ? { id: Stri
  *  @param {any} row
  *  @param {{ art?: any, districtName?: (id: string) => string | null, viewerQuest?: any,
  *    msLeftOf?: (pd: any) => number | null, now?: number, hoursPerCell?: number }} [opts] */
-export function friendView(row, { art = null, districtName = () => null, viewerQuest = null, msLeftOf = () => null, now = Date.now(), hoursPerCell = 2 } = {}) {
+export function friendView(row, { art = null, districtName = () => null, viewerQuest = null, msLeftOf = () => null, now = Date.now(), hoursPerCell = 2, viewerHelping = false } = {}) {
   const hidden = row.hidden === true
   const districtId = hidden ? null : row.districtId || null
   const name = districtId ? districtName(districtId) : null
@@ -157,6 +157,9 @@ export function friendView(row, { art = null, districtName = () => null, viewerQ
     sameDistrict: !!(name && viewerQuest?.districtId && viewerQuest.districtId === districtId),
     bulletin: bulletinOf(x?.bp),
     signals: publicSignals(signalOptions(row, { districtName, msLeftOf, now, hoursPerCell })),
+    // Their Backup Pass request is open to anyone, and the viewer can take
+    // it (one helping job at a time). Join itself re-checks everything.
+    help: x?.bk === true && !viewerHelping,
   }
 }
 

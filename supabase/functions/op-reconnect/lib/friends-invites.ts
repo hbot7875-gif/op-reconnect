@@ -175,3 +175,25 @@ export async function backupAskStatus(supabase: SupabaseDB, params: any) {
   return { success: true, asks }
 }
 
+/** Help on a friend's row: their Backup Pass request that is open to anyone
+ *  (district, goal, what's still to go now, deadline). Friends only; one
+ *  read on tap. Accepting is the normal joinBackupRequest. */
+export async function friendBackupDetail(supabase: SupabaseDB, content: GameContent, params: any) {
+  const me = agentOf(params)
+  const key = cleanCardKey(params.cardKey)
+  if (!key) return fail('not_friends')
+  const { data: friend } = await supabase.from('rc_players').select('agent_no, codename').eq('card_key', key).maybeSingle()
+  if (!friend || friend.agent_no === me) return fail('not_friends')
+  const { data: fr } = await supabase.from('rc_friends').select('friend_no').eq('agent_no', me).eq('friend_no', friend.agent_no).maybeSingle()
+  if (!fr) return fail('not_friends')
+  const req = await openRequestOf(supabase, friend.agent_no)
+  if (!req) return fail('request_taken')
+  const pd = await myActivePd(supabase, friend.agent_no, req.district_id)
+  const goal = pd ? findFrozenGoal(pd, req.goal_kind, req.goal_ref) : null
+  const progress = goal && pd ? await ownerRawProgress(supabase, friend.agent_no, pd.activated_at, goal.keys).catch(() => 0) : 0
+  const district = (content.districts || []).find((d: any) => d.id === req.district_id)
+  const c = backupAskCtx({ requestId: req.id, districtName: district?.name, goalLabel: goal?.label, goalKind: req.goal_kind,
+    boostedTarget: req.boosted_target, ownerProgress: progress, expiresAt: req.expires_at })
+  return { success: true, codename: friend.codename, request: c }
+}
+
