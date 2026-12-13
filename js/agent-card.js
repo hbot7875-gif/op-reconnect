@@ -169,6 +169,39 @@ export async function openCreatorWorks(card, kind, back = null) {
   body.innerHTML = creatorWorksHtml(res, { back: !!back })
   const backBtn = body.querySelector('[data-back]')
   if (backBtn) backBtn.onclick = () => back()
+  wireMoreWorks(body, card, res)
+}
+
+/** "+N more": the next page on demand, appended to the same list. */
+function wireMoreWorks(body, card, res) {
+  const btn = body.querySelector('[data-more-works]')
+  if (!btn) return
+  let next = res.next
+  let shown = (res.works || []).length
+  btn.onclick = async () => {
+    if (next == null) return
+    btn.disabled = true
+    btn.textContent = 'Loading…'
+    const more = await call('getCreatorWorks', card.self
+      ? { agentNo: getAgentNo(), self: true, kind: res.kind, offset: next }
+      : { agentNo: getAgentNo(), cardKey: card.cardKey, kind: res.kind, offset: next }).catch(() => null)
+    if (!btn.isConnected) return
+    if (!more?.success) { btn.disabled = false; btn.textContent = `+${(res.count || 0) - shown} more`; toast('Couldn’t load more right now. Try again.'); return }
+    const items = more.works || []
+    body.querySelector('.ac-wk-grid, .ac-wk-list')?.insertAdjacentHTML('beforeend', items.map(res.kind === 'badge' ? badgeWorkHtml : playlistWorkHtml).join(''))
+    shown += items.length
+    next = more.next
+    const left = (more.count ?? res.count ?? 0) - shown
+    if (next == null || left <= 0 || !items.length) { btn.remove(); return }
+    btn.disabled = false
+    btn.textContent = `+${left} more`
+  }
+}
+
+const badgeWorkHtml = (w) => `<li><img src="${esc(w.url || '')}" alt="${esc(w.badge || 'Badge photo')}" loading="lazy" decoding="async"><span>${esc(w.badge || '')}</span></li>`
+function playlistWorkHtml(p) {
+  const meta = [p.district || p.event || null, p.platform === 'apple' ? 'Apple Music' : null, p.saves ? `Saved by ${p.saves}` : null].filter(Boolean)
+  return `<li><span class="ac-wk-ico">${rcIcon('listMusic')}</span><span class="ac-wk-txt"><b>${esc(p.name || 'Playlist')}</b><small>${esc(meta.join(' · '))}</small></span><a class="ac-wk-open" href="${esc(p.url || '#')}" target="_blank" rel="noopener noreferrer">Open</a></li>`
 }
 
 /** The sheet: tag + stars, count, owner-only progress, then the creations. */
@@ -186,12 +219,9 @@ export function creatorWorksHtml(res, { back = false } = {}) {
     : ''
   const items = Array.isArray(res.works) ? res.works : []
   const list = kind === 'badge'
-    ? `<ul class="ac-wk-grid">${items.map((w) => `<li><img src="${esc(w.url || '')}" alt="${esc(w.badge || 'Badge photo')}" loading="lazy" decoding="async"><span>${esc(w.badge || '')}</span></li>`).join('')}</ul>`
-    : `<ul class="ac-wk-list">${items.map((p) => {
-      const meta = [p.district || p.event || null, p.platform === 'apple' ? 'Apple Music' : null, p.saves ? `Saved by ${p.saves}` : null].filter(Boolean)
-      return `<li><span class="ac-wk-ico">${rcIcon('listMusic')}</span><span class="ac-wk-txt"><b>${esc(p.name || 'Playlist')}</b><small>${esc(meta.join(' · '))}</small></span><a class="ac-wk-open" href="${esc(p.url || '#')}" target="_blank" rel="noopener noreferrer">Open</a></li>`
-    }).join('')}</ul>`
-  const more = (res.count || 0) - items.length
+    ? `<ul class="ac-wk-grid">${items.map(badgeWorkHtml).join('')}</ul>`
+    : `<ul class="ac-wk-list">${items.map(playlistWorkHtml).join('')}</ul>`
+  const more = res.next != null ? (res.count || 0) - items.length : 0
   return `<div class="eyebrow">${esc(res.codename || '')}</div>
     <div class="ac-wk-head">
       ${tag ? `<span class="ac-tag is-${kind}${tag.gold ? ' is-gold' : ''} is-static">${rcIcon(CREATOR_ICON[kind])}<span>${esc(CREATOR_LABEL[kind])}</span><b aria-hidden="true">${starsText(tag.stars)}</b></span>` : `<span class="ac-tag is-${kind} is-static">${rcIcon(CREATOR_ICON[kind])}<span>${esc(CREATOR_LABEL[kind])}</span></span>`}
@@ -199,7 +229,7 @@ export function creatorWorksHtml(res, { back = false } = {}) {
     </div>
     ${progress}
     ${items.length ? list : `<p class="ac-note">Nothing live right now.</p>`}
-    ${more > 0 ? `<p class="ac-wk-more">+${more} more</p>` : ''}
+    ${more > 0 ? `<button type="button" class="ac-wk-more" data-more-works>+${more} more</button>` : ''}
     ${back ? '<div class="ac-actions is-one"><button class="btn btn-ghost ac-act" type="button" data-back>Back to card</button></div>' : ''}`
 }
 

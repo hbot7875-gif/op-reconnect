@@ -8743,6 +8743,29 @@ select.rc-multi-native {
 .ac-own-note.ac-maker-nudge { align-items: flex-start; color: var(--v-ink-2); line-height: 1.4; }
 .ac-own-note.ac-maker-nudge .rl-i { width: 13px; height: 13px; margin-top: 2px; flex: none; color: var(--v-violet-hi); }
 .ac-own-note.ac-maker-nudge a { color: var(--v-violet-hi); font-weight: 600; }
+/* Creator Tags one-time announcement (creator-announce.js) */
+.cr-ann { display: grid; justify-items: center; gap: 0; text-align: center; padding: 4px 2px 0; }
+.cr-spark { display: grid; place-items: center; width: 44px; height: 44px; color: var(--v-gold); }
+.cr-spark .rl-i { width: 30px; height: 30px; }
+.cr-ann h3 { margin: 6px 0 0; font: 700 18px/1.3 var(--body); color: var(--v-ink-1); text-transform: none; letter-spacing: 0; }
+.cr-sub { margin: 6px 0 0; font-size: 13px; line-height: 1.45; color: var(--v-ink-2); max-width: 300px; }
+.cr-tag-block { width: 100%; display: grid; justify-items: center; margin-top: 14px; }
+.cr-tag-block .ac-tag, .cr-tags-row .ac-tag { min-height: 30px; padding: 0 12px 0 10px; font-size: 13.5px; border-radius: 10px; }
+.cr-tag-block .ac-tag .rl-i, .cr-tags-row .ac-tag .rl-i { width: 15px; height: 15px; }
+.cr-tag-block .ac-tag b, .cr-tags-row .ac-tag b { font-size: 12px; }
+.cr-count { margin: 6px 0 0; font-size: 12.5px; color: var(--v-ink-2); }
+.cr-prog { width: 100%; margin-top: 8px; padding: 9px 12px 10px; border-radius: 12px; background: var(--v-surface-1); border: 1px solid var(--v-line-1); text-align: left; font-size: 12.5px; color: var(--v-ink-1); }
+.cr-prog b { color: var(--v-gold); font-weight: 400; letter-spacing: .5px; }
+.cr-prog .ac-bar { margin-top: 7px; }
+.cr-prog.is-top { text-align: center; color: var(--v-gold); background: var(--v-tint-gold); border-color: var(--v-gold-line); }
+.cr-tags-row { width: 100%; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; }
+.cr-tags-row .is-preview b { opacity: .45; }
+.cr-thanks { margin: 14px 0 0; font-size: 12.5px; color: var(--v-ink-1); }
+.cr-ann .cr-btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; margin: 12px 0 0; text-decoration: none;
+  font-family: var(--body) !important; font-size: 14px; font-weight: 700; text-transform: none !important; letter-spacing: 0 !important; }
+.cr-ann .cr-btn + .cr-btn { margin-top: 8px; }
+.cr-ann .cr-btn .rl-i { width: 16px; height: 16px; }
+.cr-later { margin-top: 8px; padding: 8px 12px; border: 0; background: none; color: var(--v-ink-3); font: 500 12.5px var(--body); cursor: pointer; }
 /* Creator Tag sheet */
 .ac-wk-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; margin-top: 8px; }
 .ac-wk-head .ac-tag { min-height: 28px; font-size: 13px; }
@@ -8766,7 +8789,9 @@ select.rc-multi-native {
 .ac-wk-txt b { font-size: 13.5px; font-weight: 600; color: var(--v-ink-1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ac-wk-txt small { font-size: 11.5px; color: var(--v-ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ac-wk-open { flex: none; padding: 6px 10px; border-radius: 9px; border: 1px solid var(--v-line-1); color: var(--v-ink-1); font-size: 12px; font-weight: 600; text-decoration: none; }
-.ac-wk-more { margin: 10px 2px 0; text-align: center; font-size: 12px; color: var(--v-ink-3); }
+.ac-wk-more { display: block; margin: 10px auto 0; min-height: 32px; padding: 0 14px; border-radius: 99px; border: 1px solid var(--v-line-1);
+  background: none; color: var(--v-violet-hi); font: 600 12.5px var(--body); cursor: pointer; }
+.ac-wk-more:disabled { color: var(--v-ink-3); cursor: default; }
 .ac-social .rc-social { flex-wrap: wrap; gap: 6px; }
 .ac-social .rc-dot { display: none; }
 .ac-social .rc-soc { max-width: none; min-height: 28px; padding: 0 10px; border-radius: 99px; font-size: 12.5px; font-weight: 600;

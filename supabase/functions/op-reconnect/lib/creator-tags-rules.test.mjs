@@ -28,9 +28,10 @@ test('stars per kind, from real counts', () => {
 })
 
 test('next star progress, none at five', () => {
-  assert.deepEqual(nextStar('badge', 66), { stars: 4, need: 100, toGo: 34, pct: 32 })
+  assert.deepEqual(nextStar('badge', 66), { stars: 4, need: 100, toGo: 34, pct: 66 })
+  assert.deepEqual(nextStar('badge', 101), { stars: 5, need: 250, toGo: 149, pct: 40 })
   assert.deepEqual(nextStar('playlist', 0), { stars: 1, need: 1, toGo: 1, pct: 0 })
-  assert.deepEqual(nextStar('playlist', 7), { stars: 3, need: 10, toGo: 3, pct: 40 })
+  assert.deepEqual(nextStar('playlist', 7), { stars: 3, need: 10, toGo: 3, pct: 70 })
   assert.equal(nextStar('badge', 314), null)
 })
 
@@ -84,4 +85,29 @@ test('merged playlist list: no duplicates, Vault entry wins, newest first', () =
 test('unit text', () => {
   assert.equal(unitText('badge', 1), '1 photo')
   assert.equal(unitText('playlist', 3), '3 playlists')
+})
+
+test('paging: whole pages, capped, next only while more remain', async () => {
+  const { worksOffset, nextOffset, WORKS_LIMIT } = await import('./creator-tags-rules.js')
+  assert.equal(worksOffset('abc'), 0)
+  assert.equal(worksOffset(-30), 0)
+  assert.equal(worksOffset(45), 30)
+  assert.equal(worksOffset(60), 60)
+  assert.equal(worksOffset(99999), 990)
+  assert.equal(nextOffset(0, 101), WORKS_LIMIT)
+  assert.equal(nextOffset(90, 101), null)
+  assert.equal(nextOffset(0, 30), null)
+  const rows = Array.from({ length: 40 }, (_, i) => ({ playlist_id: `p${String(i).padStart(10, '0')}`, name: `P${i}`, created_at: new Date(Date.UTC(2026, 0, 1 + i)).toISOString() }))
+  const { mergePlaylists } = await import('./creator-tags-rules.js')
+  assert.equal(mergePlaylists(rows, [], { offset: 30 }).length, 10)
+  assert.equal(mergePlaylists(rows, [], { offset: 30 })[0].name, 'P9')
+})
+
+test('announcement kind: contributors, starters, nobody else', async () => {
+  const { announceKind, ownCreator } = await import('./creator-tags-rules.js')
+  assert.equal(announceKind(null), null)
+  assert.equal(announceKind(ownCreator({ badge: 101, playlist: 0 }, { badge: true, playlist: true })), 'contributor')
+  assert.equal(announceKind(ownCreator({ badge: 0, playlist: 2 }, {})), 'contributor')
+  assert.equal(announceKind(ownCreator({ badge: 0, playlist: 0 }, { playlist: true })), 'starter')
+  assert.equal(announceKind(ownCreator({}, {})), null)
 })

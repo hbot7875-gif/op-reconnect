@@ -30,7 +30,7 @@ import { isBadgeEditor } from './badge-admin.ts'
 import { isPlaylistMaker } from './playlist-vault.ts'
 import { displayDistrictName } from './playlist-maker-rules.js'
 import {
-  publicCreator, ownCreator, creatorHidden, playlistCount, mergePlaylists, isCreatorKind, WORKS_LIMIT,
+  publicCreator, ownCreator, creatorHidden, playlistCount, mergePlaylists, isCreatorKind, WORKS_LIMIT, worksOffset, nextOffset,
 } from './creator-tags-rules.js'
 
 const CARD_COLS = 'agent_no, codename, mode, card_key, card_bio, card_fav_badge, card_skin, card_show_district, card_share_charge, card_bio_hidden_at, card_bio_locked_until, card_live, avatar_crop'
@@ -269,6 +269,8 @@ export async function getCreatorWorks(supabase: SupabaseDB, content: GameContent
     if (!blocks || blocks.blockedMe || blocks.blockedByMe) return fail('not_available')
   }
 
+  // "+N more": the next page of WORKS_LIMIT, from the same reads.
+  const offset = worksOffset(params?.offset)
   let count = 0
   let works: any[] = []
   let badges: number | null = null
@@ -281,7 +283,7 @@ export async function getCreatorWorks(supabase: SupabaseDB, content: GameContent
     const rows = data || []
     count = rows.length
     badges = new Set(rows.map((r: any) => r.template_id)).size
-    works = rows.slice(0, WORKS_LIMIT).map((r: any) => ({ url: artUrl(r.storage_path), badge: String(r.tpl?.name || '') }))
+    works = rows.slice(offset, offset + WORKS_LIMIT).map((r: any) => ({ url: artUrl(r.storage_path), badge: String(r.tpl?.name || '') }))
   } else {
     const [vault, lib] = await Promise.all([
       supabase.from('generated_playlists').select('playlist_id, name, url, district_id, created_at')
@@ -293,25 +295,37 @@ export async function getCreatorWorks(supabase: SupabaseDB, content: GameContent
     const vaultRows = vault.data || []
     const libRows = lib.data || []
     count = playlistCount(vaultRows, libRows)
-    // Saves by other agents, for the Vault playlists that can be listed.
-    const listedIds = vaultRows.slice(0, WORKS_LIMIT).map((r: any) => r.playlist_id).filter(Boolean)
+    const district = (id: string | null) => {
+      const d: any = id ? content.districts.find((x: any) => x.id === id) : null
+      return d ? displayDistrictName(d) : null
+    }
+    const page = mergePlaylists(vaultRows.map((r: any) => ({ ...r, district: district(r.district_id) })), libRows, { offset })
+    // Saves by other agents, for the Vault playlists on this page.
+    const listedIds = page.map((p: any) => p.vaultId).filter(Boolean)
     const saves = new Map<string, number>()
     if (listedIds.length) {
       const { data: s } = await supabase.from('rc_playlist_saves').select('playlist_id, agent_no').in('playlist_id', listedIds)
       for (const r of (s || []) as any[]) if (r.agent_no !== target) saves.set(r.playlist_id, (saves.get(r.playlist_id) || 0) + 1)
     }
-    const district = (id: string | null) => {
-      const d: any = id ? content.districts.find((x: any) => x.id === id) : null
-      return d ? displayDistrictName(d) : null
-    }
-    works = mergePlaylists(
-      vaultRows.map((r: any) => ({ ...r, district: district(r.district_id), saves: saves.get(r.playlist_id) || 0 })),
-      libRows,
-    ).map(({ at: _at, ...p }: any) => p)
+    works = page.map(({ at: _at, vaultId, ...p }: any) => ({ ...p, saves: vaultId ? (saves.get(vaultId) || 0) : 0 }))
   }
-  const out: any = { success: true, kind, codename: player.codename, cardKey: player.card_key, count, badges, works, creator: publicCreator({ [kind]: count }) }
+  const out: any = { success: true, kind, codename: player.codename, cardKey: player.card_key, count, badges, works, offset,
+    next: nextOffset(offset, count), creator: publicCreator({ [kind]: count }) }
   if (isSelf) out.own = ownCreator({ [kind]: count }, await creatorAccess(supabase, target))?.[kind] || null
   return out
+}
+
+/** The caller's own Creator Tags, for the one-time announcement pop-up:
+ *  the same counts and access as their card, without the rest of the card.
+ *  null for agents who aren't makers and for the admin account. */
+export async function getMyCreator(supabase: SupabaseDB, params: any) {
+  const agentNo = agentOf(params)
+  if (!agentNo || creatorHidden(agentNo)) return { success: true, own: null }
+  const [counts, access] = await Promise.all([
+    creatorCounts(supabase, agentNo).catch(() => ({ badge: 0, playlist: 0 })),
+    creatorAccess(supabase, agentNo),
+  ])
+  return { success: true, own: ownCreator(counts, access) }
 }
 
 /** Save the caller's own card: bio, favourite badge, style, district switch. */

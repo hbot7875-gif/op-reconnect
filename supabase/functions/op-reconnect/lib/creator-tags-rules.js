@@ -30,8 +30,23 @@ export const CREATOR_UNIT = Object.freeze({ badge: ['photo', 'photos'], playlist
 export const CREATOR_HIDDEN = Object.freeze(['AGENT000'])
 export const creatorHidden = (agentNo) => CREATOR_HIDDEN.includes(String(agentNo || '').trim().toUpperCase())
 
-/** Most creations a tag sheet lists. */
+/** Creations a tag sheet lists at a time ("+N more" loads the next lot). */
 export const WORKS_LIMIT = 30
+/** Furthest a sheet pages (the reads stop at 1000 rows). */
+export const WORKS_MAX_OFFSET = 990
+
+/** Offset of the next page, or null when this one is the last. */
+export function nextOffset(offset, count) {
+  const next = offset + WORKS_LIMIT
+  return next < count && next <= WORKS_MAX_OFFSET ? next : null
+}
+
+/** A page offset from the client: a whole number of pages, never past the cap. */
+export function worksOffset(v) {
+  const n = Math.floor(Number(v) || 0)
+  if (n <= 0) return 0
+  return Math.min(WORKS_MAX_OFFSET, n - (n % WORKS_LIMIT))
+}
 
 const isKind = (k) => CREATOR_KINDS.includes(k)
 export const isCreatorKind = isKind
@@ -58,9 +73,9 @@ export function nextStar(kind, count) {
   const n = Math.max(0, Math.floor(Number(count) || 0))
   const stars = starsFor(kind, n)
   if (!t || stars >= t.length) return null
-  const prev = stars ? t[stars - 1] : 0
   const need = t[stars]
-  return { stars: stars + 1, need, toGo: need - n, pct: Math.max(0, Math.min(100, Math.round(((n - prev) / (need - prev)) * 100))) }
+  // Overall progress toward the next star's count (101 of 250 → 40%).
+  return { stars: stars + 1, need, toGo: need - n, pct: Math.max(0, Math.min(100, Math.round((n / need) * 100))) }
 }
 
 /** The public tag: { stars, count, gold } once there is at least one star. */
@@ -120,12 +135,12 @@ export function playlistCount(vaultRows = [], libRows = []) {
 
 /** The playlist sheet's list: Vault and LIB rows merged, one per playlist
  *  (the Vault entry wins, it has a district), newest first. */
-export function mergePlaylists(vaultRows = [], libRows = [], { limit = WORKS_LIMIT } = {}) {
+export function mergePlaylists(vaultRows = [], libRows = [], { limit = WORKS_LIMIT, offset = 0 } = {}) {
   const seen = new Map()
   for (const r of vaultRows) {
     const k = playlistKey(r?.playlist_id)
     if (!k || seen.has(k)) continue
-    seen.set(k, { name: String(r.name || 'Playlist').slice(0, 80), url: r.url || `https://open.spotify.com/playlist/${r.playlist_id}`, platform: 'spotify', district: r.district || null, saves: Number(r.saves) || 0, at: r.created_at || null })
+    seen.set(k, { vaultId: r.playlist_id, name: String(r.name || 'Playlist').slice(0, 80), url: r.url || `https://open.spotify.com/playlist/${r.playlist_id}`, platform: 'spotify', district: r.district || null, saves: Number(r.saves) || 0, at: r.created_at || null })
   }
   for (const r of libRows) {
     const k = playlistKey(r?.platform, r?.url)
@@ -133,5 +148,16 @@ export function mergePlaylists(vaultRows = [], libRows = [], { limit = WORKS_LIM
     seen.set(k, { name: String(r.title || 'Playlist').slice(0, 80), url: r.url, platform: r.platform === 'apple' ? 'apple' : 'spotify', district: null, event: 'IS LOVE BLIND?', saves: 0, at: r.created_at || null })
   }
   const t = (x) => Date.parse(x.at) || 0
-  return [...seen.values()].sort((a, b) => t(b) - t(a)).slice(0, limit)
+  return [...seen.values()].sort((a, b) => t(b) - t(a)).slice(offset, offset + limit)
+}
+
+/** Which one-time Creator Tags pop-up an agent gets, from ownCreator():
+ *  'contributor' (at least one star in any tag), 'starter' (maker access,
+ *  nothing live yet), or null (not a maker, or the admin: own is null). */
+export function announceKind(own) {
+  if (!own) return null
+  const kinds = CREATOR_KINDS.filter((k) => own[k])
+  if (kinds.some((k) => own[k].stars > 0)) return 'contributor'
+  if (kinds.some((k) => own[k].canMake)) return 'starter'
+  return null
 }

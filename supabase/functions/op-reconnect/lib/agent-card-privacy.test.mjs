@@ -16,7 +16,7 @@ const fn = (name) => {
 }
 
 test('agent-facing card endpoints never return an agent number', () => {
-  for (const name of ['getAgentCard', 'getCreatorWorks', 'saveAgentCard', 'inviteByCard', 'reportAgentCard', 'blockAgent', 'unblockAgent', 'listBlockedAgents']) {
+  for (const name of ['getAgentCard', 'getCreatorWorks', 'getMyCreator', 'saveAgentCard', 'inviteByCard', 'reportAgentCard', 'blockAgent', 'unblockAgent', 'listBlockedAgents']) {
     const body = fn(name)
     for (const ret of body.match(/return \{[^\n]*/g) || []) {
       assert.doesNotMatch(ret, /agentNo|agent_no|target_no|blocked_no|reporter/, `${name}: ${ret}`)
@@ -40,7 +40,7 @@ test('only the admin endpoints show agent numbers', () => {
   for (const name of ['adminCardReports', 'adminModerateCard']) {
     assert.match(index, new RegExp(`${name}[^\\n]*auth: 'admin'`), `${name} is admin-only`)
   }
-  for (const name of ['getAgentCard', 'getCreatorWorks', 'saveAgentCard', 'inviteByCard', 'reportAgentCard', 'blockAgent', 'unblockAgent', 'listBlockedAgents']) {
+  for (const name of ['getAgentCard', 'getCreatorWorks', 'getMyCreator', 'saveAgentCard', 'inviteByCard', 'reportAgentCard', 'blockAgent', 'unblockAgent', 'listBlockedAgents']) {
     assert.match(index, new RegExp(`${name}[^\\n]*auth: 'agent'`), `${name} needs a signed-in agent`)
   }
 })
