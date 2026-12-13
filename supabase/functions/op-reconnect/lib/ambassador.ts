@@ -16,6 +16,7 @@ import { ensureRefCode, tagRow } from './referrals.ts'
 import { throttle } from './auth.ts'
 import { ownAmbassador, refLink } from './community-tags-rules.js'
 import { starsFor, creatorHidden } from './creator-tags-rules.js'
+import { refreshAmbassadorNews } from './ambassador-news.ts'
 import {
   parsePostUrl, cleanHandle, newVerifyCode, mentionsHT, oembedText, oembedAuthor, ambassadorTrust,
   AMB_DAY, AMB_WEEK, ACCOUNTS_MAX, CAPTION_MAX, HUB_PAGE, REPORT_REASONS, REJECT_REASONS, promoCaptions,
@@ -105,6 +106,7 @@ export async function removeMyAmbassadorPost(supabase: SupabaseDB, params: any) 
   const { data, error } = await supabase.from('rc_ambassador_posts').update({ status: 'removed' })
     .eq('id', id).eq('agent_no', me).in('status', ['pending', 'approved']).select('id')
   if (error) return fail('save_failed')
+  if (data?.length) refreshAmbassadorNews(supabase)
   return data?.length ? { success: true } : fail('not_found')
 }
 
@@ -192,6 +194,7 @@ export async function submitAmbassadorPost(supabase: SupabaseDB, params: any, fe
   })
   if (error) return fail('save_failed')
   if (!data?.ok) return fail(data?.error || 'save_failed')
+  if (data.status === 'approved') refreshAmbassadorNews(supabase) // auto-approved: on the bell now
   return { success: true, id: data.id, status: data.status, auto: data.auto === true }
 }
 
@@ -254,6 +257,7 @@ export async function reportAmbassadorPost(supabase: SupabaseDB, params: any) {
   if (!(reason in REPORT_REASONS)) return fail('bad_reason')
   const { data, error } = await supabase.rpc('rc_ambassador_report', { p_agent: me, p_post: id, p_reason: reason })
   if (error) return fail('save_failed')
+  if (data?.ok) refreshAmbassadorNews(supabase) // two reports hide it
   return data?.ok ? { success: true } : fail(data?.error || 'save_failed')
 }
 
@@ -336,6 +340,7 @@ export async function adminAmbassadorDecide(supabase: SupabaseDB, params: any) {
   if (action === 'restore' || action === 'remove' || action === 'reject') {
     await supabase.from('rc_ambassador_reports').update({ resolved_at: now }).eq('post_id', id).is('resolved_at', null)
   }
+  refreshAmbassadorNews(supabase)
   return { success: true }
 }
 

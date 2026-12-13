@@ -20,6 +20,7 @@ import { avatar, settleAvatars } from './friends.js'
 import { inviteErrText, confirmBlock } from './agent-card.js'
 import { openHelp } from './help.js'
 import { bulletinUnseen, markBulletinSeen, markBoardSeen } from './bulletin-signal.js'
+import { ambassadorNewsUnseen, markAmbassadorNewsSeen } from './ambassador-news.js'
 import {
   BODY_MAX, REPLY_MAX, NOTE_MAX, LINK_NAME_MAX, ASK_TOPICS, PLATFORMS, STALE_TEXT,
   cleanText, textProblem, parsePlaylistLink, looksLikeHelp, errorText,
@@ -90,7 +91,7 @@ function whoHtml(w, at, friend) {
 export function renderBulletin(scene, state, scr = {}) {
   lastState = state
   // A poll repaint on the same screen keeps the board as it is.
-  if (root?.isConnected && scene.contains(root)) { paintTabs(); return }
+  if (root?.isConnected && scene.contains(root)) { paintTabs(); paintHubDot(); return }
   teardownBulletin()
   // Opening the board clears the City map's lavender dot.
   markBoardSeen(state?.player?.bulletinNewAt)
@@ -116,6 +117,8 @@ export function renderBulletin(scene, state, scr = {}) {
   for (const b of root.querySelectorAll('.blt-seg [data-view]')) b.onclick = () => showView(b.dataset.view)
   view = 'board'
   hub = null
+  hubFocus = scr.bulletinKind === 'hub' ? scr.bulletinPost || null : null
+  paintHubDot()
   if (scr.bulletinKind === 'hub') { showView('hub'); return }
   paintTabs()
   load(kind).then(() => { if (scr.bulletinPost) openThread(scr.bulletinPost) })
@@ -124,6 +127,20 @@ export function renderBulletin(scene, state, scr = {}) {
 /* Notice board ↔ Ambassador Hub (ambassador.js). The Hub loads when shown. */
 let view = 'board'
 let hub = null
+let hubFocus = null // a post to open the Hub at (from the bell)
+
+/* New Ambassador Hub posts by other agents: a dot on the Hub tab until the
+   Hub is opened (ambassador-news.js; nothing is written to the server). */
+function paintHubDot() {
+  const tab = root?.querySelector('.blt-seg [data-view="hub"]')
+  if (!tab) return
+  if (view === 'hub') markAmbassadorNewsSeen(lastState)
+  const fresh = view !== 'hub' && ambassadorNewsUnseen(lastState).length > 0
+  const dot = tab.querySelector('.blt-dot')
+  if (fresh && !dot) tab.insertAdjacentHTML('beforeend', '<i class="blt-dot" aria-hidden="true"></i>')
+  if (!fresh && dot) dot.remove()
+  tab.setAttribute('aria-label', fresh ? 'Ambassador Hub, new posts' : 'Ambassador Hub')
+}
 function showView(v) {
   if (!root || v === view && (v === 'board' || hub)) return
   view = v
@@ -136,9 +153,12 @@ function showView(v) {
   root.querySelector('.blt-tabsub').hidden = v === 'hub'
   root.querySelector('.blt-new').setAttribute('aria-label', v === 'hub' ? 'Share your post' : 'Create a post')
   token++
+  paintHubDot()
   if (v === 'hub') {
     body().innerHTML = '<div class="blt-loading" role="status">Loading the Hub…</div>'
-    import('./ambassador.js').then((m) => { if (root && view === 'hub') hub = m.mountHub(body()) })
+    const focusId = hubFocus
+    hubFocus = null
+    import('./ambassador.js').then((m) => { if (root && view === 'hub') hub = m.mountHub(body(), { focusId }) })
   } else {
     hub = null
     paintTabs()

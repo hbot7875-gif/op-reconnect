@@ -39,6 +39,10 @@ import { hasMoonReview } from './moon-review-dot.js'
 import { unseenFriendRequests, unseenFriendAccepts, markFriendRequestsSeen, markFriendAcceptsSeen, friendSignal, namesLine, openFriendRequests, friendSignalCards, signalContext, markFriendSignalsSeen, thankFriends, friendInviteCards, markInviteDone, endsLine, joinFriendRoom } from './friends.js'
 import { openAgentCard } from './agent-card.js'
 import { bulletinUnseen, markBulletinSeen, markAllBulletinSeen } from './bulletin-signal.js'
+import { ambassadorNewsUnseen, markAmbassadorNewsSeen } from './ambassador-news.js'
+import { newsLine, agoText } from './ambassador-news-rules.js'
+import { tagPinSvg } from './community-pins.js'
+import { rcIcon } from './reconnect-icons.js'
 
 /** { multiplier, minsLeft } while state.player.boost is live, else null. */
 function activeBoost(boost) {
@@ -256,7 +260,9 @@ export function renderHud(container, state) {
   const friendsBell = unseenFriendRequests(state) + unseenFriendAccepts(state).length + friendSignalCards(state).length + friendInviteCards(state).length
   // City Bulletin: one per post with something new (asks or replies).
   const bulletinBell = bulletinUnseen(state).posts.length
-  const signalCount = invites.length + reconnectAlerts.length + unreadTotal + backupSignal + chestSignal + (teamChat?.unread || 0) + libTeamGc + helpSignal + connectSignal + friendsBell + bulletinBell + (state.savedInviteAlert ? 1 : 0)
+  // Ambassador Hub: new posts by other agents, one grouped entry however many.
+  const ambNewsBell = ambassadorNewsUnseen(state).length ? 1 : 0
+  const signalCount = invites.length + reconnectAlerts.length + unreadTotal + backupSignal + chestSignal + (teamChat?.unread || 0) + libTeamGc + helpSignal + connectSignal + friendsBell + bulletinBell + ambNewsBell + (state.savedInviteAlert ? 1 : 0)
   // The sticky ReConnect banner was removed everywhere (2026-11-08): the
   // quest card carries the status, and unread Team Chat messages count on
   // the bell (reconnectTeamChat) as well as the card's Team Chat button.
@@ -485,6 +491,7 @@ function invitesSheet(state) {
   const friendCards = friendSignalCards(state)
   const friendInvites = friendInviteCards(state)
   const bulletinNew = bulletinUnseen(state).posts
+  const ambNews = ambassadorNewsUnseen(state)
   // A saved invite whose team (or another team there) has a spot now.
   const savedAlert = state.savedInviteAlert || null
   if (savedAlert) {
@@ -512,7 +519,7 @@ function invitesSheet(state) {
     block.appendChild(actions)
     sheet.appendChild(block)
   }
-  if (!savedAlert && !invites.length && !alerts.length && !unreadSignals.length && !backupNew && !chestsNew && !teamChat && !libTeamGc && !helpReplies && !helpOpen && !connectNew.length && !connectJoined.length && !connectRemindNow && !friendReqs && !friendAccepts.length && !friendCards.length && !friendInvites.length && !bulletinNew.length) {
+  if (!savedAlert && !invites.length && !alerts.length && !unreadSignals.length && !backupNew && !chestsNew && !teamChat && !libTeamGc && !helpReplies && !helpOpen && !connectNew.length && !connectJoined.length && !connectRemindNow && !friendReqs && !friendAccepts.length && !friendCards.length && !friendInvites.length && !bulletinNew.length && !ambNews.length) {
     sheet.appendChild(el('p', 'muted', "No messages, invites or partner alerts. If another agent signals you, it shows up here."))
   }
 
@@ -679,6 +686,27 @@ function invitesSheet(state) {
     }
     const later = el('button', 'btn btn-ghost', 'Later')
     later.onclick = () => { markAllBulletinSeen(state); hideOverlay(); setState(state) }
+    actions.append(view, later)
+    block.appendChild(actions)
+    sheet.appendChild(block)
+  }
+
+  // Ambassador Hub: one grouped entry for new posts by other agents
+  // (ambassador-news.js). View opens the Hub at the newest one; supporting
+  // a post stays optional, so Later just clears it.
+  if (ambNews.length) {
+    const block = el('div', 'bd-block amb-news')
+    block.innerHTML = `
+      <div class="amb-news-head">${tagPinSvg('a', 3, 'amb-news-pin')}<b>A signal beyond the city</b></div>
+      <p class="invite-body">${esc(newsLine(ambNews))}</p>
+      <small class="amb-news-at">${esc(agoText(ambNews[0].at))}</small>
+    `
+    const actions = el('div', 'invite-actions')
+    const view = el('button', 'btn btn-primary amb-news-view')
+    view.innerHTML = `${ambNews.length === 1 ? 'View post' : 'View posts'}${rcIcon('external')}`
+    view.onclick = () => { markAmbassadorNewsSeen(state); hideOverlay(); goBulletin(null, 'hub', ambNews[0].i) }
+    const later = el('button', 'btn btn-ghost', 'Later')
+    later.onclick = () => { markAmbassadorNewsSeen(state); hideOverlay(); setState(state) }
     actions.append(view, later)
     block.appendChild(actions)
     sheet.appendChild(block)

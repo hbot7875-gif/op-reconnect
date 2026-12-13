@@ -64,7 +64,7 @@ export function hubCardHtml(p) {
 }
 
 /** Mounts the Hub into a container (the Bulletin body). */
-export function mountHub(host, { onSubmitted } = {}) {
+export function mountHub(host, { onSubmitted, focusId = null } = {}) {
   let filter = 'all'
   let posts = []
   let next = null
@@ -91,6 +91,12 @@ export function mountHub(host, { onSubmitted } = {}) {
     posts = append ? posts.concat(res.posts) : res.posts
     next = res.next
     paint()
+    // Opened from the bell: bring that post into view, once.
+    if (focusId) {
+      const card = [...list.querySelectorAll('[data-amb]')].find((c) => c.dataset.amb === focusId)
+      focusId = null
+      if (card) { card.classList.add('is-focus'); card.scrollIntoView({ block: 'center', behavior: 'smooth' }) }
+    }
   }
   host.querySelector('.amb-hub').addEventListener('click', (e) => {
     const f = e.target.closest('[data-amb-f]')

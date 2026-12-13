@@ -447,3 +447,7 @@
 .amb-hub-head p { position: relative; padding-right: 64px; font-size: 13px; color: rgba(236,230,255,.86); }
 .amb-hub-whale { position: absolute; top: -6px; right: -2px; width: 78px; height: 42px; color: rgba(196,167,255,.28); pointer-events: none; }
 .amb-who .frd-av.is-fallback { display: grid; place-items: center; background: linear-gradient(135deg, #5b3fa8, #3a2670); color: #efe6ff; font: 800 14px var(--disp); }
+
+/* Ambassador Hub: new-post dot on the tab, and the post the bell opened. */
+.blt-seg button i.blt-dot { flex: none; width: 6px; height: 6px; margin-left: -2px; }
+.amb-card.is-focus { box-shadow: 0 0 0 1.5px rgba(196,167,255,.75), 0 0 18px rgba(155,108,242,.28); transition: box-shadow .6s; }
