@@ -69,8 +69,9 @@ test('"White Christmas (with V of BTS)" credited only to Bing Crosby counts for 
   assert.equal(bucketArtist('White Christmas', 'Bing Crosby'), 'bing crosby')
   assert.equal(bucketArtist('White Christmas (Remastered 2019)', 'Bing Crosby'), 'bing crosby')
   assert.equal(bucketArtist('White Christmas', 'Michael Bublé'), 'michael buble')
-  // Instrumentals key apart, so the credit never reaches the goal's title.
-  assert.equal(normKeyFull('White Christmas (with V of BTS) (Instrumental)'), 'white christmas instrumental')
+  // The instrumental shares the song's key, so the V credit reaches it too (owner 2026-12-13).
+  assert.equal(normKeyFull('White Christmas (with V of BTS) (Instrumental)'), 'white christmas')
+  assert.equal(bucketArtist('White Christmas (with V of BTS) (Instrumental)', 'Bing Crosby'), 'bing crosby v')
   // Only White Christmas is singled out.
   assert.equal(bucketArtist('Angel Pt. 1 (feat. Jimin of BTS, JVKE & Muni Long)', 'JVKE'), 'jvke')
   assert.equal(bucketArtist('Dynamite', 'BTS'), 'bts')
@@ -81,18 +82,19 @@ test('"White Christmas (with V of BTS)" credited only to Bing Crosby counts for 
     { track_name: 'White Christmas (with V of BTS)', artist_name: 'V, Bing Crosby', listened_at: t + 200 },
     { track_name: 'White Christmas', artist_name: 'Bing Crosby', listened_at: t + 400 },
     { track_name: 'White Christmas (with V of BTS) (Instrumental)', artist_name: 'Bing Crosby', listened_at: t + 600 },
+    { track_name: 'White Christmas - Instrumental', artist_name: 'V', listened_at: t + 800 },
+    { track_name: 'White Christmas (Instrumental)', artist_name: 'Michael Bublé', listened_at: t + 1000 },
   ]).values()][0].bucket
-  assert.equal(goalKeyPlays(day, key), 2, 'both V-version plays count; the original and the instrumental do not')
-  assert.equal(day['white christmas'].n, 3)
+  assert.equal(goalKeyPlays(day, key), 4, "V's song and V's instrumental count; Bing Crosby's original and Bublé's instrumental do not")
+  assert.equal(day['white christmas'].n, 6)
+  assert.equal(day['white christmas instrumental'], undefined)
 })
 
-test('White Christmas instrumentals never count (owner 2026-12-06); other songs keep their keys', () => {
-  for (const t of ['White Christmas (Instrumental)', 'White Christmas (with V of BTS) (Instrumental)', 'White Christmas - Instrumental', 'WHITE CHRISTMAS [Instrumental]'])
-    assert.equal(normKeyFull(t), 'white christmas instrumental', t)
-  for (const t of ['White Christmas', 'White Christmas (with V of BTS)'])
+test('every White Christmas instrumental spelling keys as the song (owner 2026-12-13); other songs keep their keys', () => {
+  for (const t of ['White Christmas (Instrumental)', 'White Christmas (with V of BTS) (Instrumental)', 'White Christmas - Instrumental', 'WHITE CHRISTMAS [Instrumental]', 'White Christmas', 'White Christmas (with V of BTS)'])
     assert.equal(normKeyFull(t), 'white christmas', t)
-  assert.ok(!goalKeys(WC).some((k) => splitGoalKey(k).base.includes('instrumental')), 'the goal has no instrumental key')
-  // Only White Christmas is singled out: other songs' bracket instrumentals key as before.
+  // Other songs: bracket instrumentals strip as before; the dash spelling still keys apart.
+  assert.equal(normKeyFull('Dynamite - Instrumental'), 'dynamite instrumental')
   assert.equal(normKeyFull('Dynamite (Instrumental)'), 'dynamite')
   assert.equal(normKeyFull('Love Is Blind (Instrumental)'), 'love is blind')
   assert.equal(normKeyFull('Blood Sweat & Tears (Japanese Version)'), 'blood sweat tears japanese ver')

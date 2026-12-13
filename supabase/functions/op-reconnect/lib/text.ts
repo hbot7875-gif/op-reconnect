@@ -41,20 +41,15 @@ function japaneseVersionBracket(s: string, base: string): boolean {
   return JAPANESE_VERSION_BRACKET.test(tail)
 }
 
-// A few songs have an instrumental recording that must NOT count for the
-// song's goal (owner, 2026-12-06: White Christmas, RM Gurlie Gallery).
-// "White Christmas - Instrumental" already keys apart ("white christmas
-// instrumental"), but the bracket spellings "White Christmas (Instrumental)"
-// and "White Christmas (with V of BTS) (Instrumental)" were stripped into the
-// song's own key. For the titles listed here only, a stripped bracket that
-// says Instrumental keys like the dash spelling. Every other title keeps
-// exactly the key it had (their instrumentals still count as before).
-const INSTRUMENTAL_APART = new Set(['white christmas'])
-const INSTRUMENTAL_BRACKET = /[([（【]\s*instrumental\s*[)\]）】]/i
-function instrumentalBracket(s: string, base: string): boolean {
-  const tail = String(s || '').trim().slice(String(base || '').length)
-  return INSTRUMENTAL_BRACKET.test(tail)
-}
+// White Christmas's instrumental counts for the song's goal (owner,
+// 2026-12-13, reversing the 2026-12-06 rule that kept it apart). Every
+// spelling of it meets the song's own key: "White Christmas (Instrumental)"
+// and "White Christmas (with V of BTS) (Instrumental)" already strip into it,
+// and the dash spelling "White Christmas - Instrumental" (which keys "white
+// christmas instrumental") is folded in here. The goal stays V's version
+// only (artist-only key + bucketArtist), so another artist's instrumental
+// still never counts. Other titles keep exactly the key they had.
+const INSTRUMENTAL_JOINS_SONG: Record<string, string> = { 'white christmas instrumental': 'white christmas' }
 
 /** Canonical bucket key for a raw track name.
  *
@@ -69,7 +64,7 @@ export function normKeyFull(s: string): string {
   const base = stripVersionSuffix(s)
   const key = normalizeKey(base)
   if (key && japaneseVersionBracket(s, base) && !/\bjapanese ver(sion)?\b/.test(key)) return `${key} japanese ver`
-  if (key && INSTRUMENTAL_APART.has(key) && instrumentalBracket(s, base)) return `${key} instrumental`
+  if (key && INSTRUMENTAL_JOINS_SONG[key]) return INSTRUMENTAL_JOINS_SONG[key]
   if (key || !s) return key
   const symbols = String(base || '').normalize('NFKC').replace(/[\s​-‍⁠︀-️]/gu, '')
   return symbols || normalizeKey(s)
