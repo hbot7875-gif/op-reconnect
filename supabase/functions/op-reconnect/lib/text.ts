@@ -49,7 +49,14 @@ function japaneseVersionBracket(s: string, base: string): boolean {
 // christmas instrumental") is folded in here. The goal stays V's version
 // only (artist-only key + bucketArtist), so another artist's instrumental
 // still never counts. Other titles keep exactly the key they had.
-const INSTRUMENTAL_JOINS_SONG: Record<string, string> = { 'white christmas instrumental': 'white christmas' }
+// Angel Pt. 1's "- Trailer Version" (the Fast X trailer cut, Musicat names it
+// "Angel Pt. 1 (feat. Jimin of BTS, JVKE & Muni Long) - Trailer Version")
+// also counts as the song (owner, 2026-12-13, AGENT118's This Is Jimin quest).
+const VERSION_JOINS_SONG: Record<string, string> = {
+  'white christmas instrumental': 'white christmas',
+  'angel pt 1 feat jimin of bts jvke muni long trailer version': 'angel pt 1',
+  'angel pt 1 trailer version': 'angel pt 1',
+}
 
 /** Canonical bucket key for a raw track name.
  *
@@ -64,7 +71,7 @@ export function normKeyFull(s: string): string {
   const base = stripVersionSuffix(s)
   const key = normalizeKey(base)
   if (key && japaneseVersionBracket(s, base) && !/\bjapanese ver(sion)?\b/.test(key)) return `${key} japanese ver`
-  if (key && INSTRUMENTAL_JOINS_SONG[key]) return INSTRUMENTAL_JOINS_SONG[key]
+  if (key && VERSION_JOINS_SONG[key]) return VERSION_JOINS_SONG[key]
   if (key || !s) return key
   const symbols = String(base || '').normalize('NFKC').replace(/[\s​-‍⁠︀-️]/gu, '')
   return symbols || normalizeKey(s)

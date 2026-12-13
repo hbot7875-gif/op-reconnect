@@ -95,6 +95,10 @@ test('every White Christmas instrumental spelling keys as the song (owner 2026-1
     assert.equal(normKeyFull(t), 'white christmas', t)
   // Other songs: bracket instrumentals strip as before; the dash spelling still keys apart.
   assert.equal(normKeyFull('Dynamite - Instrumental'), 'dynamite instrumental')
+  // Angel Pt. 1's trailer cut counts as the song (owner 2026-12-13); other trailer/dash versions are untouched.
+  assert.equal(normKeyFull('Angel Pt. 1 (feat. Jimin of BTS, JVKE & Muni Long) - Trailer Version'), 'angel pt 1')
+  assert.equal(normKeyFull('Angel Pt. 1 - Trailer Version'), 'angel pt 1')
+  assert.equal(normKeyFull('Angel Pt. 2 (feat. Jimin of BTS, JVKE, Charlie Puth & Muni Long) - Trailer Version').startsWith('angel pt 2'), true)
   assert.equal(normKeyFull('Dynamite (Instrumental)'), 'dynamite')
   assert.equal(normKeyFull('Love Is Blind (Instrumental)'), 'love is blind')
   assert.equal(normKeyFull('Blood Sweat & Tears (Japanese Version)'), 'blood sweat tears japanese ver')
