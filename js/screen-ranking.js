@@ -16,6 +16,7 @@ import { el, esc } from './state.js'
 import { getAgentNo } from './session.js'
 import { badgeById } from './badges.js'
 import { navIcon } from './nav-icons.js'
+import { creatorPinsHtml } from './creator-pins.js'
 
 const TABS = [
   { key: 'all', label: 'All' },
@@ -106,9 +107,12 @@ function paintList(body, agents, state) {
     }
     // "You" is its own element so it stays visible when a long codename
     // truncates, instead of being cut off as part of the name's text.
+    // Creator pins (creator-pins.js) sit right after the codename and never
+    // add height: the name truncates first, the 16px pins stay whole.
+    const pins = creatorPinsHtml(a.creator)
     const name = isMe
-      ? `<span class="rank-name-row"><span class="rank-name">${esc(a.codename)}</span><span class="rank-you">You</span></span>`
-      : `<span class="rank-name">${esc(a.codename)}</span>`
+      ? `<span class="rank-name-row"><span class="rank-name-line"><span class="rank-name">${esc(a.codename)}</span>${pins}</span><span class="rank-you">You</span></span>`
+      : pins ? `<span class="rank-name-line"><span class="rank-name">${esc(a.codename)}</span>${pins}</span>` : `<span class="rank-name">${esc(a.codename)}</span>`
     row.innerHTML = `
       <span class="rank-place" aria-label="Rank ${place}">${place}</span>
       <span class="rank-agent-icon${hasEquippedBadge ? ' has-equipped-badge' : ''}${frame && !photoOnlySrc ? ' is-polaroid' : ''}">${photoOnlySrc ? `<img class="rank-agent-photo" src="${photoOnlySrc}" alt="" decoding="async" width="60" height="60">` : badgeArt ? `<img class="rank-agent-photo" src="${esc(badgeThumb(badgeArt))}" data-badge-full="${esc(badgeArt)}" alt="" loading="lazy" decoding="async" width="60" height="60">` : (collectionBadge ? '🎖️' : badge ? badge.icon : '⟭⟬')}</span>

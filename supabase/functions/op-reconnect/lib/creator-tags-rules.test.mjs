@@ -111,3 +111,16 @@ test('announcement kind: contributors, starters, nobody else', async () => {
   assert.equal(announceKind(ownCreator({ badge: 0, playlist: 0 }, { playlist: true })), 'starter')
   assert.equal(announceKind(ownCreator({}, {})), null)
 })
+
+test('rankings: stars per agent in one pass, same counting as the card, admin out', async () => {
+  const { rankingCreators, playlistCount, starsFor } = await import('./creator-tags-rules.js')
+  const id = '37i9dQZF1DXcBWIGoYBM5M'
+  const art = [...Array(101)].map(() => ({ uploaded_by: 'AGENT001' })).concat([...Array(300)].map(() => ({ uploaded_by: 'AGENT000' })))
+  const vault = [{ agent_no: 'AGENT002', playlist_id: id }, { agent_no: 'AGENT002', playlist_id: 'abcdefghij12' }, { agent_no: 'AGENT001', playlist_id: 'zzzzzzzzzz12' }]
+  const lib = [{ agent_no: 'AGENT002', platform: 'spotify', url: `https://open.spotify.com/playlist/${id}?si=x` }]
+  const m = rankingCreators(art, vault, lib)
+  assert.deepEqual(m.get('AGENT001'), { b: 4, p: 1 })
+  assert.deepEqual(m.get('AGENT002'), { p: starsFor('playlist', playlistCount(vault.slice(0, 2), lib)) })
+  assert.equal(playlistCount(vault.slice(0, 2), lib), 2) // the LIB copy counts once
+  assert.equal(m.has('AGENT000'), false)
+})

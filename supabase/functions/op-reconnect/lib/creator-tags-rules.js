@@ -161,3 +161,28 @@ export function announceKind(own) {
   if (kinds.some((k) => own[k].canMake)) return 'starter'
   return null
 }
+
+/** Rankings: every agent's Creator Tag stars in one pass, from the same rows
+ *  the card counts (active art on live badges by uploaded_by; active Vault
+ *  rows and LIB rows by agent_no, one per playlist link). Admin left out.
+ *  → Map agentNo → { b?, p? } (stars 1–5), only agents with a star. */
+export function rankingCreators(artRows = [], vaultRows = [], libRows = []) {
+  const art = new Map()
+  for (const r of artRows) {
+    const a = String(r?.uploaded_by || '')
+    if (a) art.set(a, (art.get(a) || 0) + 1)
+  }
+  const vault = new Map()
+  const lib = new Map()
+  const push = (m, a, r) => { if (!a) return; if (!m.has(a)) m.set(a, []); m.get(a).push(r) }
+  for (const r of vaultRows) push(vault, String(r?.agent_no || ''), r)
+  for (const r of libRows) push(lib, String(r?.agent_no || ''), r)
+  const out = new Map()
+  for (const a of new Set([...art.keys(), ...vault.keys(), ...lib.keys()])) {
+    if (creatorHidden(a)) continue
+    const b = starsFor('badge', art.get(a) || 0)
+    const p = starsFor('playlist', playlistCount(vault.get(a) || [], lib.get(a) || []))
+    if (b || p) out.set(a, { ...(b ? { b } : {}), ...(p ? { p } : {}) })
+  }
+  return out
+}
