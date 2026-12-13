@@ -19,7 +19,8 @@ import { checkForWarUnlock } from './war-unlock.js'
 import { checkForHelpIntro } from './help-intro.js'
 import { checkForCollectionXpIntro } from './collection-xp-announce.js'
 import { checkForSweepAnnounce } from './sweep-announce.js'
-import { checkForCreatorAnnounce } from './creator-announce.js'
+import { checkForCommunityTagsAnnounce } from './community-tags-announce.js'
+import { checkForTagRewards } from './tag-rewards.js'
 import { birthdayCompleteMessage } from './birthday-era-popup.js'
 import { renderRecelebrateParty } from './screen-recelebrate.js'
 import { renderWard, teardownWard } from './screen-ward.js'
@@ -289,7 +290,8 @@ subscribe((state) => {
     checkForHelpIntro(state)
     checkForCollectionXpIntro(state)
     // Makers only, once: their Creator Tags on the Agent Card.
-    checkForCreatorAnnounce(state)
+    checkForCommunityTagsAnnounce(state)
+    checkForTagRewards(state)
     // The Bomb warning goes first: missing it can cost the whole agent file.
     checkForBombNudge(state)
     checkForMamaTeamPopup(state)

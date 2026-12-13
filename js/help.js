@@ -5,6 +5,7 @@
 import { el, esc, showOverlay, hideOverlay, toast, getState, setState } from './state.js'
 import { call } from './api.js'
 import { getAgentNo } from './session.js'
+import { rcIcon } from './reconnect-icons.js'
 import {
   HELP_TOPICS, HELP_ERRORS, HELP_MESSAGE_MAX, HELP_REPLY_MAX, topicLabel, diagnosticsLine,
   HELP_SCREENSHOT_MAX, HELP_SCREENSHOT_BYTES,
@@ -72,6 +73,7 @@ export function openHelp({ tab = 'new' } = {}) {
       <button type="button" role="tab" data-tab="mine" aria-selected="false">My requests${unread ? `<span class="help-tab-badge" aria-label="${unread} new repl${unread === 1 ? 'y' : 'ies'}">${unread}</span>` : ''}</button>
     </div>
     <section class="help-pane" data-pane="new">
+      <button type="button" class="gk-open help-guides" data-guides>${rcIcon('book')}<span><b>New to ReConnect?</b><small>See the visual guides: Home Base, missions, partners and the ARMY Bomb</small></span>${rcIcon('arrowRight')}</button>
       <p class="help-lede">Something not working? Have a question? Tell us here and we'll get back to you! 💜</p>
       <form class="help-form">
         <fieldset class="help-topics"><legend>What do you need help with?</legend>
@@ -106,6 +108,7 @@ export function openHelp({ tab = 'new' } = {}) {
     }
   }
   for (const t of sheet.querySelectorAll('[data-tab]')) t.onclick = () => showTab(t.dataset.tab)
+  sheet.querySelector('[data-guides]').onclick = () => import('./visual-guides.js').then((m) => m.openGuides({ back: () => openHelp({ tab }) }))
   const info = sheet.querySelector('.help-info')
   const more = sheet.querySelector('.help-info-more')
   info.onclick = () => { more.hidden = !more.hidden; info.setAttribute('aria-expanded', String(!more.hidden)) }

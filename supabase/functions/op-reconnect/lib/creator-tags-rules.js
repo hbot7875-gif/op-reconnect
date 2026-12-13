@@ -24,7 +24,13 @@ export const STAR_THRESHOLDS = Object.freeze({
   // HT Guide (community-tags-rules.js): agents helped to Home Base. Lower
   // than Creator Tags: each one needs another agent to restore Home Base.
   guide: Object.freeze([1, 3, 7, 15, 30]),
+  // HT Ambassador (ambassador-rules.js): approved promotional posts.
+  ambassador: Object.freeze([1, 5, 15, 30, 50]),
 })
+
+// Community tag milestone XP (migration 20261220130000): each star of each
+// community tag pays once. 68 XP for all five.
+export const TAG_STAR_XP = Object.freeze([3, 5, 10, 20, 30])
 
 export const CREATOR_LABEL = Object.freeze({ badge: 'Badge Maker', playlist: 'Playlist Maker' })
 export const CREATOR_SHORT = Object.freeze({ badge: 'Badge', playlist: 'Playlist' })

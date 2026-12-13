@@ -764,6 +764,9 @@ async function buildStateInner(supabase: SupabaseDB, content: GameContent, agent
       friendSignal: player.friend_signal || null,
       // City Bulletin bell: [{i, k, e, at, d, n}] per open post with activity.
       bulletinSignal: player.bulletin_signal || null,
+      // Community tag milestone XP not yet announced (rc_ct_award_xp): one
+      // combined pop-up, cleared by ackTagRewards. Same row, no extra read.
+      tagRewards: player.tag_reward_signal || null,
       // City Bulletin map dot: newest post another agent made that this one
       // may see (creation time only; the device keeps its own seen mark).
       bulletinNewAt: await bulletinFreshP,

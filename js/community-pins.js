@@ -6,6 +6,8 @@
 //   g  HT Guide: a little fairy with delicate wings (seafoam → teal → deep
 //      lagoon → aqua pearl → champagne gold). Drawn now so the tag system
 //      knows it; earned from Phase 2.
+//   a  HT Ambassador: a Whalien 52 whale with a tiny star (lilac → orchid
+//      → royal amethyst → iridescent pearl → champagne gold)
 // Rankings shows at most two pins per row (community-tags-rules.js).
 import { creatorPinSvg, ensurePinDefs } from './creator-pins.js'
 
@@ -21,6 +23,11 @@ const TIERS = {
   g3: { name: 'Deep lagoon', stops: ['#8ccbd5', '#3f8ea2', '#266a80'], rim: '#174a5c', dress: '#1f5d72', shine: 0.45 },
   g4: { name: 'Aqua pearl', stops: ['#ffffff', '#dff4f2', '#eefbf9', '#c5e6e3'], rim: '#82aeb0', dress: '#9ccbc8', shine: 0.62 },
   g5: { ...GOLD, dress: '#d4a24a' },
+  a1: { name: 'Lilac', stops: ['#f3ecff', '#d7c4f7', '#b79ee8'], rim: '#7d65ae', shine: 0.55 },
+  a2: { name: 'Orchid', stops: ['#fbd6f3', '#e09ad8', '#b965b6'], rim: '#7e3f80', shine: 0.5 },
+  a3: { name: 'Royal amethyst', stops: ['#d6c2ff', '#9a6cf2', '#5b36c0'], rim: '#3e2394', ink: '#241169', shine: 0.55 },
+  a4: { name: 'Iridescent pearl', stops: ['#ffffff', '#e6d8ff', '#cfeef4', '#ffd6ea'], rim: '#8a7fb4', shine: 0.7 },
+  a5: { ...GOLD, star: '#fffaf0' },
 }
 export const COMMUNITY_PIN_TIERS = TIERS
 
@@ -77,9 +84,24 @@ function fairySvg(k, n, t) {
 `
 }
 
-const LABEL = { c: 'ARMY Connector', g: 'HT Guide' }
+// HT Ambassador: a whale (after Whalien 52, a voice calling out to be
+// heard). One smooth body sweeping up into a raised tail, a pale belly
+// curve, a small eye, and a tiny four-point star above the head. Enamel like
+// the other pins: tier gradient, thin rim, one highlight on the back.
+const WHALE = 'M1.9 14.7C2.3 12.3 4.7 11 7.5 11.1c2.8.1 5 1.3 7.2.5 1.6-.6 2.6-2.1 3.1-4.1l-1.8-3.8c1.6.2 2.7 1.1 3.2 2.4.6-1.4 1.8-2.2 3.2-2.2l-2.5 4.1c-.2 4-2.4 7.6-6.6 8.8-3.2.9-7.2.8-9.6-.2-1.2-.5-1.9-1.3-1.8-1.9z'
+function whaleSvg(k, n, t) {
+  const g = `url(#cmpin-${k})`
+  return `<path d="M8.7 16.7c.3 1.5 1.3 2.6 2.8 3.1-.25-1.15-.1-2.1.35-3z" fill="${g}" stroke="${t.rim}" stroke-width="${rimW(n) - 0.25}" stroke-linejoin="round"/>
+    <path d="${WHALE}" fill="${g}" stroke="${t.rim}" stroke-width="${rimW(n)}" stroke-linejoin="round"/>
+    <path d="M3.1 15.8c2.6 1.1 6.6 1.2 9.8.2 2.6-.8 4.6-2.6 5.8-5-.9 3.2-3 5.4-6 6.2-3 .8-6.6.7-8.8-.2-.4-.3-.7-.7-.8-1.2z" fill="#fff" fill-opacity="${Math.min(0.5, t.shine * 0.65)}"/>
+    <path d="M5.3 12.3c1.8-.6 3.9-.5 5.8.2" fill="none" stroke="#fff" stroke-opacity="${t.shine}" stroke-width="1" stroke-linecap="round"/>
+    <circle cx="5.1" cy="13.6" r=".8" fill="${t.ink || t.rim}"/>
+    <path d="M6.2 3.6l.5 1.45 1.45.5-1.45.5-.5 1.45-.5-1.45-1.45-.5 1.45-.5z" fill="${t.star || '#fff4cf'}" stroke="${t.rim}" stroke-width=".5" stroke-linejoin="round"/>`
+}
 
-/** One pin: code 'b' | 'p' | 'c' | 'g', stars 1–5. */
+const LABEL = { c: 'ARMY Connector', g: 'HT Guide', a: 'HT Ambassador' }
+
+/** One pin: code 'b' | 'p' | 'c' | 'g' | 'a', stars 1–5. */
 export function tagPinSvg(code, stars, cls = '') {
   if (code === 'b' || code === 'p') return creatorPinSvg(code, stars)
   const n = Math.max(1, Math.min(5, Math.floor(Number(stars) || 0)))
@@ -88,7 +110,7 @@ export function tagPinSvg(code, stars, cls = '') {
   if (!t) return ''
   ensureDefs()
   const label = `${LABEL[code]}, ${n} star${n === 1 ? '' : 's'}`
-  return `<svg class="cr-pin cm-pin cm-pin-${k}${cls ? ` ${cls}` : ''}" viewBox="0 0 24 24" role="img" aria-label="${label}"><title>${label}</title>${code === 'c' ? heartsSvg(k, n, t) : fairySvg(k, n, t)}</svg>`
+  return `<svg class="cr-pin cm-pin cm-pin-${k}${cls ? ` ${cls}` : ''}" viewBox="0 0 24 24" role="img" aria-label="${label}"><title>${label}</title>${code === 'c' ? heartsSvg(k, n, t) : code === 'a' ? whaleSvg(k, n, t) : fairySvg(k, n, t)}</svg>`
 }
 
 /** The pins for a Rankings row: [[code, stars], …] from the board, or ''. */

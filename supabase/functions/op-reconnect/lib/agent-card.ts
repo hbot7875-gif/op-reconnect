@@ -32,7 +32,7 @@ import { displayDistrictName } from './playlist-maker-rules.js'
 import {
   publicCreator, ownCreator, creatorHidden, playlistCount, mergePlaylists, isCreatorKind, WORKS_LIMIT, worksOffset, nextOffset,
 } from './creator-tags-rules.js'
-import { tagsFromRow, chosenTags, ownConnector, ownGuide } from './community-tags-rules.js'
+import { tagsFromRow, chosenTags, ownConnector, ownGuide, ownAmbassador } from './community-tags-rules.js'
 import { tagRow } from './referrals.ts'
 
 const CARD_COLS = 'agent_no, codename, mode, card_key, card_bio, card_fav_badge, card_skin, card_show_district, card_share_charge, card_bio_hidden_at, card_bio_locked_until, card_live, avatar_crop, card_tags'
@@ -241,6 +241,7 @@ export async function getAgentCard(supabase: SupabaseDB, content: GameContent, p
       // ARMY Connector numbers and the saved tag choice (null = automatic).
       connector: ownConnector(creatorN.row),
       guide: ownGuide(creatorN.row),
+      ambassador: ownAmbassador(creatorN.row),
       cardTags: player.card_tags ?? null,
     }
   }

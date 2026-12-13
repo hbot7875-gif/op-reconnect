@@ -35,6 +35,17 @@ export function homeBaseGuideHtml(d) {
     </li>`).join('')}</ol>`
 }
 
+/** A small "How to play" row on Home Base, always there (also after the
+ *  checklist is hidden or done). Opens the shared walkthrough viewer. */
+export function homeBaseHowTo(d) {
+  if (d?.id !== HOME_BASE_ID) return null
+  const b = el('button', 'gk-open hb-howto')
+  b.type = 'button'
+  b.innerHTML = `${rcIcon('book')}<span><b>How to play</b><small>A quick visual guide to Home Base</small></span>${rcIcon('arrowRight')}`
+  b.onclick = () => import('./visual-guides.js').then((m) => m.openGuideViewer('play'))
+  return b
+}
+
 /** The card, or null when it shouldn't show (not Home Base, done, hidden). */
 export function homeBaseGuideCard(d) {
   if (d?.id !== HOME_BASE_ID) return null

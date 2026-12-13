@@ -10,13 +10,15 @@ import { call } from './api.js'
 import { getAgentNo } from './session.js'
 import { rcIcon } from './reconnect-icons.js'
 import { tagPinSvg } from './community-pins.js'
+import { starLadderHtml } from './tag-ladder.js'
 import { friendAct, friendErrText } from './friends.js'
+import { rememberRefCode } from './ref-code.js'
 import {
   TAG_LABEL, TAG_SHORT, PIN_CODE, CARD_TAGS_MAX, tagUnitText, chosenTags, refLink, GUIDE_KINDS,
 } from '../supabase/functions/op-reconnect/lib/community-tags-rules.js'
 import { nextStar } from '../supabase/functions/op-reconnect/lib/creator-tags-rules.js'
 
-export const TAG_ICON = Object.freeze({ badge: 'palette', playlist: 'headphones', connector: 'heartHandshake', guide: 'wand' })
+export const TAG_ICON = Object.freeze({ badge: 'palette', playlist: 'headphones', connector: 'heartHandshake', guide: 'wand', ambassador: 'whale' })
 const starsText = (n) => '★'.repeat(Math.max(0, Math.min(5, n)))
 const CREATOR = ['badge', 'playlist']
 
@@ -52,6 +54,7 @@ export function wireTags(root, card, { back = null, openWorks, onTagsSaved } = {
       if (CREATOR.includes(k)) return openWorks?.(card, k, back)
       if (k === 'connector' && card.self) return openConnector({ back })
       if (k === 'guide' && card.self) return openGuide({ back })
+      if (k === 'ambassador' && card.self) return import('./ambassador.js').then((m) => m.openAmbassador({ back }))
       return openTagSheet(card, { back, openWorks, onTagsSaved })
     }
   }
@@ -64,6 +67,7 @@ const ABOUT = {
   playlist: 'Playlists they shared in the Vault or the LOVE IS BLIND? corner.',
   connector: 'ARMYs who joined with their code and restored Home Base.',
   guide: 'Agents they helped who then restored Home Base.',
+  ambassador: 'Their own posts about HT, approved for the Ambassador Hub.',
 }
 
 /** Every tag with stars and counts. The owner also sees progress and picks
@@ -79,7 +83,7 @@ export function openTagSheet(card, { back = null, openWorks, onTagsSaved } = {})
   const progressOf = (k) => {
     if (!own) return ''
     const n = tags[k]?.count || 0
-    const next = k === 'connector' ? own.connector?.next : k === 'guide' ? (own.guide?.next ?? nextStar(k, n)) : (own.creator?.[k]?.next ?? nextStar(k, n))
+    const next = k === 'connector' ? own.connector?.next : k === 'guide' ? (own.guide?.next ?? nextStar(k, n)) : k === 'ambassador' ? (own.ambassador?.next ?? nextStar(k, n)) : (own.creator?.[k]?.next ?? nextStar(k, n))
     return next ? `${next.toGo} more for ${starsText(next.stars)}` : 'Top star reached'
   }
   const paint = () => {
@@ -104,6 +108,7 @@ export function openTagSheet(card, { back = null, openWorks, onTagsSaved } = {})
         if (CREATOR.includes(k)) openWorks?.(card, k, () => openTagSheet(card, { back, openWorks, onTagsSaved }))
         else if (k === 'connector' && own) openConnector({ back: () => openTagSheet(card, { back, openWorks, onTagsSaved }) })
         else if (k === 'guide' && own) openGuide({ back: () => openTagSheet(card, { back, openWorks, onTagsSaved }) })
+        else if (k === 'ambassador' && own) import('./ambassador.js').then((m) => m.openAmbassador({ back: () => openTagSheet(card, { back, openWorks, onTagsSaved }) }))
       }
     }
     for (const b of body.querySelectorAll('[data-pick]')) {
@@ -156,8 +161,9 @@ function connectorHtml(res) {
     <div class="cn-prog">${next
       ? `<div class="cn-prog-row"><span>Next ${starsText(next.stars)}${reward}</span><b>${c.qualified} / ${next.need}</b></div><div class="ac-bar"><i style="width:${next.pct}%"></i></div>`
       : '<div class="cn-prog-row"><span>Top star reached · <b>Golden Connection</b> unlocked</span></div>'}</div>
-    <div class="cn-code"><span class="cn-code-k">Your code</span><b class="cn-code-v">${esc(res.code || '—')}</b>
-      <button type="button" class="cn-btn" data-copy ${res.code ? '' : 'disabled'}>${rcIcon('link')}Copy link</button>
+    ${starLadderHtml('connector', c.qualified, ['qualified ARMY', 'qualified ARMYs'])}
+    <div class="cn-code"><span class="cn-code-k">Your HT sign-up code</span><b class="cn-code-v">${esc(res.code || '—')}</b>
+      <button type="button" class="cn-btn" data-copy ${res.code ? '' : 'disabled'}>${rcIcon('link')}Copy sign-up link</button>
       <button type="button" class="cn-btn is-main" data-share-card>${rcIcon('share')}Share card</button></div>
     ${list.length ? `<ul class="cn-list">${list.map((r) => {
       const [label, cls] = STATE[r.state] || STATE.home_base
@@ -181,6 +187,7 @@ export async function openConnector({ back = null, onShare } = {}) {
   const res = await call('getMyReferrals', { agentNo: getAgentNo() }).catch(() => null)
   if (!sheet.isConnected) return
   if (!res?.success) { body.innerHTML = '<p class="ac-note">Couldn’t open this right now. Try again.</p>'; return }
+  rememberRefCode(res.code)
   body.innerHTML = connectorHtml(res) + (back ? '<div class="ac-actions is-one"><button class="btn btn-ghost ac-act" type="button" data-back>Back</button></div>' : '')
   const copy = body.querySelector('[data-copy]')
   if (copy) copy.onclick = async () => {
@@ -221,6 +228,8 @@ export function guideHtml(res) {
     <div class="cn-prog">${next
       ? `<div class="cn-prog-row"><span>Next ${starsText(next.stars)}</span><b>${g.assists} / ${next.need}</b></div><div class="ac-bar"><i style="width:${next.pct}%"></i></div>`
       : '<div class="cn-prog-row"><span>Top star reached</span></div>'}</div>
+    ${starLadderHtml('guide', g.assists, ['agent helped', 'agents helped'])}
+    <button type="button" class="gk-open" data-kit>${rcIcon('book')}<span><b>Guide kit</b><small>Walkthroughs and answers to share with new agents</small></span>${rcIcon('arrowRight')}</button>
     <button type="button" class="gd-switch${res.optin ? ' is-on' : ''}" role="switch" aria-checked="${res.optin ? 'true' : 'false'}" data-optin>
       <span><b>I’m happy to help</b><small>New agents’ questions show in your Helping Zone. Optional.</small></span><i aria-hidden="true"></i></button>
     <div class="gd-counts"><b>What counts</b>
@@ -245,6 +254,7 @@ export async function openGuide({ back = null } = {}) {
   if (!res?.success) { body.innerHTML = '<p class="ac-note">Couldn’t open this right now. Try again.</p>'; return }
   body.innerHTML = guideHtml(res) + `<div class="ac-actions is-one"><button class="btn btn-ghost ac-act" type="button" data-back>${back ? 'Back' : 'Close'}</button></div>`
   wireGuideSwitch(body, res)
+  body.querySelector('[data-kit]').onclick = () => import('./guide-kit.js').then((m) => m.openGuideKit({ back: () => openGuide({ back }), assists: res.guide?.assists }))
   body.querySelector('[data-back]').onclick = () => (back ? back() : hideOverlay())
 }
 

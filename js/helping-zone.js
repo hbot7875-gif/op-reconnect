@@ -24,6 +24,7 @@ import { socialLineHtml } from './social-line.js'
 import { el, esc, toast, showOverlay, hideOverlay, getState } from './state.js'
 import { call } from './api.js'
 import { getAgentNo } from './session.js'
+import { rcIcon } from './reconnect-icons.js'
 import { goDistrict, goBulletin } from './router.js'
 import { ASK_TOPICS } from '../supabase/functions/op-reconnect/lib/bulletin-rules.js'
 import { openBackupPassFlow, markBackupHelpSeen, openAskFriends } from './backup-pass.js'
@@ -347,6 +348,18 @@ function askGuideBlock(api) {
   return box
 }
 
+/** The shared visual guides: the Guide Kit for agents who can help, the
+ *  walkthroughs for new agents still on Home Base. */
+function guidesBlock(newAgent, api) {
+  const b = el('button', 'gk-open hz-kit')
+  b.type = 'button'
+  b.innerHTML = newAgent
+    ? `${rcIcon('book')}<span><b>Visual guides</b><small>How Home Base, missions and the ARMY Bomb work</small></span>${rcIcon('arrowRight')}`
+    : `${rcIcon('book')}<span><b>Guide kit</b><small>Walkthroughs and answers to share with new agents</small></span>${rcIcon('arrowRight')}`
+  b.onclick = () => (newAgent ? api.openGuides() : api.openGuideKit())
+  return b
+}
+
 /** Guides who switched on "happy to help": new agents asking or looking
  *  for a Home Base team. Tapping opens the post on the Bulletin. */
 function guideListBlock(guide, api) {
@@ -391,6 +404,7 @@ export function helpingZoneSheet(data, api) {
   const body = el('div', 'hz-body')
   if (data.askGuide && api.askGuide) body.appendChild(askGuideBlock(api))
   if (data.guide?.optin && api.openPost) body.appendChild(guideListBlock(data.guide, api))
+  if (api.openGuides && api.openGuideKit) body.appendChild(guidesBlock(!!data.askGuide, api))
   if (data.asHelper) body.appendChild(helpingBlock(data.asHelper, api))
   body.appendChild(data.asOwner ? ownPassBlock(data.asOwner, api) : passesBlock(data.backupPasses || 0, api))
   body.appendChild(requestsBlock(data.openRequests || [], !!data.asHelper, api))
@@ -411,6 +425,8 @@ export async function openHelpingZone() {
     agentNo: getAgentNo, openPass: openBackupPassFlow, reload: openHelpingZone,
     askGuide: () => import('./screen-bulletin.js').then((m) => m.openAskGuide()),
     openPost: (a) => { hideOverlay(); goBulletin(null, a.kind === 'team' ? 'team' : 'ask', a.id) },
+    openGuides: () => import('./visual-guides.js').then((m) => m.openGuides({ back: openHelpingZone })),
+    openGuideKit: () => import('./guide-kit.js').then((m) => m.openGuideKit({ back: openHelpingZone, assists: data?.guide?.assists })),
   }
 
   const loading = el('div', 'sheet hz-sheet')

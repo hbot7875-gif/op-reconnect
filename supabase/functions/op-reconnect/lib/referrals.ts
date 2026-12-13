@@ -12,15 +12,26 @@
 // direction hide an invitee from the inviter's list.
 import type { SupabaseDB } from './config.ts'
 import {
-  cleanAnyCode, cleanCardTags, newRefCode, refLink, referralState, ownConnector, ownGuide, tagsFromRow, chosenTags, LIB_CODE_RE,
+  cleanAnyCode, cleanCardTags, newRefCode, refLink, referralState, ownConnector, ownGuide, ownAmbassador, tagsFromRow, chosenTags, LIB_CODE_RE,
 } from './community-tags-rules.js'
 import { creatorHidden } from './creator-tags-rules.js'
 
 const agentOf = (p: any) => String(p?.agentNo || '').trim().toUpperCase()
 const fail = (error: string) => ({ success: false, error })
-export const TAG_COLS = 'agent_no, badge_n, playlist_n, connector_q, connector_p, connector_f, guide_n'
+export const TAG_COLS = 'agent_no, badge_n, playlist_n, connector_q, connector_p, connector_f, guide_n, ambassador_n'
 
 /** One agent's tag summary row (null when they have nothing to count). */
+/** The app showed the milestone XP pop-up: clear that announcement, unless
+ *  a newer one arrived since (then its own pop-up shows it). */
+export async function ackTagRewards(supabase: SupabaseDB, params: any) {
+  const me = String(params?.agentNo || '').trim().toUpperCase()
+  const at = String(params?.at || '')
+  if (!me || !/^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(at)) return { success: false, error: 'bad_request' }
+  const { error } = await supabase.from('rc_players').update({ tag_reward_signal: null })
+    .eq('agent_no', me).eq('tag_reward_signal->>at', at)
+  return error ? { success: false, error: 'save_failed' } : { success: true }
+}
+
 export async function tagRow(supabase: SupabaseDB, agentNo: string) {
   const { data } = await supabase.from('rc_community_tags').select(TAG_COLS).eq('agent_no', agentNo).maybeSingle()
   return data || null
@@ -141,7 +152,7 @@ export async function getMyTags(supabase: SupabaseDB, params: any) {
     supabase.from('rc_players').select('card_tags').eq('agent_no', me).maybeSingle(),
   ])
   const tags = tagsFromRow(row, me)
-  return { success: true, tags, shown: chosenTags(tags, pl.data?.card_tags ?? null), cardTags: pl.data?.card_tags ?? null, connector: ownConnector(row), guide: ownGuide(row) }
+  return { success: true, tags, shown: chosenTags(tags, pl.data?.card_tags ?? null), cardTags: pl.data?.card_tags ?? null, connector: ownConnector(row), guide: ownGuide(row), ambassador: ownAmbassador(row) }
 }
 
 /* ── Admin: flagged referrals ─────────────────────────────────────────── */

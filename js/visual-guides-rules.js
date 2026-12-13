@@ -1,0 +1,96 @@
+// Visual guides: the beginner walkthroughs shared by the Ambassador Promotion
+// Kit, the HT Guide Kit and Get help. Pure data and helpers only: no DOM,
+// no network, so every rule here is testable.
+//
+// The slides are static JPEGs in public/guides/, made from screenshots of a
+// demo agent (no real player appears). Each exists once, as an Instagram post
+// (1080×1350) and a story (1080×1920). A tutorial lists slide names, so two
+// tutorials can share a slide without a second copy of the file. The agent's
+// invite code is stamped onto the empty right half of every slide's footer
+// band on this phone when they save or share; nothing is uploaded.
+
+import { cleanRefCode } from '../supabase/functions/op-reconnect/lib/community-tags-rules.js'
+
+export const GUIDE_FORMATS = {
+  post: { label: 'Post', w: 1080, h: 1350, band: [1232, 1350] },
+  story: { label: 'Story', w: 1080, h: 1920, band: [1592, 1710] },
+}
+
+export const GUIDES = [
+  { id: 'play', title: 'How to play ReConnect', sub: 'Home Base, your missions and the 7-day deadline',
+    slides: ['play-0', 'play-1', 'play-2', 'play-3', 'play-4', 'play-5', 'play-6', 'play-7', 'play-8'] },
+  { id: 'partner', title: 'Find a ReConnect partner', sub: 'Invite an ARMY or share your team invite link',
+    slides: ['partner-0', 'play-5'] },
+  { id: 'bomb', title: 'What about the ARMY Bomb?', sub: 'Charge Cells, Era Cards and what happens if it stays dark',
+    slides: ['bomb-0', 'bomb-1', 'bomb-2', 'bomb-3', 'bomb-4', 'bomb-5'] },
+]
+
+/** One-image explainers for the Promotion Kit: the two summary flowcharts,
+ *  the same files as the last slide of each tutorial. */
+export const PROMO_SLIDES = [
+  { slide: 'play-8', title: 'How to play ReConnect (one image)' },
+  { slide: 'bomb-5', title: 'ARMY Bomb (one image)' },
+]
+
+/** Short, copyable answers for the questions new agents ask most. Checked
+ *  against the game: 7-day district attempt (handlers.ts), 20 album-goal
+ *  streams per Charge Cell (charge-economy.ts), +2h per Cell and +10h per
+ *  Era Card, 7 days dark → active district reset, 14 days → account deleted
+ *  (agent-charge.ts, rc_delete_inactive_agents_scheduled). */
+export const BEGINNER_QA = [
+  { q: 'What is HopeTrackers?', a: 'HopeTrackers (HT) is a game made by ARMYs for ARMYs. In OP: ReConnect we restore all places on the map by streaming BTS. 💜' },
+  { q: 'What do I do first?', a: 'Open Home Base: tap the centre of the map on the home page. Scroll down and you will see your Track, Album and ReConnect quests.' },
+  { q: 'Are the goals daily?', a: 'No! All the goals you see are for 7 days, not for a single day. You get 7 days for each place.' },
+  { q: 'What if I don’t finish in 7 days?', a: 'The district resets and you need to start it again. If you finish everything in time, it’s restored and you move on to the next place on the map.' },
+  { q: 'How do I find a ReConnect partner?', a: 'In your ReConnect quest, tap Invite teammates or the open spot. Invite an ARMY from the list, or share the quest team invite link with a friend.' },
+  { q: 'How do I get Charge Cells?', a: 'Stream the albums in your Album goals, in whatever district you are in. Every 20 album goal streams gives you 1 Charge Cell.' },
+  { q: 'How do I charge the ARMY Bomb?', a: 'Tap the ARMY Bomb on the City map. Feed it a Charge Cell (+2 hours) or use a lit Era Card (+10 hours). You light an Era Card by streaming every track of that era in a week.' },
+  { q: 'What if my ARMY Bomb stays dark?', a: '7 days straight: your active district gets reset. 14 days straight: your account gets deleted. So keep it charged!' },
+]
+
+/** Where the agents who need help are, for Guides. */
+export const FIND_HELP_STEPS = [
+  'Turn on “I’m happy to help” in your HT Guide sheet.',
+  'Open the Helping Zone on the City map: new agents’ questions and Home Base teams show there.',
+  'On the City Bulletin, check Ask ARMY and Find teammates.',
+]
+
+export const guideById = (id) => GUIDES.find((g) => g.id === id) || null
+
+/** The served path of one slide. */
+export function guideSrc(slide, fmt = 'post') {
+  const f = GUIDE_FORMATS[fmt] ? fmt : 'post'
+  if (!/^[a-z]+-\d+$/.test(String(slide))) return null
+  return `/guides/${slide}-${f}.jpg`
+}
+
+/** The invite code inside a referral link (https://hopetrackers.org/j/CODE). */
+export function refCodeFromLink(link) {
+  const m = /\/j\/([A-Za-z0-9]+)\/?$/.exec(String(link || ''))
+  return m ? cleanRefCode(m[1]) : null
+}
+
+export const cleanGuideCode = (code) => cleanRefCode(code)
+
+/** What goes on the right of the footer band: the code and its short link,
+ *  or just the site when the agent's code isn't known on this phone. */
+export function stampText(code) {
+  const c = cleanGuideCode(code)
+  return c
+    ? { kicker: 'NEW TO HT? SIGN UP WITH MY CODE', main: c, link: `hopetrackers.org/j/${c}` }
+    : { kicker: 'JOIN THE GAME', main: null, link: 'hopetrackers.org' }
+}
+
+/** The text that goes with a shared tutorial. */
+export function guideCaption(title, code) {
+  const c = cleanGuideCode(code)
+  return c
+    ? `${title} 💜 Play with us on HopeTrackers — new to HT? Sign up with my code ${c}: hopetrackers.org/j/${c}`
+    : `${title} 💜 Play with us on HopeTrackers: hopetrackers.org`
+}
+
+/** File name for a saved slide: ht-how-to-play-reconnect-3-post.jpg */
+export function guideFileName(title, index, fmt) {
+  const slug = String(title).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+  return `ht-${slug}-${index + 1}-${GUIDE_FORMATS[fmt] ? fmt : 'post'}.jpg`
+}

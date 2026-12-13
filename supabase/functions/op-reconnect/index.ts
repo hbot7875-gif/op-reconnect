@@ -51,8 +51,12 @@ import {
   getAgentCard, getCreatorWorks, getMyCreator, saveAgentCard, reportAgentCard, inviteByCard, blockAgent, unblockAgent, listBlockedAgents,
   adminCardReports, adminModerateCard,
 } from './lib/agent-card.ts'
-import { getMyReferrals, getMyTags, setCardTags, adminReferrals, adminReferralDecide } from './lib/referrals.ts'
+import { getMyReferrals, getMyTags, setCardTags, adminReferrals, adminReferralDecide, ackTagRewards } from './lib/referrals.ts'
 import { getMyGuide, setGuideOptin, adminGuides, adminGuideRemove } from './lib/guide.ts'
+import {
+  getMyAmbassador, removeMyAmbassadorPost, addAmbassadorAccount, verifyXAccount, removeAmbassadorAccount, submitAmbassadorPost,
+  getAmbassadorHub, reportAmbassadorPost, adminAmbassador, adminAmbassadorDecide, adminAmbassadorAccount, adminAmbassadorReviewAll,
+} from './lib/ambassador.ts'
 import { getFriends, friendAction, sendFriendSignal, thankFriendSignals } from './lib/friends.ts'
 import { wocInviteFriends, wocInviteFriend, backupAskFriends, backupAskFriend, backupAskStatus, friendBackupDetail } from './lib/friends-invites.ts'
 import {
@@ -264,6 +268,16 @@ const ROUTES: Record<string, Route> = {
   // Community Tags · HT Guide (guide.ts)
   getMyGuide: { auth: 'agent', handler: (sb, p) => getMyGuide(sb, p) },
   setGuideOptin: { auth: 'agent', handler: (sb, p) => setGuideOptin(sb, p) },
+  // Community Tags · HT Ambassador (ambassador.ts)
+  getMyAmbassador: { auth: 'agent', handler: (sb, p) => getMyAmbassador(sb, p) },
+  ackTagRewards: { auth: 'agent', handler: (sb, p) => ackTagRewards(sb, p) },
+  submitAmbassadorPost: { auth: 'agent', handler: (sb, p) => submitAmbassadorPost(sb, p) },
+  removeMyAmbassadorPost: { auth: 'agent', handler: (sb, p) => removeMyAmbassadorPost(sb, p) },
+  addAmbassadorAccount: { auth: 'agent', handler: (sb, p) => addAmbassadorAccount(sb, p) },
+  verifyXAccount: { auth: 'agent', handler: (sb, p) => verifyXAccount(sb, p) },
+  removeAmbassadorAccount: { auth: 'agent', handler: (sb, p) => removeAmbassadorAccount(sb, p) },
+  getAmbassadorHub: { auth: 'agent', handler: (sb, p) => getAmbassadorHub(sb, p) },
+  reportAmbassadorPost: { auth: 'agent', handler: (sb, p) => reportAmbassadorPost(sb, p) },
   saveAgentCard: { auth: 'agent', handler: async (sb, p) => saveAgentCard(sb, await loadContent(sb), p) },
   inviteByCard: { auth: 'agent', handler: async (sb, p) => inviteByCard(sb, await loadContent(sb), p) },
   reportAgentCard: { auth: 'agent', handler: (sb, p) => reportAgentCard(sb, p) },
@@ -371,6 +385,10 @@ const ROUTES: Record<string, Route> = {
   adminReferralDecide: { auth: 'admin', handler: (sb, p) => adminReferralDecide(sb, p) },
   adminGuides: { auth: 'admin', handler: (sb, p) => adminGuides(sb, p) },
   adminGuideRemove: { auth: 'admin', handler: (sb, p) => adminGuideRemove(sb, p) },
+  adminAmbassador: { auth: 'admin', handler: (sb, p) => adminAmbassador(sb, p) },
+  adminAmbassadorDecide: { auth: 'admin', handler: (sb, p) => adminAmbassadorDecide(sb, p) },
+  adminAmbassadorAccount: { auth: 'admin', handler: (sb, p) => adminAmbassadorAccount(sb, p) },
+  adminAmbassadorReviewAll: { auth: 'admin', handler: (sb, p) => adminAmbassadorReviewAll(sb, p) },
   adminModerateCard: { auth: 'admin', handler: (sb, p) => adminModerateCard(sb, p) },
   adminBulletin: { auth: 'admin', handler: async (sb, p) => adminBulletin(sb, await loadContent(sb), p) },
   adminModerateBulletin: { auth: 'admin', handler: (sb, p) => adminModerateBulletin(sb, p) },

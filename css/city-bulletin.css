@@ -400,3 +400,50 @@
   transform-box: fill-box; transform-origin: center; animation: blt-fresh 2s ease-in-out infinite; }
 @keyframes blt-fresh { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .7; transform: scale(.85); } }
 @media (prefers-reduced-motion: reduce) { .cm-tool-fresh { animation: none; } }
+
+/* HT Ambassador Hub (Community Tags Phase 3, ambassador.js) */
+.blt-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 3px; margin: 0 12px 8px; border-radius: 12px; background: rgba(0,0,0,.28); border: 1px solid rgba(255,255,255,.06); }
+.blt-seg button { height: 36px; border: 0; border-radius: 9px; background: none; color: var(--v-ink-3); font: 700 12.5px var(--body); display: flex; align-items: center; justify-content: center; gap: 6px; }
+.blt-seg button .rl-i { width: 15px; height: 15px; }
+.blt-seg button.is-on { background: var(--v-surface-2, rgba(255,255,255,.08)); color: var(--v-ink-1); box-shadow: inset 0 0 0 1px rgba(196,167,255,.28); }
+.amb-hub-head { padding: 2px 4px 10px; }
+.amb-hub-head p { margin: 0 0 10px; font-size: 12.5px; line-height: 1.45; color: var(--v-ink-2); }
+.amb-hub-acts { display: flex; gap: 8px; }
+.amb-hub-acts .btn { flex: 1; min-height: 38px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 12.5px; }
+.amb-hub-acts .rl-i { width: 15px; height: 15px; }
+.amb-filters { display: flex; gap: 6px; margin: 0 4px 10px; }
+.amb-filters button { height: 30px; padding: 0 13px; border-radius: 99px; border: 1px solid var(--v-line-1); background: var(--v-surface-1); color: var(--v-ink-2); font: 600 12px var(--body); }
+.amb-filters button.is-on { border-color: var(--v-violet-hi); background: rgba(139,92,246,.16); color: var(--v-ink-1); }
+.amb-list { display: grid; gap: 8px; padding-bottom: 12px; }
+.amb-card { padding: 12px; border-radius: 14px; background: var(--v-surface-1); border: 1px solid var(--v-line-1); }
+.amb-top { display: flex; align-items: center; gap: 8px; }
+.amb-who { display: flex; align-items: center; gap: 9px; flex: 1; min-width: 0; cursor: pointer; }
+.amb-who .frd-av { width: 36px; height: 36px; border-radius: 10px; flex: none; }
+.amb-who b { display: flex; align-items: center; gap: 5px; font: 800 12.5px/1.2 var(--disp); letter-spacing: .02em; text-transform: uppercase; color: var(--v-ink-1); white-space: nowrap; overflow: hidden; }
+.amb-who small { display: block; margin-top: 2px; font-size: 11px; color: var(--v-ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.amb-pin { width: 16px; height: 16px; flex: none; }
+.amb-plat { flex: none; padding: 3px 8px; border-radius: 99px; font: 700 10.5px var(--body); letter-spacing: .02em; border: 1px solid var(--v-line-1); color: var(--v-ink-2); }
+.amb-plat.is-ig { color: #f3b6e2; border-color: rgba(243,182,226,.35); }
+.amb-plat.is-x { color: var(--v-ink-1); border-color: rgba(255,255,255,.25); }
+.amb-more { flex: none; }
+.amb-cap { margin: 9px 0 0; font-size: 13px; line-height: 1.45; color: var(--v-ink-1); overflow-wrap: anywhere; }
+.amb-open { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 8px; min-height: 31px; border-radius: 9px; background: rgba(139,92,246,.14); border: 1px solid rgba(196,167,255,.3); color: var(--v-ink-1); font: 700 12.5px var(--body); text-decoration: none; }
+.amb-open .rl-i { width: 13px; height: 13px; transform: rotate(-45deg); }
+.amb-open { font-size: 12px; }
+.amb-hint { margin: 4px 2px 10px; min-height: 16px; font-size: 11.5px; color: var(--v-ink-3); }
+.amb-acc-pick { margin-bottom: 10px; }
+.amb-sheet .amb-url { display: block; width: 100%; box-sizing: border-box; }
+.amb-hub-acts .btn, .amb-sheet .blt-actions .btn { font-family: var(--body); text-transform: none; letter-spacing: 0; font-weight: 700; }
+/* Ambassador Hub: its own calm dark purple (the Notice board keeps its cork) */
+.blt-board.is-hub {
+  border: 1px solid rgba(196,167,255,.16); padding: 14px 10px 6px;
+  background:
+    radial-gradient(120% 60% at 85% 0%, rgba(150,110,255,.22), transparent 60%),
+    radial-gradient(90% 50% at 0% 100%, rgba(110,70,200,.16), transparent 65%),
+    linear-gradient(180deg, #1f1636, #160f28 60%, #130d22);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.05), 0 8px 24px rgba(10,4,24,.35); }
+.blt-board.is-hub .amb-card { background: rgba(255,255,255,.035); border-color: rgba(196,167,255,.14); }
+.amb-hub-head { position: relative; }
+.amb-hub-head p { position: relative; padding-right: 64px; font-size: 13px; color: rgba(236,230,255,.86); }
+.amb-hub-whale { position: absolute; top: -6px; right: -2px; width: 78px; height: 42px; color: rgba(196,167,255,.28); pointer-events: none; }
+.amb-who .frd-av.is-fallback { display: grid; place-items: center; background: linear-gradient(135deg, #5b3fa8, #3a2670); color: #efe6ff; font: 800 14px var(--disp); }

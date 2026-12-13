@@ -101,6 +101,9 @@ export function renderBulletin(scene, state, scr = {}) {
     <div class="blt-top"><button class="blt-back" type="button" aria-label="Back to City">${rcIcon('arrowRight')}</button>
       <div class="blt-title">${BOARD_ICON}<h1>City Bulletin</h1><p>The ARMY notice board</p></div>
       <button class="blt-new" type="button" aria-label="Create a post">+</button></div>
+    <div class="blt-seg" role="tablist" aria-label="City Bulletin sections">
+      <button type="button" role="tab" data-view="board" aria-selected="true" class="is-on">${rcIcon('bookmark')}Notice board</button>
+      <button type="button" role="tab" data-view="hub" aria-selected="false">${rcIcon('whale')}Ambassador Hub</button></div>
     <div class="blt-board">
       <div class="blt-tabs" role="tablist" aria-label="Notice categories"></div>
       <p class="blt-tabsub"></p>
@@ -108,10 +111,40 @@ export function renderBulletin(scene, state, scr = {}) {
     </div>`
   scene.appendChild(root)
   root.querySelector('.blt-back').onclick = () => goWorld()
-  root.querySelector('.blt-new').onclick = () => openCreate()
+  root.querySelector('.blt-new').onclick = () => (view === 'hub' ? import('./ambassador.js').then((m) => m.openAmbassadorSubmit({ onDone: () => hub?.reload() })) : openCreate())
   root.addEventListener('click', onBoardClick)
+  for (const b of root.querySelectorAll('.blt-seg [data-view]')) b.onclick = () => showView(b.dataset.view)
+  view = 'board'
+  hub = null
+  if (scr.bulletinKind === 'hub') { showView('hub'); return }
   paintTabs()
   load(kind).then(() => { if (scr.bulletinPost) openThread(scr.bulletinPost) })
+}
+
+/* Notice board ↔ Ambassador Hub (ambassador.js). The Hub loads when shown. */
+let view = 'board'
+let hub = null
+function showView(v) {
+  if (!root || v === view && (v === 'board' || hub)) return
+  view = v
+  for (const b of root.querySelectorAll('.blt-seg [data-view]')) {
+    b.classList.toggle('is-on', b.dataset.view === v)
+    b.setAttribute('aria-selected', String(b.dataset.view === v))
+  }
+  root.querySelector('.blt-tabs').hidden = v === 'hub'
+  root.querySelector('.blt-board').classList.toggle('is-hub', v === 'hub')
+  root.querySelector('.blt-tabsub').hidden = v === 'hub'
+  root.querySelector('.blt-new').setAttribute('aria-label', v === 'hub' ? 'Share your post' : 'Create a post')
+  token++
+  if (v === 'hub') {
+    body().innerHTML = '<div class="blt-loading" role="status">Loading the Hub…</div>'
+    import('./ambassador.js').then((m) => { if (root && view === 'hub') hub = m.mountHub(body()) })
+  } else {
+    hub = null
+    paintTabs()
+    if (boards[kind]) paintBoard()
+    else { body().innerHTML = '<div class="blt-loading" role="status">Loading the board…</div>'; load(kind) }
+  }
 }
 
 export function teardownBulletin() {

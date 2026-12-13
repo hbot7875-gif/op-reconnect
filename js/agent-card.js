@@ -14,6 +14,7 @@
 import { el, esc, showOverlay, hideOverlay, getState, setState, toast } from './state.js'
 import { call } from './api.js'
 import { getAgentNo } from './session.js'
+import { starLadderHtml } from './tag-ladder.js'
 import { rcIcon } from './reconnect-icons.js'
 import { socialLineHtml } from './social-line.js'
 import { isFramedArt } from './badge-frames.js'
@@ -228,6 +229,7 @@ export function creatorWorksHtml(res, { back = false } = {}) {
     ? (next
       ? `<div class="ac-wk-prog"><div class="ac-wk-prog-row"><span>${esc(`${next.toGo} more ${next.toGo === 1 ? CREATOR_UNIT[kind][0] : CREATOR_UNIT[kind][1]} to`)} <b>${starsText(next.stars)}</b></span><small>Only you see this</small></div><div class="ac-bar"><i style="width:${next.pct}%"></i></div></div>`
       : `<div class="ac-wk-prog is-top"><div class="ac-wk-prog-row"><span>Top star reached</span><small>Only you see this</small></div></div>`)
+      + starLadderHtml(kind, res.count || 0, CREATOR_UNIT[kind])
     : ''
   const items = Array.isArray(res.works) ? res.works : []
   const list = kind === 'badge'

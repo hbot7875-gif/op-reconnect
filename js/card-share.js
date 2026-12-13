@@ -16,6 +16,7 @@ import { agentCardHtml, ownServerCard } from './agent-card.js'
 import { qrSvg } from './lib-qr.js'
 import { shareAssetNativeFirst } from './native-share.js'
 import { refLink, REF_SITE } from '../supabase/functions/op-reconnect/lib/community-tags-rules.js'
+import { rememberRefCode } from './ref-code.js'
 
 export const FORMATS = { post: { w: 360, h: 450, label: 'Post' }, story: { w: 360, h: 640, label: 'Story' } }
 export const MESSAGES = [
@@ -145,6 +146,7 @@ export async function openCardShare({ back = null } = {}) {
   if (!sheet.isConnected) return
   if (!card) { body.innerHTML = '<p class="ac-note">Couldn’t load your card right now. Try again.</p>'; return }
   const code = refs?.success ? refs.code : null
+  rememberRefCode(code)
   const st = loadPrefs() || { fmt: 'post', msg: 0, opts: { ...DEFAULT_OPTS } }
   let busy = false
 

@@ -316,6 +316,12 @@ function paintSections(body, state) {
       body: 'Help new agents on Home Base. Optional.',
       onClick: () => import('./agent-card-tags.js').then((m) => m.openGuide()),
     },
+    // HT Ambassador (Phase 3): rules, progress, accounts and the promo kit.
+    {
+      icon: 'whale', name: 'HT Ambassador', value: '',
+      body: 'Share your posts about HT in the Ambassador Hub. Optional.',
+      onClick: () => import('./ambassador.js').then((m) => m.openAmbassador()),
+    },
   ]))
 
   // War of Cards' closed test. The server refuses everyone else (run-ami.ts:

@@ -25,13 +25,13 @@ import { STAR_THRESHOLDS, starsFor, nextStar, creatorHidden } from './creator-ta
 /** Every tag the system knows, in display order for ties. Phase 1 earns the
  *  first three; the others are reserved so card_tags never needs migrating. */
 export const ALL_TAGS = Object.freeze(['badge', 'playlist', 'connector', 'ambassador', 'guide', 'partner'])
-export const LIVE_TAGS = Object.freeze(['badge', 'playlist', 'connector', 'guide'])
+export const LIVE_TAGS = Object.freeze(['badge', 'playlist', 'connector', 'ambassador', 'guide'])
 export const CARD_TAGS_MAX = 4
 export const RANK_PINS_MAX = 2
 
 export const TAG_LABEL = Object.freeze({ badge: 'Badge Maker', playlist: 'Playlist Maker', connector: 'ARMY Connector', ambassador: 'HT Ambassador', guide: 'HT Guide', partner: 'HT Partner' })
 export const TAG_SHORT = Object.freeze({ badge: 'Badge', playlist: 'Playlist', connector: 'Connector', ambassador: 'Ambassador', guide: 'Guide', partner: 'Partner' })
-export const TAG_UNIT = Object.freeze({ badge: ['photo', 'photos'], playlist: ['playlist', 'playlists'], connector: ['ARMY connected', 'ARMYs connected'], guide: ['agent helped', 'agents helped'] })
+export const TAG_UNIT = Object.freeze({ badge: ['photo', 'photos'], playlist: ['playlist', 'playlists'], connector: ['ARMY connected', 'ARMYs connected'], guide: ['agent helped', 'agents helped'], ambassador: ['approved post', 'approved posts'] })
 /** Rankings pin codes (short on the wire; the board goes to everyone). */
 export const PIN_CODE = Object.freeze({ badge: 'b', playlist: 'p', connector: 'c', ambassador: 'a', guide: 'g', partner: 'f' })
 
@@ -43,7 +43,7 @@ export function tagUnitText(kind, n) {
 /** Earned tags from a rc_community_tags row: { kind: { stars, count, gold } }. */
 export function tagsFromRow(row, agentNo = '') {
   if (!row || creatorHidden(agentNo || row.agent_no)) return {}
-  const counts = { badge: row.badge_n, playlist: row.playlist_n, connector: row.connector_q, guide: row.guide_n }
+  const counts = { badge: row.badge_n, playlist: row.playlist_n, connector: row.connector_q, guide: row.guide_n, ambassador: row.ambassador_n }
   const out = {}
   for (const kind of LIVE_TAGS) {
     const n = Math.max(0, Math.floor(Number(counts[kind]) || 0))
@@ -102,6 +102,12 @@ export function guideEligibility({ restored = 0, createdAt = null, now = Date.no
 export function ownGuide(row) {
   const n = Math.max(0, Number(row?.guide_n) || 0)
   return { assists: n, stars: starsFor('guide', n), next: nextStar('guide', n) }
+}
+
+/** Owner-only Ambassador numbers + progress (approved posts). */
+export function ownAmbassador(row) {
+  const n = Math.max(0, Number(row?.ambassador_n) || 0)
+  return { approved: n, stars: starsFor('ambassador', n), next: nextStar('ambassador', n) }
 }
 
 /* ── Referral codes ─────────────────────────────────────────────────── */
