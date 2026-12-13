@@ -93,7 +93,7 @@ export function renderBulletin(scene, state, scr = {}) {
   if (root?.isConnected && scene.contains(root)) { paintTabs(); return }
   teardownBulletin()
   // Opening the board clears the City map's lavender dot.
-  markBoardSeen(state?.bulletinNewAt)
+  markBoardSeen(state?.player?.bulletinNewAt)
   kind = FILTERS.some((c) => c.id === scr.bulletinKind) ? scr.bulletinKind : 'all'
   scene.innerHTML = ''
   root = el('section', 'blt-screen')

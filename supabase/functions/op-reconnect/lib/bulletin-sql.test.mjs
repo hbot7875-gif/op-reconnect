@@ -14,6 +14,7 @@ import { readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 
 const MIGRATION = readFileSync(new URL('../../../migrations/20261211120000_rc_city_bulletin.sql', import.meta.url), 'utf8')
+const MINE_ALL = readFileSync(new URL('../../../migrations/20261215120000_rc_bulletin_mine_all.sql', import.meta.url), 'utf8')
 const mod = process.env.PGLITE_MODULE
 const skip = mod ? false : 'PGLITE_MODULE not set'
 
@@ -44,6 +45,7 @@ async function setup() {
   for (let i = 1; i <= 12; i++) await db.query('insert into rc_players (agent_no, codename) values ($1, $2)', [`A${i}`, `Agent ${i}`])
   await db.exec(MIGRATION)
   await db.exec(MIGRATION) // re-runnable
+  await db.exec(MINE_ALL)
   return db
 }
 const one = async (db, sql, args) => (await db.query(sql, args)).rows[0]
@@ -121,6 +123,9 @@ test('board hides stale, quiet, blocked, paused and hidden posts without writing
   // Own stale post shows to its owner with the reason.
   const mine = (await page(db, 'A1', 'team')).mine
   assert.equal(mine.stale, 'team_full')
+  // All notices (the default tab) shows the owner's own post too.
+  assert.equal((await page(db, 'A1', 'all')).mine?.id, mine.id)
+  assert.equal((await page(db, 'A12', 'all')).mine, null)
   // The cleanup closes them for real (hidden/paused stay open for review).
   const res = await val(db, 'select rc_bulletin_cleanup() r')
   assert.equal(res.closed, 3)
