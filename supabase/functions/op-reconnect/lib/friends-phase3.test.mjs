@@ -58,3 +58,12 @@ test('app: invite inside the room, Ask a friend after opening, bell cards with t
   assert.match(hud, /call\('joinBackupRequest'/, 'Accept is the normal join')
   for (const s of ['Still to go', 'Deadline', 'Accept', 'Decline', 'Join room', 'Not now']) assert.ok(hud.includes(s), s)
 })
+
+test('Backup Pass card: still-to-go and deadline made current when the bell opens; only asks received', () => {
+  const inv = src('./friends-invites.ts')
+  assert.match(inv, /export async function backupAskStatus[\s\S]{0,600}\.eq\('to_no', me\)\.eq\('kind', 'backup'\)/)
+  assert.match(inv, /status !== 'open'[\s\S]{0,120}open: false/)
+  assert.match(src('../index.ts'), /backupAskStatus: \{ auth: 'agent'/)
+  const hud = src('../../../../js/ui-hud.js')
+  assert.match(hud, /call\('backupAskStatus'[\s\S]{0,500}data-togo[\s\S]{0,200}endsLine\(a\.e\)/)
+})

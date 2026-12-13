@@ -561,8 +561,8 @@ function invitesSheet(state) {
         ? `<dl class="frd-ask">
             <div><dt>District</dt><dd>${esc(x.d || '')}</dd></div>
             <div><dt>${x.k === 'album' ? 'Album' : 'Track'}</dt><dd>${esc(x.g || '')}</dd></div>
-            <div><dt>Still to go</dt><dd>${esc(String(x.r ?? ''))} stream${x.r === 1 ? '' : 's'}</dd></div>
-            <div><dt>Deadline</dt><dd>${esc(endsLine(x.e))}</dd></div></dl>`
+            <div><dt>Still to go</dt><dd data-togo>${esc(String(x.r ?? ''))} stream${x.r === 1 ? '' : 's'}</dd></div>
+            <div><dt>Deadline</dt><dd data-ends>${esc(endsLine(x.e))}</dd></div></dl>`
         : ''
       card.innerHTML = `<p class="frd-sig-text">${esc(c.text)}</p>${detail}`
       const row = el('div', 'frd-sig-acts')
@@ -590,9 +590,27 @@ function invitesSheet(state) {
       }
       row.append(yes, no)
       card.appendChild(row)
+      card.dataset.sig = c.id
       block.appendChild(card)
     }
     sheet.appendChild(block)
+    // Backup Pass cards: make "still to go" and the deadline current (one
+    // call, only now), and drop any that someone else has already taken.
+    const askIds = friendInvites.filter((c) => c.kind === 'backup').map((c) => c.id)
+    if (askIds.length) {
+      call('backupAskStatus', { agentNo: getAgentNo(), ids: askIds }).then((res) => {
+        for (const [id, a] of Object.entries(res?.asks || {})) {
+          const card = block.querySelector(`.frd-sig-card[data-sig="${Number(id)}"]`)
+          if (!card) continue
+          if (!a.open) { markInviteDone(Number(id)); card.remove(); continue }
+          const togo = card.querySelector('[data-togo]')
+          const ends = card.querySelector('[data-ends]')
+          if (togo) togo.textContent = `${a.r} stream${a.r === 1 ? '' : 's'}`
+          if (ends) ends.textContent = endsLine(a.e)
+        }
+        if (!block.querySelector('.frd-sig-card')) block.remove()
+      }).catch(() => {})
+    }
   }
   // Friend Signals: one card per kind (cheers / congrats per district).
   // 💜 Thanks answers every signal on the card; OK just clears them.

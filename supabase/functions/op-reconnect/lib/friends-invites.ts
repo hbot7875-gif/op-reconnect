@@ -150,3 +150,28 @@ export async function backupAskFriend(supabase: SupabaseDB, content: GameContent
   if (!data?.ok) return fail(INVITE_ERRORS.includes(data?.error) ? data.error : 'invite_failed')
   return { success: true, codename: friend.codename }
 }
+
+/** The friend's Backup Pass cards, made current when the bell opens (one
+ *  call, only when such a card shows): what's still to go now and the
+ *  deadline, or open: false once someone joined or it ended. Only for asks
+ *  this agent actually received. Keyed by signal id. */
+export async function backupAskStatus(supabase: SupabaseDB, params: any) {
+  const me = agentOf(params)
+  const ids = (Array.isArray(params.ids) ? params.ids : []).map((v: unknown) => Number(v))
+    .filter((n: number) => Number.isSafeInteger(n) && n > 0).slice(0, 6)
+  if (!ids.length) return { success: true, asks: {} }
+  const { data: sigs } = await supabase.from('rc_friend_signals').select('id, ref')
+    .in('id', ids).eq('to_no', me).eq('kind', 'backup')
+  const asks: Record<string, any> = {}
+  await Promise.all((sigs || []).map(async (s: any) => {
+    const { data: req } = await supabase.from('rc_backup_requests').select('*').eq('id', s.ref).maybeSingle()
+    if (!req || req.status !== 'open' || Date.parse(req.expires_at) <= Date.now()) { asks[s.id] = { open: false }; return }
+    const pd = await myActivePd(supabase, req.owner_agent_no, req.district_id)
+    const goal = pd ? findFrozenGoal(pd, req.goal_kind, req.goal_ref) : null
+    const progress = goal && pd ? await ownerRawProgress(supabase, req.owner_agent_no, pd.activated_at, goal.keys).catch(() => 0) : 0
+    const c = backupAskCtx({ requestId: req.id, goalKind: req.goal_kind, boostedTarget: req.boosted_target, ownerProgress: progress, expiresAt: req.expires_at })
+    asks[s.id] = { open: true, r: c.r, e: c.e }
+  }))
+  return { success: true, asks }
+}
+

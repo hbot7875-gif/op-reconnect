@@ -4,8 +4,10 @@
 -- delivered on the friend's own poll through friend_signal.sig. Nothing
 -- here creates a reservation or a second request lifecycle:
 --   • woc     an invite to the sender's open War of Cards room (ref = room id,
---             ctx.code = room code). Shown 30 minutes. Joining is the normal
---             join by code, with every normal check.
+--             ctx.code = room code). Shown at most 30 minutes, and only while
+--             the room is still waiting with a free seat and no round has
+--             started since the invite (room/seat triggers below drop it at
+--             once). Joining is the normal join by code, every normal check.
 --   • backup  a personal note about the sender's normal public Backup Pass
 --             request (ref = request id). Shown only while that request is
 --             still open (nobody joined, not expired). Accept is the normal
@@ -28,7 +30,8 @@ alter table public.rc_friend_signals add constraint rc_friend_signals_ref
   check ((kind in ('cheer', 'congrats', 'woc', 'backup')) = (ref is not null));
 drop index if exists public.rc_friend_signals_once_idx;
 create unique index if not exists rc_friend_signals_once_idx on public.rc_friend_signals (from_no, to_no, kind, ref) where kind in ('cheer', 'congrats', 'backup');
-create index if not exists rc_friend_signals_ref_idx on public.rc_friend_signals (ref) where kind = 'backup';
+drop index if exists public.rc_friend_signals_ref_idx;
+create index if not exists rc_friend_signals_ref_idx on public.rc_friend_signals (ref) where kind in ('woc', 'backup');
 
 -- Thanks only answers Phase 2 signals (an invite is answered by joining).
 create or replace function public.rc_friend_thanks(p_me text, p_ids bigint[])
@@ -75,7 +78,15 @@ returns void language sql security definer set search_path = public as $$
           from (select * from public.rc_friend_signals s
                  where s.to_no = p_agent and s.created_at > now() - interval '7 days'
                    and exists (select 1 from public.rc_friends fr where fr.agent_no = p_agent and fr.friend_no = s.from_no)
-                   and (s.kind <> 'woc' or s.created_at > now() - interval '30 minutes')
+                   -- (CASE so only woc refs, always room ids, are cast to uuid.)
+                   and case when s.kind = 'woc' then s.created_at > now() - interval '30 minutes'
+                          and exists (select 1 from public.rc_run_ami_rooms r where r.id = s.ref::uuid and r.status = 'waiting'
+                                        -- no round started since the invite (the room's own match links, by key)
+                                        and not exists (select 1 from public.rc_run_ami_matches m
+                                                         where m.id in (r.current_match_id, r.last_match_id) and m.started_at > s.created_at))
+                          and (select count(*) from public.rc_run_ami_seats st where st.room_id = s.ref::uuid and st.left_at is null) < 4
+                          and not exists (select 1 from public.rc_run_ami_seats st where st.room_id = s.ref::uuid and st.left_at is null and st.agent_no = p_agent)
+                        else true end
                    and (s.kind <> 'backup' or exists (select 1 from public.rc_backup_requests b
                           where b.id::text = s.ref and b.status = 'open' and b.expires_at > now()))
                  order by s.created_at desc limit 12) s
@@ -175,6 +186,32 @@ drop trigger if exists rc_backup_asks_refresh on public.rc_backup_requests;
 create trigger rc_backup_asks_refresh after update of status on public.rc_backup_requests
   for each row execute function public.rc_backup_asks_refresh();
 
+-- A War of Cards room that fills, starts, closes or goes away: the friends
+-- invited in the last 30 minutes lose the card on their next poll.
+create or replace function public.rc_woc_invites_refresh(p_room text) returns void
+language sql security definer set search_path = public as $$
+  select public.rc_friend_signal_refresh(x.to_no)
+    from (select distinct to_no from public.rc_friend_signals
+           where kind = 'woc' and ref = p_room and created_at > now() - interval '30 minutes' order by to_no) x;
+$$;
+create or replace function public.rc_woc_room_changed() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op = 'DELETE' then perform public.rc_woc_invites_refresh(old.id::text); return old; end if;
+  if tg_table_name = 'rc_run_ami_rooms' then
+    if new.status is distinct from old.status then perform public.rc_woc_invites_refresh(new.id::text); end if;
+  else
+    perform public.rc_woc_invites_refresh(new.room_id::text);
+  end if;
+  return new;
+end $$;
+drop trigger if exists rc_woc_room_changed on public.rc_run_ami_rooms;
+create trigger rc_woc_room_changed after update of status or delete on public.rc_run_ami_rooms
+  for each row execute function public.rc_woc_room_changed();
+drop trigger if exists rc_woc_seat_changed on public.rc_run_ami_seats;
+create trigger rc_woc_seat_changed after insert or update of left_at on public.rc_run_ami_seats
+  for each row execute function public.rc_woc_room_changed();
+
 -- rc_backup_join exactly as live, plus the block check.
 create or replace function public.rc_backup_join(p_request_id uuid, p_helper text)
 returns jsonb language plpgsql security definer set search_path to 'public', 'pg_temp' as $function$
@@ -217,7 +254,7 @@ end;
 $function$;
 
 revoke all on function public.rc_friend_invite(text, text, text, text, jsonb), public.rc_friend_invite_list(text, text),
-  public.rc_backup_asks_refresh(), public.rc_backup_join(uuid, text), public.rc_friend_thanks(text, bigint[]),
+  public.rc_backup_asks_refresh(), public.rc_woc_invites_refresh(text), public.rc_woc_room_changed(), public.rc_backup_join(uuid, text), public.rc_friend_thanks(text, bigint[]),
   public.rc_friend_signal_refresh(text, jsonb) from public, anon, authenticated;
 grant execute on function public.rc_friend_invite(text, text, text, text, jsonb), public.rc_friend_invite_list(text, text),
   public.rc_backup_join(uuid, text), public.rc_friend_thanks(text, bigint[]), public.rc_friend_signal_refresh(text, jsonb) to service_role;

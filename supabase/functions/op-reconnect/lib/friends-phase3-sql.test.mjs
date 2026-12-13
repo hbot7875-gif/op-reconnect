@@ -38,6 +38,9 @@ const STANDIN = `
     original_target integer, boosted_target integer, status text default 'open', helper_agent_no text, spent_player_item_id uuid,
     banked_credit integer default 0, opened_at timestamptz default now(), joined_at timestamptz, expires_at timestamptz default now() + interval '5 days',
     completed_at timestamptz, closed_at timestamptz);
+  create table rc_run_ami_rooms (id uuid primary key default gen_random_uuid(), code text, status text default 'waiting', current_match_id uuid, last_match_id uuid);
+  create table rc_run_ami_seats (id bigserial primary key, room_id uuid references rc_run_ami_rooms(id) on delete cascade, agent_no text, seat smallint, left_at timestamptz);
+  create table rc_run_ami_matches (id uuid primary key default gen_random_uuid(), room_id uuid, started_at timestamptz default now());
 `
 
 async function setup(n = 7) {
@@ -56,20 +59,61 @@ const sig = async (db, agent) => (await val(db, 'select friend_signal from rc_pl
 const openReq = async (db, owner = 'A1', goal = 'g1') =>
   val(db, "insert into rc_backup_requests (owner_agent_no, district_id, goal_kind, goal_ref, original_target, boosted_target) values ($1, 'd1', 'track', $2, 10, 12) returning id::text", [owner, goal])
 
+const room = async (db, seated = ['A1']) => {
+  const id = await val(db, "insert into rc_run_ami_rooms (code) values ('AMI7K2') returning id::text")
+  for (const [i, a] of seated.entries()) await db.query('insert into rc_run_ami_seats (room_id, agent_no, seat) values ($1::uuid, $2, $3)', [id, a, i])
+  return id
+}
+
 test('War of Cards: friends only, once per 10 minutes, shown 30 minutes', { skip }, async () => {
   const db = await setup()
+  const room1 = await room(db)
   await db.exec("insert into rc_players (agent_no, codename) values ('Z9', 'Stranger')")
-  assert.deepEqual(await invite(db, 'A1', 'Z9', 'woc', 'room1', { code: 'AMI7K2' }), { ok: false, error: 'not_friends' })
-  assert.deepEqual(await invite(db, 'A1', 'A2', 'woc', 'room1', { code: 'AMI7K2' }), { ok: true })
-  assert.deepEqual(await invite(db, 'A1', 'A2', 'woc', 'room1', { code: 'AMI7K2' }), { ok: false, error: 'sent_recently' })
+  assert.deepEqual(await invite(db, 'A1', 'Z9', 'woc', room1, { code: 'AMI7K2' }), { ok: false, error: 'not_friends' })
+  assert.deepEqual(await invite(db, 'A1', 'A2', 'woc', room1, { code: 'AMI7K2' }), { ok: true })
+  assert.deepEqual(await invite(db, 'A1', 'A2', 'woc', room1, { code: 'AMI7K2' }), { ok: false, error: 'sent_recently' })
   const s = await sig(db, 'A2')
   assert.equal(s[0].k, 'woc')
   assert.equal(s[0].x.code, 'AMI7K2')
   assert.ok(!JSON.stringify(s).includes('"A1"'))
   await db.exec("update rc_friend_signals set created_at = now() - interval '11 minutes'")
-  assert.deepEqual(await invite(db, 'A1', 'A2', 'woc', 'room1', { code: 'AMI7K2' }), { ok: true })
+  assert.deepEqual(await invite(db, 'A1', 'A2', 'woc', room1, { code: 'AMI7K2' }), { ok: true })
   await db.exec("update rc_friend_signals set created_at = now() - interval '31 minutes'; select rc_friend_signal_refresh('A2')")
   assert.equal((await sig(db, 'A2')).length, 0, 'old room invites drop out of the bell')
+})
+
+test('War of Cards invite disappears when the room fills, a round starts, or the room closes', { skip }, async () => {
+  const db = await setup()
+  const has = async (a) => (await sig(db, a)).some((x) => x.k === 'woc')
+  // Fills: four seats taken.
+  const r1 = await room(db, ['A1', 'A5', 'A6'])
+  await invite(db, 'A1', 'A2', 'woc', r1, { code: 'R1' })
+  await invite(db, 'A1', 'A3', 'woc', r1, { code: 'R1' })
+  assert.equal(await has('A2'), true)
+  await db.query("insert into rc_run_ami_seats (room_id, agent_no, seat) values ($1::uuid, 'A3', 3)", [r1])
+  assert.equal(await has('A2'), false, 'room full')
+  assert.equal(await has('A3'), false, 'the friend who took the seat')
+  // A seat frees up again: still waiting, still within 30 minutes.
+  await db.query("update rc_run_ami_seats set left_at = now() where room_id = $1::uuid and agent_no = 'A6'", [r1])
+  assert.equal(await has('A2'), true)
+  // Starts: a round begins; stays gone even when the room waits again.
+  const m = await val(db, "insert into rc_run_ami_matches (room_id) values ($1::uuid) returning id::text", [r1])
+  await db.query("update rc_run_ami_rooms set status = 'in_match', current_match_id = $2::uuid where id = $1::uuid", [r1, m])
+  assert.equal(await has('A2'), false, 'round started')
+  await db.query("update rc_run_ami_rooms set status = 'waiting', current_match_id = null, last_match_id = $2::uuid where id = $1::uuid", [r1, m])
+  assert.equal(await has('A2'), false, 'a round started after the invite')
+  // Closes / goes away.
+  await db.exec("delete from rc_friend_signals")
+  const r2 = await room(db)
+  await invite(db, 'A1', 'A4', 'woc', r2, { code: 'R2' })
+  assert.equal(await has('A4'), true)
+  await db.query("update rc_run_ami_rooms set status = 'closed' where id = $1::uuid", [r2])
+  assert.equal(await has('A4'), false, 'closed')
+  await db.exec("delete from rc_friend_signals where kind = 'woc'")
+  const r3 = await room(db)
+  await invite(db, 'A1', 'A4', 'woc', r3, { code: 'R3' })
+  await db.query('delete from rc_run_ami_rooms where id = $1::uuid', [r3])
+  assert.equal(await has('A4'), false, 'deleted')
 })
 
 test('Backup Pass: own open request only; 3 friends, each once; 7 days per goal; busy and leave', { skip }, async () => {
@@ -124,8 +168,9 @@ test('block fix: a blocked pair cannot join each other’s request', { skip }, a
 test('daily cap is shared with Phase 2; invites cannot be thanked; ACL', { skip }, async () => {
   const db = await setup(3)
   for (let i = 0; i < 20; i++) await val(db, "select rc_friend_signal_send('A1', 'A2', 'cheer', $1)", [`d${i}|x`])
-  assert.deepEqual(await invite(db, 'A1', 'A3', 'woc', 'room1', { code: 'X' }), { ok: false, error: 'too_many_today' })
-  await invite(db, 'A2', 'A1', 'woc', 'room2', { code: 'Y' })
+  const ra = await room(db), rb = await room(db, ['A2'])
+  assert.deepEqual(await invite(db, 'A1', 'A3', 'woc', ra, { code: 'X' }), { ok: false, error: 'too_many_today' })
+  await invite(db, 'A2', 'A1', 'woc', rb, { code: 'Y' })
   const id = (await sig(db, 'A1')).find((s) => s.k === 'woc').i
   assert.deepEqual(await val(db, 'select rc_friend_thanks($1, $2) r', ['A1', [id]]), { ok: true, sent: 0 })
   for (const fn of ['rc_friend_invite(text,text,text,text,jsonb)', 'rc_friend_invite_list(text,text)', 'rc_backup_join(uuid,text)']) {
