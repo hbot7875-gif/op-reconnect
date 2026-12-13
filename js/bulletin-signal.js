@@ -51,7 +51,7 @@ export function markAllBulletinSeen(state) {
 const boardKey = () => `rc_blt_board_seen:${getAgentNo() || ''}`
 const ms = (v) => { const t = Date.parse(v || ''); return Number.isFinite(t) ? t : 0 }
 
-/** A post newer than the last board visit (the lavender map dot). */
+/** A post newer than the last board visit (the pulsing red map dot). */
 export function bulletinFreshNew(state) {
   const at = ms(state?.player?.bulletinNewAt)
   if (!at) return false

@@ -1188,8 +1188,8 @@ export function renderCityMap(wards, districts, onSelect, homeFraction, onCandyS
       const [mx, my] = pt(angle, 49)
       marker.appendChild(n('circle', { cx: (mx + 3.2).toFixed(2), cy: (my - 3.2).toFixed(2), r: 1.25, class: 'cm-tool-new' }))
     }
-    // opts.bulletinFresh: lavender dot for other agents' new posts (the red
-    // one, for activity on the agent's own post, wins the corner).
+    // opts.bulletinFresh: a pulsing red dot for other agents' new posts (the
+    // still red one, for activity on the agent's own post, wins the corner).
     else if (opts.bulletinFresh) {
       const [mx, my] = pt(angle, 49)
       marker.appendChild(n('circle', { cx: (mx + 3.2).toFixed(2), cy: (my - 3.2).toFixed(2), r: 1.25, class: 'cm-tool-fresh' }))
