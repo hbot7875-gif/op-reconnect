@@ -8736,14 +8736,22 @@ select.rc-multi-native {
 .ac-social { margin-top: 10px; }
 /* Creator Tags: one compact line under the name row (agent-card.js). */
 .ac-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
-.ac-tag { --tag: var(--v-violet-hi); --tag-bg: var(--v-tint-violet); --tag-line: rgba(187,162,255,.32);
+.ac-tag { --tag: var(--v-violet-hi); --tag-bg: var(--v-tint-violet); --tag-line: rgba(187,162,255,.32); --tag-star: var(--v-gold);
+  /* The tint sits on its own dark base so the tag reads on every card
+     style, including bright mid-tone ones (Happy blue, Persona pink). */
+  --tag-base: rgba(14,11,24,.5);
   display: inline-flex; align-items: center; gap: 5px; min-height: 24px; padding: 0 9px 0 7px; border-radius: 8px;
-  border: 1px solid var(--tag-line); background: var(--tag-bg); color: var(--tag); font: 600 12px/1 var(--body);
+  border: 1px solid var(--tag-line); background: linear-gradient(var(--tag-bg), var(--tag-bg)), var(--tag-base); color: var(--tag); font: 600 12px/1 var(--body);
   white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .ac-tag .rl-i { width: 13px; height: 13px; flex: none; }
-.ac-tag b { font-size: 10.5px; letter-spacing: .5px; color: var(--v-gold); font-weight: 400; }
+.ac-tag b { font-size: 10.5px; letter-spacing: .5px; color: var(--tag-star); font-weight: 400; }
 .ac-tag.is-playlist { --tag: #8fe0c4; --tag-bg: rgba(110,220,180,.10); --tag-line: rgba(143,224,196,.30); }
-.ac-tag.is-gold { --tag: var(--v-gold); --tag-bg: var(--v-tint-gold); --tag-line: var(--v-gold-line); }
+.ac-tag.is-gold { --tag: var(--v-gold); --tag-bg: rgba(242,197,108,.14); --tag-line: var(--v-gold-line); --tag-star: #f7d58c; }
+/* Light card styles (the same list as agent-card-eras.css "Light grounds"):
+   deep ink on a soft cream pill instead of pale text on a pale ground. */
+.ac-card:is(.ac-skin-era-muse, .ac-skin-era-rpwp, .ac-skin-era-face, .ac-skin-era-indigo, .ac-skin-era-be, .ac-skin-era-mots7, .ac-skin-era-persona, .ac-skin-era-mono, .ac-skin-era-answer, .ac-skin-era-her, .ac-skin-era-ynwa, .ac-skin-era-wings, .ac-skin-era-agustd, .ac-skin-era-yf, .ac-skin-era-hyyh2, .ac-skin-era-hyyh1) .ac-tag { --tag: #4d3480; --tag-bg: rgba(255,253,249,.74); --tag-base: transparent; --tag-line: rgba(77,52,128,.24); --tag-star: #9a6a10; }
+.ac-card:is(.ac-skin-era-muse, .ac-skin-era-rpwp, .ac-skin-era-face, .ac-skin-era-indigo, .ac-skin-era-be, .ac-skin-era-mots7, .ac-skin-era-persona, .ac-skin-era-mono, .ac-skin-era-answer, .ac-skin-era-her, .ac-skin-era-ynwa, .ac-skin-era-wings, .ac-skin-era-agustd, .ac-skin-era-yf, .ac-skin-era-hyyh2, .ac-skin-era-hyyh1) .ac-tag.is-playlist { --tag: #175a45; --tag-line: rgba(23,90,69,.26); }
+.ac-card:is(.ac-skin-era-muse, .ac-skin-era-rpwp, .ac-skin-era-face, .ac-skin-era-indigo, .ac-skin-era-be, .ac-skin-era-mots7, .ac-skin-era-persona, .ac-skin-era-mono, .ac-skin-era-answer, .ac-skin-era-her, .ac-skin-era-ynwa, .ac-skin-era-wings, .ac-skin-era-agustd, .ac-skin-era-yf, .ac-skin-era-hyyh2, .ac-skin-era-hyyh1) .ac-tag.is-gold { --tag: #7f520a; --tag-bg: rgba(255,247,226,.86); --tag-line: rgba(154,106,16,.42); --tag-star: #a87310; }
 .ac-tag.is-static { cursor: default; }
 .ac-tag:focus-visible { outline: 2px solid var(--tag); outline-offset: 2px; }
 /* .ac-own-note (gold) is declared later; the nudge is quiet, not a warning. */

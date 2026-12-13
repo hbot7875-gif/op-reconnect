@@ -11,16 +11,16 @@
 const TIERS = {
   // Badge Maker
   b1: { name: 'Dusty lavender', stops: ['#d6c8e2', '#b6a3cb', '#9a86b2'], rim: '#7c6a93', ink: '#5d4d70', shine: 0.28 },
-  b2: { name: 'Soft rose', stops: ['#efc4d1', '#d39fb0', '#bb8296'], rim: '#9a6476', ink: '#6f4455', shine: 0.34 },
+  b2: { name: 'Soft rose', stops: ['#ecb3c6', '#d98aa4', '#c06c8a'], rim: '#93506a', ink: '#68364a', shine: 0.34 },
   b3: { name: 'Warm peach', stops: ['#f8d2bb', '#eaa98a', '#d48c6c'], rim: '#ad6d52', ink: '#7a4836', shine: 0.42, spark: true },
-  b4: { name: 'Rose pearl', stops: ['#fdf0f1', '#f1cbd8', '#f7dfd6', '#e2b3c2'], rim: '#b88798', ink: '#7c5262', shine: 0.6, spark: true },
-  b5: { name: 'Champagne gold', stops: ['#fffaea', '#f1d69c', '#fbeccb', '#d9b36e'], rim: '#a5843f', ink: '#6e5226', shine: 0.8, spark: true },
+  b4: { name: 'Rose pearl', stops: ['#fffafa', '#f5dde6', '#fcefe7', '#e8c9d6'], rim: '#bf9cab', ink: '#7c5868', shine: 0.62, spark: true },
+  b5: { name: 'Champagne gold', stops: ['#fff0c4', '#e8bd62', '#f6d996', '#c7953a'], rim: '#94702c', ink: '#644a1c', shine: 0.78, spark: true },
   // Playlist Maker
   p1: { name: 'Muted sage', stops: ['#cbd8c3', '#a9bb9e', '#8fa384'], rim: '#6e8265', ink: '#4f5f48', shine: 0.28 },
   p2: { name: 'Soft olive', stops: ['#dcdbab', '#bebd86', '#a3a26b'], rim: '#7f7e4e', ink: '#5b5a35', shine: 0.34 },
   p3: { name: 'Warm amber', stops: ['#f5c487', '#e29a48', '#c97e2f'], rim: '#9a5f22', ink: '#6d4116', shine: 0.42, spark: true },
-  p4: { name: 'Cream pearl', stops: ['#fffaf0', '#f0e4cc', '#f8f0e2', '#dfd0b3'], rim: '#b2a083', ink: '#76684f', shine: 0.6, spark: true },
-  p5: { name: 'Champagne gold', stops: ['#fffaea', '#f1d69c', '#fbeccb', '#d9b36e'], rim: '#a5843f', ink: '#6e5226', shine: 0.8, spark: true },
+  p4: { name: 'Cream pearl', stops: ['#ffffff', '#f2eee6', '#fbf9f3', '#dcd5c8'], rim: '#a39b8c', ink: '#6f675a', shine: 0.62, spark: true },
+  p5: { name: 'Champagne gold', stops: ['#fff0c4', '#e8bd62', '#f6d996', '#c7953a'], rim: '#94702c', ink: '#644a1c', shine: 0.78, spark: true },
 }
 
 export const PIN_TIERS = TIERS
