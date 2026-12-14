@@ -12,7 +12,7 @@
 // from the cache: the Guide rule, the Guide's own blocks, each agent's
 // current "show my district" and "appear offline" settings, leave and
 // retirement. An agent who hides their district is blanked here before the
-// rules run, whatever the pool says. Per request: Guide rule (2), pool (1),
+// rules run, whatever the pool says. Per request: Guide rule + Happy to help (3), pool (1),
 // blocks (1), current settings + retirement (1), leave (1), usernames for
 // the rows sent (1). Nothing polls:
 //   guideHomeBase       rides on getHelpingZone: chip counts + the first 3
@@ -29,6 +29,16 @@ import { inviteActivity } from './reconnect-missions.ts'
 import { snapshotPercent } from './friends-rules.js'
 import { cachedJson } from './cache.ts'
 import { HOME_BASE, blockedWith, guideEligibilityOf } from './guide.ts'
+
+/** Home Base support is for eligible Guides who switched on Happy to help.
+ *  Both read fresh on every request (list and detail). */
+export async function activeGuide(supabase: SupabaseDB, me: string) {
+  const [eligibility, { data: pl }] = await Promise.all([
+    guideEligibilityOf(supabase, me),
+    supabase.from('rc_players').select('guide_optin').eq('agent_no', me).maybeSingle(),
+  ])
+  return eligibility.ok && pl?.guide_optin === true
+}
 import { reconnectInfo } from './district-lapse-store.ts'
 import { readOnlyProgress } from './guide-home-base-progress.ts'
 import { buildLapseSummary } from './district-lapse.js'
@@ -129,11 +139,11 @@ async function computePool(supabase: SupabaseDB, content: GameContent) {
  *  blocks, and each agent's current settings, leave and retirement. */
 async function guideView(supabase: SupabaseDB, content: GameContent, me: string) {
   if (!me || !SAFE_NO.test(me)) return null
-  const [eligibility, pool] = await Promise.all([
-    guideEligibilityOf(supabase, me),
+  const [isGuide, pool] = await Promise.all([
+    activeGuide(supabase, me),
     cachedJson(supabase, POOL_KEY, POOL_MS, () => computePool(supabase, content)),
   ])
-  if (!eligibility.ok) return null
+  if (!isGuide) return null
   const others = ((pool || []) as any[]).filter((a) => a.no !== me && a.no !== ADMIN_NO)
   if (!others.length) return { agents: [], support: buildHomeBaseSupport([]) }
   const nos = others.map((a) => a.no)
@@ -195,7 +205,7 @@ export async function guideHomeBaseAgent(supabase: SupabaseDB, content: GameCont
   const me = String(params?.agentNo || '').trim().toUpperCase()
   const cardKey = String(params?.cardKey || '').trim()
   if (!SAFE_NO.test(me) || !/^[A-Za-z0-9_-]{4,64}$/.test(cardKey)) return fail('bad_request')
-  if (!(await guideEligibilityOf(supabase, me)).ok) return fail('not_guide')
+  if (!(await activeGuide(supabase, me))) return fail('not_guide')
   const { data: p } = await supabase.from('rc_players').select('agent_no, card_show_district').eq('card_key', cardKey).maybeSingle()
   const no = p?.agent_no
   if (!no || no === me || no === ADMIN_NO) return fail('not_found')

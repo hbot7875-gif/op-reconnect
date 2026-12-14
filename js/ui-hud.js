@@ -41,6 +41,7 @@ import { openAgentCard } from './agent-card.js'
 import { bulletinUnseen, markBulletinSeen, markAllBulletinSeen } from './bulletin-signal.js'
 import { ambassadorNewsUnseen, markAmbassadorNewsSeen } from './ambassador-news.js'
 import { ambassadorSignalsUnseen, markAmbassadorSignalSeen } from './ambassador-signal.js'
+import { guideInviteUnseen, markGuideInviteSeen } from './guide-invite.js'
 import { signalText } from './ambassador-signal-rules.js'
 import { newsLine, agoText } from './ambassador-news-rules.js'
 import { tagPinSvg } from './community-pins.js'
@@ -266,7 +267,9 @@ export function renderHud(container, state) {
   const ambNewsBell = ambassadorNewsUnseen(state).length ? 1 : 0
   // HT Ambassador: the HT team's decision on an Instagram account (one each).
   const ambSigBell = ambassadorSignalsUnseen(state).length
-  const signalCount = invites.length + reconnectAlerts.length + unreadTotal + backupSignal + chestSignal + (teamChat?.unread || 0) + libTeamGc + helpSignal + connectSignal + friendsBell + bulletinBell + ambNewsBell + ambSigBell + (state.savedInviteAlert ? 1 : 0)
+  // HT Guide invite: eligible, Happy to help off, not dismissed here.
+  const guideBell = guideInviteUnseen(state) ? 1 : 0
+  const signalCount = guideBell + invites.length + reconnectAlerts.length + unreadTotal + backupSignal + chestSignal + (teamChat?.unread || 0) + libTeamGc + helpSignal + connectSignal + friendsBell + bulletinBell + ambNewsBell + ambSigBell + (state.savedInviteAlert ? 1 : 0)
   // The sticky ReConnect banner was removed everywhere (2026-11-08): the
   // quest card carries the status, and unread Team Chat messages count on
   // the bell (reconnectTeamChat) as well as the card's Team Chat button.
@@ -497,6 +500,7 @@ function invitesSheet(state) {
   const bulletinNew = bulletinUnseen(state).posts
   const ambNews = ambassadorNewsUnseen(state)
   const ambSigs = ambassadorSignalsUnseen(state)
+  const guideAsk = guideInviteUnseen(state)
   // A saved invite whose team (or another team there) has a spot now.
   const savedAlert = state.savedInviteAlert || null
   if (savedAlert) {
@@ -524,7 +528,7 @@ function invitesSheet(state) {
     block.appendChild(actions)
     sheet.appendChild(block)
   }
-  if (!savedAlert && !invites.length && !alerts.length && !unreadSignals.length && !backupNew && !chestsNew && !teamChat && !libTeamGc && !helpReplies && !helpOpen && !connectNew.length && !connectJoined.length && !connectRemindNow && !friendReqs && !friendAccepts.length && !friendCards.length && !friendInvites.length && !bulletinNew.length && !ambNews.length && !ambSigs.length) {
+  if (!savedAlert && !invites.length && !alerts.length && !unreadSignals.length && !backupNew && !chestsNew && !teamChat && !libTeamGc && !helpReplies && !helpOpen && !connectNew.length && !connectJoined.length && !connectRemindNow && !friendReqs && !friendAccepts.length && !friendCards.length && !friendInvites.length && !bulletinNew.length && !ambNews.length && !ambSigs.length && !guideAsk) {
     sheet.appendChild(el('p', 'muted', "No messages, invites or partner alerts. If another agent signals you, it shows up here."))
   }
 
@@ -699,6 +703,29 @@ function invitesSheet(state) {
   // HT Ambassador: the HT team verified an Instagram account (the code can
   // come out of the bio) or couldn't yet (their message, and Check again
   // once the bio is fixed). Seen marks live on this device.
+  // HT Guide invite: only if they want to. Turning it on happens in the
+  // existing Guide sheet (its own switch).
+  if (guideAsk) {
+    const block = el('div', 'bd-block')
+    block.innerHTML = `
+      <div class="bd-block-head">Want to be an HT Guide?</div>
+      <p class="muted invite-body">You can help new agents restore Home Base. Turn on Happy to help to see who needs help in your Helping Zone. Only if you want to.</p>
+    `
+    const actions = el('div', 'invite-actions')
+    const open = el('button', 'btn btn-primary', 'Open HT Guide')
+    open.onclick = async () => {
+      markGuideInviteSeen()
+      hideOverlay(); setState(state)
+      const { openGuide } = await import('./agent-card-tags.js')
+      openGuide()
+    }
+    const later = el('button', 'btn btn-ghost', 'Not now')
+    later.onclick = () => { markGuideInviteSeen(); hideOverlay(); setState(state) }
+    actions.append(open, later)
+    block.appendChild(actions)
+    sheet.appendChild(block)
+  }
+
   for (const sig of ambSigs) {
     const t = signalText(sig)
     const block = el('div', 'bd-block amb-news amb-sig')

@@ -2,6 +2,7 @@
 // derive.ts / districts.ts / transmission.ts. Codenames are public; agent
 // numbers never appear in responses beyond echoing the caller's own request.
 
+import { guideEligibility } from './community-tags-rules.js'
 import { getOwnSocial } from './social-identity.ts'
 import { socialPhase, noticeCurrent } from './social-identity-rules.js'
 import type { GameContent, SupabaseDB, DistrictRow } from './config.ts'
@@ -779,6 +780,10 @@ async function buildStateInner(supabase: SupabaseDB, content: GameContent, agent
       // Instagram account decisions for the bell ({ i, k, p, h, m, at }[]);
       // same row, no extra read. Seen marks live on the device.
       ambassadorSignal: player.ambassador_signal || null,
+      // HT Guide invite for the bell: eligible (the Guide rule, from rows
+      // this poll already has) but Happy to help is off. No extra read; the
+      // device keeps its own seen mark.
+      guideInvite: player.guide_optin !== true && guideEligibility({ restored: restored.size, createdAt: agent?.created_at || player.joined_at || null }).ok,
       // BOTZ redesign Phase 2 — see charge-economy.ts / magic-shop.ts.
       chargeCells: walletCells,
       wings: player.wings || 0,

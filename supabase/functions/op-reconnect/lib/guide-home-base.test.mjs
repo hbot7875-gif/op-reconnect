@@ -151,7 +151,7 @@ test('cache holds nothing per Guide; every request re-checks rule, blocks, setti
   assert.match(src, /async function computePool\(supabase: SupabaseDB, content: GameContent\)/) // no viewer input
   assert.doesNotMatch(body(src, 'computePool'), /\bme\b|blockedWith|guide_optin/)
   const view = body(src, 'guideView')
-  for (const re of [/guideEligibilityOf\(supabase, me\)/, /blockedWith\(supabase, me, nos\)/, /card_show_district, appear_offline, rc_agents\(retired_at\)/, /onLeave\(supabase, nos\)/, /applyCurrentSettings/]) assert.match(view, re)
+  for (const re of [/activeGuide\(supabase, me\)/, /blockedWith\(supabase, me, nos\)/, /card_show_district, appear_offline, rc_agents\(retired_at\)/, /onLeave\(supabase, nos\)/, /applyCurrentSettings/]) assert.match(view, re)
   // The detail route never reads the cache.
   assert.doesNotMatch(body(src, 'guideHomeBaseAgent'), /cachedJson|POOL_KEY/)
 })
@@ -165,4 +165,16 @@ test('current settings win over the cached pool', () => {
   const shown = applyCurrentSettings(cached, { card_key: 'kx', codename: 'X', card_show_district: true, appear_offline: false }, NOW)
   assert.equal(shown.pct, 91); assert.equal(shown.active, true)
   assert.equal(buildHomeBaseSupport([shown], NOW).rows[0].reasons[0], 'urgent')
+})
+
+test('only eligible Guides with Happy to help on; the rest get a bell invite', () => {
+  const src = SRC('./guide-home-base.ts')
+  const ag = body(src, 'activeGuide')
+  assert.match(ag, /guideEligibilityOf\(supabase, me\)/)
+  assert.match(ag, /eligibility\.ok && pl\?\.guide_optin === true/)
+  assert.match(body(src, 'guideHomeBaseAgent'), /activeGuide\(supabase, me\)/)
+  assert.match(SRC('./handlers.ts'), /guideInvite: player\.guide_optin !== true && guideEligibility\(/)
+  const hud = readFileSync(new URL('../../../../js/ui-hud.js', import.meta.url), 'utf8')
+  assert.match(hud, /guideInviteUnseen\(state\)/)
+  assert.match(hud, /markGuideInviteSeen\(\)/)
 })
