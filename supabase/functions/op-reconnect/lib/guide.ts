@@ -17,7 +17,7 @@ const agentOf = (p: any) => String(p?.agentNo || '').trim().toUpperCase()
 const SAFE_NO = /^[A-Za-z0-9_-]{1,40}$/
 export const HOME_BASE = 'relay-zero-hq'
 
-async function blockedWith(supabase: SupabaseDB, me: string, nos: string[]) {
+export async function blockedWith(supabase: SupabaseDB, me: string, nos: string[]) {
   if (!nos.length) return new Set<string>()
   const list = nos.filter((n) => SAFE_NO.test(n)).join(',')
   const { data } = await supabase.from('rc_social_blocks').select('agent_no, blocked_no')

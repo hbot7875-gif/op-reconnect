@@ -16,6 +16,7 @@ import { contributionSince } from './reconnect-missions.ts'
 import { identityMap, type Identity } from './social-identity.ts'
 import { findFrozenGoal, goalTrackNames, myActivePd, ownerRawProgress } from './backup-pass.ts'
 import { helpingZoneGuide } from './guide.ts'
+import { guideHomeBase } from './guide-home-base.ts'
 
 /** Codenames + chosen Instagram / X for a set of agents, in one query. */
 async function codenames(supabase: SupabaseDB, agentNos: string[], content: GameContent): Promise<Map<string, Identity>> {
@@ -95,10 +96,15 @@ export async function getHelpingZone(supabase: SupabaseDB, content: GameContent,
 
   // HT Guide: "Ask a Guide" for agents still on Home Base, and new agents'
   // questions for Guides who switched on "happy to help". Never fails the Zone.
-  const guideBits = await helpingZoneGuide(supabase, agentNo).catch(() => ({ askGuide: false, guide: null }))
+  // Home Base support: eligible HT Guides only (null for everyone else).
+  const [guideBits, homeBase] = await Promise.all([
+    helpingZoneGuide(supabase, agentNo).catch(() => ({ askGuide: false, guide: null })),
+    guideHomeBase(supabase, content, agentNo).catch((e) => { console.error('guideHomeBase failed:', e instanceof Error ? e.message : e); return null }),
+  ])
   return {
     success: true,
     ...guideBits,
+    homeBase,
     backupPasses: passCount || 0,
     asOwner: ownerRow ? await ownerView(supabase, ownerRow, names, places) : null,
     asHelper: helperRow ? await helperView(supabase, agentNo, helperRow, names, places) : null,

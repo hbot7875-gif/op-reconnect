@@ -28,6 +28,7 @@ import { rcIcon } from './reconnect-icons.js'
 import { goDistrict, goBulletin } from './router.js'
 import { ASK_TOPICS } from '../supabase/functions/op-reconnect/lib/bulletin-rules.js'
 import { openBackupPassFlow, markBackupHelpSeen, openAskFriends } from './backup-pass.js'
+import { homeBaseBlock } from './guide-home-base.js'
 
 const JOIN_ERRORS = {
   not_found: 'That request is no longer available.',
@@ -272,6 +273,19 @@ function passesBlock(count, api) {
 
 /* ── everyone else's calls ─────────────────────────────────────────────── */
 
+/** Answer one Backup Pass request (the Open calls row and Home Base
+ *  support both use this). True when it worked. */
+async function joinRequest(api, requestId, codename) {
+  const res = await api.call('joinBackupRequest', { agentNo: api.agentNo(), requestId })
+  if (!res?.success) {
+    api.toast(JOIN_ERRORS[res?.error] || "Couldn't join that one.")
+    return false
+  }
+  api.toast(`You're backing up ${codename}.`)
+  api.reload()
+  return true
+}
+
 function requestRow(r, api) {
   const row = el('div', 'hz-req')
   row.innerHTML = `
@@ -287,15 +301,10 @@ function requestRow(r, api) {
   join.onclick = async () => {
     join.disabled = true
     join.textContent = '…'
-    const res = await api.call('joinBackupRequest', { agentNo: api.agentNo(), requestId: r.id })
-    if (!res?.success) {
+    if (!(await joinRequest(api, r.id, r.ownerCodename))) {
       join.disabled = false
       join.textContent = 'Help ↗'
-      api.toast(JOIN_ERRORS[res?.error] || "Couldn't join that one.")
-      return
     }
-    api.toast(`You're backing up ${r.ownerCodename}.`)
-    api.reload()
   }
   row.appendChild(join)
   return row
@@ -402,10 +411,16 @@ export function helpingZoneSheet(data, api) {
   )
 
   const body = el('div', 'hz-body')
+  // HT Guides (eligible only) get Home Base support; it covers the opted-in
+  // "New agents asking" list, so that list shows only without it. The job
+  // you're on stays first.
+  const hb = data.homeBase && api.openPost ? data.homeBase : null
   if (data.askGuide && api.askGuide) body.appendChild(askGuideBlock(api))
-  if (data.guide?.optin && api.openPost) body.appendChild(guideListBlock(data.guide, api))
+  if (hb && data.asHelper) body.appendChild(helpingBlock(data.asHelper, api))
+  if (hb) body.appendChild(homeBaseBlock(hb, { ...api, helping: !!data.asHelper }))
+  else if (data.guide?.optin && api.openPost) body.appendChild(guideListBlock(data.guide, api))
   if (api.openGuides && api.openGuideKit) body.appendChild(guidesBlock(!!data.askGuide, api))
-  if (data.asHelper) body.appendChild(helpingBlock(data.asHelper, api))
+  if (data.asHelper && !hb) body.appendChild(helpingBlock(data.asHelper, api))
   body.appendChild(data.asOwner ? ownPassBlock(data.asOwner, api) : passesBlock(data.backupPasses || 0, api))
   body.appendChild(requestsBlock(data.openRequests || [], !!data.asHelper, api))
   sheet.appendChild(body)
@@ -427,6 +442,10 @@ export async function openHelpingZone() {
     openPost: (a) => { hideOverlay(); goBulletin(null, a.kind === 'team' ? 'team' : 'ask', a.id) },
     openGuides: () => import('./visual-guides.js').then((m) => m.openGuides({ back: openHelpingZone })),
     openGuideKit: () => import('./guide-kit.js').then((m) => m.openGuideKit({ back: openHelpingZone, assists: data?.guide?.assists })),
+    // Home Base support: back to the Zone without asking the server again.
+    back: () => showOverlay(helpingZoneSheet(data, api)),
+    openCard: (cardKey) => import('./agent-card.js').then((m) => m.openAgentCard(cardKey)),
+    helpBackup: (requestId, codename) => joinRequest(api, requestId, codename),
   }
 
   const loading = el('div', 'sheet hz-sheet')
@@ -459,6 +478,7 @@ export function helpingZonePreview(data, api = {}) {
   return helpingZoneSheet(data, {
     call: async () => ({ success: false }), toast: noop, hide: noop, show: noop,
     state: () => ({}), goDistrict: noop, agentNo: () => 'AGENT000',
-    openPass: noop, reload: noop, askGuide: noop, openPost: noop, ...api,
+    openPass: noop, reload: noop, askGuide: noop, openPost: noop,
+    back: noop, openCard: noop, helpBackup: noop, ...api,
   })
 }

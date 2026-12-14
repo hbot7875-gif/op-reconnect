@@ -13,7 +13,7 @@ import { buildLapseSummary } from './district-lapse.js'
 
 export type LapseReason = 'deadline' | 'reset' | 'blackout'
 
-function reconnectInfo(content: GameContent, pd: any) {
+export function reconnectInfo(content: GameContent, pd: any) {
   const frozen = pd?.goals?.reconnect
   if (!frozen) return {}
   const goal: any = content.goals.find((g: any) => g.id === frozen.id)
@@ -26,7 +26,7 @@ function reconnectInfo(content: GameContent, pd: any) {
 /** The attempt's progress, computed the way getGameState does (backup and
  *  Team Boost overlays, leave-frozen days), for callers that don't already
  *  hold it. */
-async function attemptProgress(supabase: SupabaseDB, content: GameContent, agentNo: string, pd: any) {
+export async function attemptProgress(supabase: SupabaseDB, content: GameContent, agentNo: string, pd: any) {
   const activationDate = kstDateOf(Math.floor(new Date(pd.activated_at).getTime() / 1000))
   const [{ data: rollups }, backupOverlay, teamBoostOverlay, frozenDates, reconnect] = await Promise.all([
     supabase.from('rc_daily_activity').select('kst_date, track_counts, transmission')

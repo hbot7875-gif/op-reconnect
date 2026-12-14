@@ -1,0 +1,101 @@
+// HT Guide · Home Base support: who is listed, order, chip counts, and that
+// hidden progress never leaks through rows, counts or sorting.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { hbReasons, buildHomeBaseSupport, remainingGoals, HB_ROWS_MAX } from './guide-home-base-rules.js'
+
+const NOW = Date.parse('2026-12-14T12:00:00Z')
+const H = 3600_000, D = 24 * H
+const iso = (ms) => new Date(ms).toISOString()
+const agent = (over = {}) => ({
+  cardKey: `k${Math.random().toString(36).slice(2, 10)}`, codename: 'Agent', shared: true, pct: 40,
+  activatedAt: iso(NOW - 2 * D), deadlineMs: 5 * D, team: null, teamDone: true, active: false,
+  backup: null, ask: null, teamPost: null, ...over,
+})
+
+test('deadline: red under 24 h, yellow under 48 h, nothing after', () => {
+  assert.equal(hbReasons(agent({ deadlineMs: 10 * H }), NOW)[0].k, 'urgent')
+  assert.equal(hbReasons(agent({ deadlineMs: 40 * H }), NOW)[0].k, 'soon')
+  assert.deepEqual(hbReasons(agent({ deadlineMs: 50 * H }), NOW), [])
+})
+
+test('stuck = 5+ days AND little progress, not days alone', () => {
+  assert.equal(hbReasons(agent({ activatedAt: iso(NOW - 6 * D), pct: 10 }), NOW)[0].k, 'stuck')
+  assert.deepEqual(hbReasons(agent({ activatedAt: iso(NOW - 6 * D), pct: 55 }), NOW), [])
+  assert.deepEqual(hbReasons(agent({ activatedAt: iso(NOW - 3 * D), pct: 5 }), NOW), [])
+})
+
+test('team: waiting for a seat, no team yet, or done', () => {
+  assert.equal(hbReasons(agent({ teamDone: false, team: { joined: 1, total: 2, since: iso(NOW - D) } }), NOW)[0].k, 'waiting')
+  assert.equal(hbReasons(agent({ teamDone: false, team: null }), NOW)[0].k, 'noTeam')
+  assert.equal(hbReasons(agent({ pct: 80 }), NOW)[0].k, 'almost')
+})
+
+test('a hidden agent appears only through their own posts, and nothing private comes out', () => {
+  const secret = agent({ shared: false, pct: 95, deadlineMs: 3 * H, activatedAt: iso(NOW - 9 * D), teamDone: false })
+  // Even when the server forgot to blank them, private fields don't create reasons.
+  assert.deepEqual(hbReasons(secret, NOW), [])
+  const asked = { ...secret, ask: { postId: 'p1', replies: 0, createdAt: iso(NOW - H) } }
+  const out = buildHomeBaseSupport([asked], NOW)
+  assert.equal(out.total, 1)
+  assert.deepEqual(out.rows[0].reasons, ['unanswered'])
+  assert.equal(out.counts.soon, 0); assert.equal(out.counts.almost, 0); assert.equal(out.counts.stuck, 0); assert.equal(out.counts.team, 0)
+  for (const k of ['pct', 'endsAt', 'day', 'team', 'shared']) assert.equal(k in out.rows[0], false, k)
+})
+
+test('hidden progress does not change the order', () => {
+  const ask = (n, extra) => ({ ...agent({ shared: false, teamDone: false, ...extra }), codename: n, ask: { postId: n, replies: 0, createdAt: iso(NOW - H) } })
+  const a = buildHomeBaseSupport([ask('A', { pct: 99, deadlineMs: H }), ask('B', { pct: 1, deadlineMs: 9 * D })], NOW).rows.map((r) => r.codename)
+  const b = buildHomeBaseSupport([ask('A', { pct: 1, deadlineMs: 9 * D }), ask('B', { pct: 99, deadlineMs: H })], NOW).rows.map((r) => r.codename)
+  assert.deepEqual(a, b)
+})
+
+test('most urgent first, then agents still playing', () => {
+  const rows = buildHomeBaseSupport([
+    agent({ codename: 'stuck', activatedAt: iso(NOW - 8 * D), pct: 5 }),
+    agent({ codename: 'red', deadlineMs: 5 * H }),
+    agent({ codename: 'backup', backup: { requestId: 'b', from: 40, to: 60, expiresAt: iso(NOW + 5 * H) } }),
+    agent({ codename: 'quiet', teamDone: false, team: { joined: 1, total: 2, since: iso(NOW - 3 * D) } }),
+    agent({ codename: 'playing', teamDone: false, active: true, team: { joined: 1, total: 2, since: iso(NOW - D) } }),
+  ], NOW).rows.map((r) => r.codename)
+  assert.deepEqual(rows, ['red', 'backup', 'playing', 'quiet', 'stuck'])
+})
+
+test('chip counts cover everyone, even past the rows sent', () => {
+  const many = Array.from({ length: HB_ROWS_MAX + 40 }, () => agent({ activatedAt: iso(NOW - 7 * D), pct: 3 }))
+  const out = buildHomeBaseSupport(many, NOW)
+  assert.equal(out.total, HB_ROWS_MAX + 40)
+  assert.equal(out.counts.all, HB_ROWS_MAX + 40)
+  assert.equal(out.counts.stuck, HB_ROWS_MAX + 40)
+  assert.equal(out.rows.length, HB_ROWS_MAX)
+})
+
+test('rows carry card keys, never agent numbers', () => {
+  const out = buildHomeBaseSupport([{ ...agent({ pct: 85 }), no: 'AGENT123', agentNo: 'AGENT123' }], NOW)
+  assert.doesNotMatch(JSON.stringify(out), /AGENT\d/)
+})
+
+test('what is left: unfinished goals with streams to go', () => {
+  const goals = remainingGoals({
+    trackGoals: [{ label: 'Haegeum', progress: 71, target: 100, done: false }, { label: 'Done one', progress: 5, target: 5, done: true }],
+    albums: [{ label: 'D-DAY', passesDone: 1, target: 3, done: false, shortTracks: [{ label: 'Amygdala', have: 1, need: 2 }] }],
+    reconnect: { label: 'ReConnect', trackLabel: 'Haegeum', done: false, progress: 40, target: 100 },
+  })
+  assert.deepEqual(goals.map((g) => [g.kind, g.left]), [['track', 29], ['album', 2], ['team', 60]])
+  assert.deepEqual(goals[1].tracks, [{ label: 'Amygdala', left: 2 }])
+})
+
+test('server: eligible Guides only; leave, retired, blocked, AGENT000 and self left out; no polling', () => {
+  const src = readFileSync(new URL('./guide-home-base.ts', import.meta.url), 'utf8')
+  assert.match(src, /guideEligibilityOf\(supabase, me\)/)
+  assert.match(src, /rc_player_leaves/)
+  assert.match(src, /retired_at/)
+  assert.match(src, /blockedWith\(supabase, me/)
+  assert.match(src, /ADMIN_NO/)
+  assert.match(src, /card_show_district === false\) return \{ success: true, hidden: true \}/)
+  assert.match(src, /!p\.appear_offline && activity/)
+  assert.doesNotMatch(src, /setInterval|setTimeout/)
+  const zone = readFileSync(new URL('./helping-zone.ts', import.meta.url), 'utf8')
+  assert.match(zone, /guideHomeBase\(supabase, content, agentNo\)/)
+})

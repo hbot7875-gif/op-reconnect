@@ -1,0 +1,138 @@
+// HT Guide · Home Base support (Helping Zone): the pure part. Which new
+// agents a Guide sees, why, in what order, and what the client may know.
+// Shared by the edge function (guide-home-base.ts) and the tests; no
+// database, no DOM.
+//
+// Privacy, the one rule everything here follows: a reason built from an
+// agent's district progress (deadline, % done, "stuck", team seats when they
+// never posted) exists only when that agent shows their district on their
+// card. An agent who hides it can appear only through what they posted
+// themselves (a Backup Pass request, a Bulletin question or team post), and
+// then it is ordered, filtered and counted by that public post alone. So a
+// hidden agent's progress can't leak through a row, a chip count or the sort.
+
+export const HB_STUCK_DAYS = 5          // on Home Base at least this long…
+export const HB_STUCK_MAX_PCT = 20      // …with this much progress or less
+export const HB_ALMOST_PCT = 70         // close, but goals still open
+export const HB_SOON_MS = 48 * 3600_000 // yellow under 48 h
+export const HB_URGENT_MS = 24 * 3600_000 // red under 24 h
+export const HB_ROWS_MAX = 200          // rows sent; counts cover everyone
+
+/** Chips, in display order. 'all' = most urgent first. */
+export const HB_FILTERS = Object.freeze(['all', 'soon', 'team', 'almost', 'stuck', 'asked'])
+
+// Tiers: smaller = more urgent. Each agent is listed once, under their most
+// urgent reason; the other reasons still count toward the chips.
+const TIER = { urgent: 0, backup: 1, unanswered: 2, soon: 3, waiting: 4, teamPost: 4, almost: 5, stuck: 6, asked: 7, noTeam: 8 }
+const FILTER_OF = { urgent: 'soon', soon: 'soon', backup: 'asked', unanswered: 'asked', asked: 'asked', waiting: 'team', teamPost: 'team', noTeam: 'team', almost: 'almost', stuck: 'stuck' }
+
+const t = (iso) => { const n = Date.parse(iso || ''); return Number.isFinite(n) ? n : null }
+const DAY = 86_400_000
+
+/**
+ * One agent → their reasons (most urgent first), or [] when nothing to show.
+ * input:
+ *   shared       shows their district on their card (card_show_district)
+ *   pct          card snapshot % for Home Base (null when unknown)
+ *   activatedAt  Home Base start;  deadlineMs  ms left (null = unknown)
+ *   team         { joined, total, since } open Home Base team, or null
+ *   teamDone     their Home Base team quest is complete
+ *   backup       { expiresAt, ... } open Home Base Backup Pass request, or null
+ *   ask          { replies, createdAt, ... } open Bulletin question, or null
+ *   teamPost     { createdAt, ... } open Home Base "Find teammates" post, or null
+ */
+export function hbReasons(a, now = Date.now()) {
+  const out = []
+  if (a.backup && (t(a.backup.expiresAt) ?? 0) > now) out.push({ k: 'backup', key: t(a.backup.expiresAt) })
+  if (a.ask) out.push({ k: (Number(a.ask.replies) || 0) === 0 ? 'unanswered' : 'asked', key: t(a.ask.createdAt) ?? now })
+  if (a.teamPost) out.push({ k: 'teamPost', key: t(a.teamPost.createdAt) ?? now })
+  if (a.shared) {
+    const left = Number.isFinite(a.deadlineMs) ? a.deadlineMs : null
+    if (left != null && left > 0 && left < HB_URGENT_MS) out.push({ k: 'urgent', key: left })
+    else if (left != null && left > 0 && left < HB_SOON_MS) out.push({ k: 'soon', key: left })
+    if (!a.teamDone && !a.teamPost) {
+      if (a.team && a.team.joined < a.team.total) out.push({ k: 'waiting', key: t(a.team.since) ?? now })
+      else if (!a.team) out.push({ k: 'noTeam', key: t(a.activatedAt) ?? now })
+    }
+    const pct = Number.isFinite(a.pct) ? a.pct : null
+    const days = t(a.activatedAt) != null ? (now - t(a.activatedAt)) / DAY : 0
+    if (pct != null && pct >= HB_ALMOST_PCT && pct < 100) out.push({ k: 'almost', key: -pct })
+    else if (pct != null && pct <= HB_STUCK_MAX_PCT && days >= HB_STUCK_DAYS) out.push({ k: 'stuck', key: t(a.activatedAt) ?? now })
+  }
+  return out.sort((x, y) => TIER[x.k] - TIER[y.k])
+}
+
+/** The filter chips one agent belongs to. */
+export const hbFilters = (reasons) => [...new Set(reasons.map((r) => FILTER_OF[r.k]))]
+
+/** Sort: tier, then agents still playing, then the tier's own key (sooner
+ *  deadline, longer wait, higher %, …). `active` must already be neutral for
+ *  agents who appear offline (the server passes false for them). */
+export function hbCompare(a, b) {
+  const ra = a.reasons[0], rb = b.reasons[0]
+  return TIER[ra.k] - TIER[rb.k] || Number(!!b.active) - Number(!!a.active) || (ra.key ?? 0) - (rb.key ?? 0)
+}
+
+/**
+ * Everyone → { counts, total, rows } for the client. `agents` items carry the
+ * hbReasons input plus { cardKey, codename, social, active, backup, ask,
+ * teamPost }. Only what the agent allows leaves this function.
+ */
+export function buildHomeBaseSupport(agents, now = Date.now()) {
+  const listed = []
+  for (const a of agents || []) {
+    if (!a?.cardKey) continue
+    const reasons = hbReasons(a, now)
+    if (!reasons.length) continue
+    listed.push({ a, reasons, active: !!a.active })
+  }
+  listed.sort(hbCompare)
+  const counts = Object.fromEntries(HB_FILTERS.map((f) => [f, 0]))
+  for (const l of listed) {
+    counts.all++
+    for (const f of hbFilters(l.reasons)) counts[f]++
+  }
+  const rows = listed.slice(0, HB_ROWS_MAX).map(({ a, reasons }) => {
+    const row = {
+      cardKey: a.cardKey, codename: a.codename || 'Agent',
+      reasons: reasons.map((r) => r.k), filters: hbFilters(reasons),
+    }
+    if (a.social) row.social = a.social
+    if (a.backup) row.backup = { requestId: a.backup.requestId, label: a.backup.label || null, from: a.backup.from, to: a.backup.to, expiresAt: a.backup.expiresAt }
+    if (a.ask) row.ask = { postId: a.ask.postId, topic: a.ask.topic || null, body: a.ask.body || null, replies: Number(a.ask.replies) || 0, createdAt: a.ask.createdAt }
+    if (a.teamPost) row.teamPost = { postId: a.teamPost.postId, createdAt: a.teamPost.createdAt, seats: a.teamPost.seats || null }
+    if (a.shared) {
+      row.shared = true
+      if (Number.isFinite(a.pct)) row.pct = a.pct
+      if (Number.isFinite(a.deadlineMs) && a.deadlineMs > 0) row.endsAt = new Date(now + a.deadlineMs).toISOString()
+      row.day = Math.max(1, Math.floor((now - (t(a.activatedAt) ?? now)) / DAY) + 1)
+      if (a.team) row.team = { joined: a.team.joined, total: a.team.total, since: a.team.since }
+      else if (!a.teamDone) row.team = null
+      if (a.teamDone) row.teamDone = true
+    } else if (a.teamPost?.seats) {
+      // Seats from their own public post, nothing else.
+      row.team = { joined: a.teamPost.seats.joined, total: a.teamPost.seats.total }
+    }
+    return row
+  })
+  return { counts, total: listed.length, rows }
+}
+
+/** What's left for the detail sheet, from buildLapseSummary's shape:
+ *  each unfinished goal with streams still needed. */
+export function remainingGoals(summary) {
+  const out = []
+  for (const g of summary?.trackGoals || []) {
+    if (!g.done) out.push({ kind: 'track', label: g.label, have: g.progress, target: g.target, left: Math.max(0, g.target - g.progress) })
+  }
+  for (const a of summary?.albums || []) {
+    if (a.done) continue
+    out.push({
+      kind: 'album', label: a.label, have: a.passesDone, target: a.target, left: Math.max(0, a.target - a.passesDone),
+      tracks: (a.shortTracks || []).slice(0, 4).map((x) => ({ label: x.label, left: x.need })),
+    })
+  }
+  const team = summary?.reconnect
+  if (team && !team.done) out.push({ kind: 'team', label: team.trackLabel || team.label, have: team.progress, target: team.target, left: Math.max(0, team.target - team.progress) })
+  return out
+}
