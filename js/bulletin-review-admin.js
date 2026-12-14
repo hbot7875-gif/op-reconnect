@@ -6,10 +6,11 @@
 // item automatically; restoring it starts its report count again. Agent
 // numbers show here only.
 
+import { agentRef } from './admin-v2-rules.js'
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 const when = (iso) => {
   const t = Date.parse(iso || '')
-  return Number.isFinite(t) ? new Date(t).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''
+  return Number.isFinite(t) ? `${new Date(t).toLocaleString('en-GB', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} IST` : ''
 }
 const KIND = { team: 'Find teammates', plan: 'Plan ahead', playlist: 'Playlist request', ask: 'Ask ARMY' }
 const REASON = { spam: 'Spam', unkind: 'Unkind', wrong: 'Wrong', personal: 'Personal details', other: 'Other' }
@@ -22,7 +23,7 @@ const ACTIONS = {
 }
 const VIEWS = [['reported', 'Reported'], ['hidden', 'Hidden'], ['recent', 'Recent'], ['paused', 'Paused agents']]
 
-export function mountBulletinReview(panel, call, { confirm = (o) => Promise.resolve(window.confirm(o.title)) } = {}) {
+export function mountBulletinReview(panel, call, { confirm = (o) => Promise.resolve(window.confirm(o.title)), onCount = () => {} } = {}) {
   let view = 'reported'
   panel.innerHTML = `<div class="adm-card">
     <div class="adm-card-head">
@@ -52,7 +53,7 @@ export function mountBulletinReview(panel, call, { confirm = (o) => Promise.reso
       ? `<p class="cr-bio"><b>${esc(KIND[x.kind] || x.kind)}</b>${x.districtName ? ` · ${esc(x.districtName)}` : ''}${x.topic ? ` · ${esc(x.topic)}` : ''}</p>${x.body ? `<p class="cr-bio">“${esc(x.body)}”</p>` : ''}`
       : `${x.link_url ? `<p class="cr-bio"><a href="${esc(x.link_url)}" target="_blank" rel="noopener noreferrer nofollow">${esc(x.link_name || x.link_url)}</a> <span class="muted">${esc(x.link_platform)}</span></p>` : ''}${x.body ? `<p class="cr-bio">“${esc(x.body)}”</p>` : ''}`
     return `<article class="cr-item" ${id}>
-      <div class="cr-head"><strong>${esc(x.codename || '')}</strong><span class="muted">${esc(x.agent_no)}</span><span class="muted">${type === 'post' ? 'Post' : 'Reply'} · ${esc(when(x.created_at))}</span>${stateTags(x)}<span class="cr-n">${open} open report${open === 1 ? '' : 's'}</span></div>
+      <div class="cr-head"><strong>${agentRef(x.agent_no, x.codename)}</strong><span class="muted">${type === 'post' ? 'Post' : 'Reply'} · ${esc(when(x.created_at))}</span>${stateTags(x)}<span class="cr-n">${open} open report${open === 1 ? '' : 's'}</span></div>
       ${what}
       ${reportsHtml(x.reports)}
       <div class="adm-row">${x.hidden_at ? btn('restore', id) : ''}${open ? btn('dismiss', id) : ''}${x.status !== 'removed' ? btn('remove', id) : ''}${paused ? btn('unpause', id) : btn('pause', id)}</div>
@@ -67,13 +68,15 @@ export function mountBulletinReview(panel, call, { confirm = (o) => Promise.reso
     if (view === 'paused') {
       count.textContent = String(r.paused.length)
       list.innerHTML = r.paused.length ? r.paused.map((p) => `<article class="cr-item" data-br-agent="${esc(p.agent_no)}">
-        <div class="cr-head"><strong>${esc(p.codename || '')}</strong><span class="muted">${esc(p.agent_no)}</span><span class="cr-n">until ${esc(when(p.bulletin_paused_until))}</span></div>
+        <div class="cr-head"><strong>${agentRef(p.agent_no, p.codename)}</strong><span class="cr-n">until ${esc(when(p.bulletin_paused_until))}</span></div>
         <div class="adm-row">${btn('unpause', `data-br-agent="${esc(p.agent_no)}"`)}</div></article>`).join('') : '<div class="adm-empty">No one is paused.</div>'
       return
     }
     const items = [...r.posts.map((x) => ['post', x]), ...r.replies.map((x) => ['reply', x])]
       .sort((a, b) => Date.parse(b[1].created_at) - Date.parse(a[1].created_at))
     count.textContent = String(items.length)
+    // Pending = items with an unresolved report (same rule as adminAttention).
+    if (view === 'reported') onCount(items.filter(([, x]) => (x.reports || []).some((rp) => !rp.resolved_at)).length)
     list.innerHTML = items.length ? items.map(([t, x]) => itemHtml(t, x)).join('') : `<div class="adm-empty">${view === 'reported' ? 'No open reports.' : view === 'hidden' ? 'Nothing hidden.' : 'Nothing yet.'}</div>`
   }
 
@@ -95,5 +98,5 @@ export function mountBulletinReview(panel, call, { confirm = (o) => Promise.reso
     if (!r?.success) { b.disabled = false; window.alert(r?.error || 'Could not save'); return }
     load()
   })
-  return { load }
+  return { load, show: (v) => { view = v; load() } }
 }

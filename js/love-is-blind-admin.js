@@ -3,6 +3,7 @@
 // opt-ins, event settings and the audit log. Moderation, streaming checks
 // and result approval arrive with Phases 2 and 3.
 import { PLAYLIST_PLATFORMS, LIB_TEAMS, teamById } from '../supabase/functions/op-reconnect/lib/love-is-blind-rules.js'
+import { agentRef } from './admin-v2-rules.js'
 
 const esc = (s) => String(s ?? '').replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]))
 const istInput = (iso) => (iso ? new Date(Date.parse(iso) + 5.5 * 3600_000).toISOString().slice(0, 16) : '')
@@ -115,7 +116,7 @@ export function mountLibAdmin(root, call) {
         <div class="adm-card-head"><h3>Agents on a side (${d.members.length})</h3></div>
         <input class="ob-input" type="search" placeholder="Search codename, agent number or CHOEAEDOL" data-act="filter" value="${esc(filter)}" style="margin-bottom:10px;width:100%">
         <div class="adm-table-wrap"><table class="adm-table"><thead><tr><th>Agent</th><th>Side</th><th>Chosen</th><th>CHOEAEDOL</th></tr></thead><tbody>${members.slice(0, 300).map((m) => `
-          <tr><td>${esc(m.codename)}<br><small>${esc(m.agentNo)}</small></td><td>${esc(teamName(m.team))}</td><td>${esc(when(m.chosenAt))}<br><small>${m.attempts} tr${m.attempts === 1 ? 'y' : 'ies'}</small></td>
+          <tr><td>${agentRef(m.agentNo, m.codename, { id: false })}<br><small>${agentRef(m.agentNo, null)}</small></td><td>${esc(teamName(m.team))}</td><td>${esc(when(m.chosenAt))}<br><small>${m.attempts} tr${m.attempts === 1 ? 'y' : 'ies'}</small></td>
           <td>${m.choeaedol ? `${esc(m.choeaedol)}<br><small>${m.choeaedolPublic ? 'shown' : 'private'}</small>` : '—'}</td></tr>`).join('') || '<tr><td colspan="4">No one yet.</td></tr>'}</tbody></table></div>
       </section>
 
@@ -234,7 +235,7 @@ export function mountLibAdmin(root, call) {
           <button class="adm-chip" type="button" data-tpause="${tc.paused ? 'resume' : 'pause'}">${tc.paused ? 'Resume team chats' : 'Pause team chats'}</button></div>
         ${pinsHtml(tc, mark)}
         <div class="adm-table-wrap" style="margin-top:10px"><table class="adm-table"><thead><tr><th>Message</th><th style="width:120px"></th></tr></thead><tbody>${(tc.messages || []).map((m) => `
-          <tr><td><small>${esc(m.codename)} · ${esc(m.agentNo)} · ${mark} · ${esc(when(m.at))}${m.reports ? ` · <b style="color:#ff8095">${m.reports} report${m.reports > 1 ? 's' : ''} (${esc(m.reasons.join(', '))})</b>` : ''}</small><br>${m.status !== 'visible' ? `<s>${esc(m.body)}</s> <span class="adm-badge is-bad">${esc(m.status)}</span>` : esc(m.body)}</td>
+          <tr><td><small>${agentRef(m.agentNo, m.codename)} · ${mark} · ${esc(when(m.at))}${m.reports ? ` · <b style="color:#ff8095">${m.reports} report${m.reports > 1 ? 's' : ''} (${esc(m.reasons.join(', '))})</b>` : ''}</small><br>${m.status !== 'visible' ? `<s>${esc(m.body)}</s> <span class="adm-badge is-bad">${esc(m.status)}</span>` : esc(m.body)}</td>
             <td>${m.status === 'visible' ? `${pinnedIds.has(m.id) ? '<span class="adm-badge is-active">pinned</span>' : `<button class="adm-chip" type="button" data-tpinmsg="${m.id}"${full ? ' disabled title="Unpin one first"' : ''}>Pin</button>`}
               <button class="adm-chip" type="button" data-tmod="remove" data-id="${m.id}">Remove</button>` : `<button class="adm-chip" type="button" data-tmod="restore" data-id="${m.id}">Restore</button>`}
               <button class="adm-chip" type="button" data-mute="${esc(m.agentNo)}">Mute</button></td></tr>`).join('') || '<tr><td colspan="2">No messages in this team chat yet.</td></tr>'}</tbody></table></div>
@@ -289,7 +290,7 @@ export function mountLibAdmin(root, call) {
           <div><span class="k">💦 Splash penalties (♡ – 🙈)</span><span class="v">${neg(chat?.penalties?.love)} – ${neg(chat?.penalties?.people)}</span></div></div>` : ''}
         ${wordsHtml(chat?.words)}
         <div class="adm-table-wrap" style="margin-top:10px"><table class="adm-table"><thead><tr><th>Message</th><th style="width:120px"></th></tr></thead><tbody>${(chat?.messages || []).map((m) => `
-          <tr><td><small>${esc(m.codename)} · ${esc(m.agentNo)} · ${m.team === 'love' ? '♡' : '🙈'} · ${esc(when(m.at))}${m.qualifies ? ' · argument' : ''}${m.splash ? ` · <b>💦 splash${m.penalty ? ' −1' : ' (limit hit)'}</b>` : ''}${m.reports ? ` · <b style="color:#ff8095">${m.reports} report${m.reports > 1 ? 's' : ''} (${esc(m.reasons.join(', '))})</b>` : ''}</small><br>${m.status !== 'visible' ? `<s>${esc(m.body)}</s> <span class="adm-badge is-bad">${esc(m.status)}</span>` : esc(m.body)}</td>
+          <tr><td><small>${agentRef(m.agentNo, m.codename)} · ${m.team === 'love' ? '♡' : '🙈'} · ${esc(when(m.at))}${m.qualifies ? ' · argument' : ''}${m.splash ? ` · <b>💦 splash${m.penalty ? ' −1' : ' (limit hit)'}</b>` : ''}${m.reports ? ` · <b style="color:#ff8095">${m.reports} report${m.reports > 1 ? 's' : ''} (${esc(m.reasons.join(', '))})</b>` : ''}</small><br>${m.status !== 'visible' ? `<s>${esc(m.body)}</s> <span class="adm-badge is-bad">${esc(m.status)}</span>` : esc(m.body)}</td>
             <td>${m.status === 'visible' ? `<button class="adm-chip" type="button" data-mod="remove" data-id="${m.id}">Remove</button>` : `<button class="adm-chip" type="button" data-mod="restore" data-id="${m.id}">Restore</button>`}
               <button class="adm-chip" type="button" data-mute="${esc(m.agentNo)}">Mute</button></td></tr>`).join('') || '<tr><td colspan="2">No messages in this round.</td></tr>'}</tbody></table></div>
         ${(chat?.muted || []).length ? `<p class="adm-note">Muted: ${chat.muted.map((x) => `${esc(x.agentNo)} until ${esc(when(x.until))} <button class="adm-chip" type="button" data-unmute="${esc(x.agentNo)}">Unmute</button>`).join(' ')}</p>` : ''}

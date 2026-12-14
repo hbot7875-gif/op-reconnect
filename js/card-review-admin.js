@@ -5,10 +5,11 @@
 // bio as it was when reported. Every action is server-checked and logged in
 // rc_social_audit; three open reports already hid the bio automatically.
 
+import { agentRef } from './admin-v2-rules.js'
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 const when = (iso) => {
   const t = Date.parse(iso || '')
-  return Number.isFinite(t) ? new Date(t).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''
+  return Number.isFinite(t) ? `${new Date(t).toLocaleString('en-GB', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} IST` : ''
 }
 const ERR = { codename_invalid: 'That codename isn’t allowed (3–24 letters/numbers, not numbers only, not their agent number or Instagram).', codename_taken: 'Another agent already has that codename.' }
 const REASON = { bio: 'Bio', name: 'Codename', photo: 'Photo', harassment: 'Harassment', other: 'Other' }
@@ -31,7 +32,7 @@ const GROUPS = [
   { key: 'conduct', title: 'Harassment / other', reasons: ['harassment', 'other'] },
 ]
 
-export function mountCardReports(panel, call, { confirm = (o) => Promise.resolve(window.confirm(o.title)) } = {}) {
+export function mountCardReports(panel, call, { confirm = (o) => Promise.resolve(window.confirm(o.title)), onCount = () => {} } = {}) {
   panel.innerHTML = `<div class="adm-card">
     <div class="adm-card-head">
       <h3>Reported Agent Cards <span class="muted" data-cr-count>—</span></h3>
@@ -77,7 +78,7 @@ export function mountCardReports(panel, call, { confirm = (o) => Promise.resolve
       </section>`
     }).join('')
     return `<article class="cr-item" data-cr-agent="${esc(c.agentNo)}">
-      <div class="cr-head"><strong>${esc(c.codename)}</strong><span class="muted">${esc(c.agentNo)}</span>${state}<span class="cr-n">${c.reports.length} open</span></div>
+      <div class="cr-head"><strong>${agentRef(c.agentNo, c.codename)}</strong>${state}<span class="cr-n">${c.reports.length} open</span></div>
       ${groups}
     </article>`
   }
@@ -87,6 +88,7 @@ export function mountCardReports(panel, call, { confirm = (o) => Promise.resolve
     const r = await call('adminCardReports', {})
     if (!r?.success) { list.innerHTML = `<div class="adm-empty">${esc(r?.error || 'Could not load reports')}</div>`; return }
     count.textContent = String(r.cards.length)
+    onCount(r.cards.length)
     list.innerHTML = r.cards.length ? r.cards.map(row).join('') : '<div class="adm-empty">No open reports.</div>'
   }
 

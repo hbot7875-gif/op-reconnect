@@ -338,6 +338,12 @@ function paintSections(body, state) {
   // is still gated by its own SYNC_ADMIN_KEY), just keeps the entry point
   // out of every other agent's settings screen.
   if ((account.agentNo || '').toUpperCase() === 'AGENT000') {
+    // The admin panel's "Open Help inbox" link (?screen=settings&open=help-inbox)
+    // opens the inbox once, then the address goes back to plain settings.
+    if (new URLSearchParams(location.search).get('open') === 'help-inbox') {
+      try { history.replaceState(null, '', location.pathname + '?screen=settings') } catch (_) {}
+      setTimeout(() => openHelpInbox(), 0)
+    }
     body.appendChild(section('HT Access', [
       {
         icon: 'panelTop', name: 'Admin Panel', value: '',

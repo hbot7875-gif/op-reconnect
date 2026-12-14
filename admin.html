@@ -46,7 +46,7 @@
 <aside class="adm-side" aria-label="Admin sections">
   <div class="adm-side-brand"><div class="adm-brand">HopeTrackers</div><h1>Command Panel</h1></div>
   <nav class="adm-nav" id="admNav">
-    <button class="adm-nav-item" type="button" data-view="overview"><span>Overview</span><span class="adm-count" data-count="overview"></span></button>
+    <button class="adm-nav-item" type="button" data-view="overview"><span>Today</span><span class="adm-count" data-count="overview"></span></button>
     <button class="adm-nav-item" type="button" data-view="agents"><span>Agents</span><span class="adm-count" data-count="agents"></span></button>
     <button class="adm-nav-item" type="button" data-view="reconnect"><span>ReConnect</span><span class="adm-count" data-count="reconnect"></span></button>
     <button class="adm-nav-item" type="button" data-view="leaves"><span>Leaves</span><span class="adm-count" data-count="leaves"></span></button>
@@ -55,6 +55,7 @@
     <button class="adm-nav-item" type="button" data-view="lib"><span>Is Love Blind?</span><span class="adm-count" data-count="lib"></span></button>
     <button class="adm-nav-item" type="button" data-view="goals"><span>Goals</span><span class="adm-count" data-count="goals"></span></button>
     <button class="adm-nav-item" type="button" data-view="reviews"><span>Reviews</span><span class="adm-count" data-count="reviews"></span></button>
+    <button class="adm-nav-item" type="button" data-view="help"><span>Help Desk</span><span class="adm-count" data-count="help"></span></button>
   </nav>
   <div class="adm-side-foot">
     <span class="adm-session" id="admSession"><i></i><span>Admin key verified</span></span>
@@ -73,24 +74,33 @@
 <!-- ── Overview ── -->
 <section class="adm-panel" id="panel-overview" data-panel="overview">
   <div class="adm-vhead">
-    <div><h2>Overview</h2><p>Live counts. Select a card to open its section.</p></div>
-    <button class="btn btn-ghost" id="btnRefreshAll" type="button">Refresh all</button>
+    <div><h2>Today</h2><p id="ovStamp">Loading…</p></div>
+    <button class="btn btn-ghost" id="btnRefreshAll" type="button">Refresh</button>
   </div>
-  <div class="adm-tiles" id="ovTiles"></div>
-  <div class="adm-cols">
-    <section class="adm-card"><div class="adm-card-head"><h3>Needs attention</h3></div><div id="ovAttention"><div class="adm-empty"><span class="adm-spin"></span>Loading…</div></div></section>
-    <section class="adm-card"><div class="adm-card-head"><h3>Today</h3></div><div class="adm-kv" id="ovToday"></div></section>
+  <div class="adm2-cols">
+    <div>
+      <div class="adm2-h"><b id="ovNeedsTitle">Needs you</b><span>Oldest first</span></div>
+      <div class="adm2-card" id="ovAttention"><div class="adm-empty"><span class="adm-spin"></span>Loading…</div></div>
+    </div>
+    <div>
+      <div class="adm2-h"><b>City today</b></div>
+      <div class="adm2-card"><div class="adm2-stats" id="ovTiles"></div></div>
+      <div id="ovRedZone"></div>
+      <div id="ovLeaves"></div>
+      <details class="adm2-fold" id="ovSchedule"><summary><div class="t"><b>Schedule</b><small id="ovScheduleSub">—</small></div></summary>
+        <div class="in"><div class="adm-kv" id="ovToday"></div></div></details>
+    </div>
   </div>
 </section>
 
 <!-- ── Agents (Agent Log + Agent Lookup) ── -->
 <section class="adm-panel" id="panel-agents" data-panel="agents" hidden>
   <div class="adm-vhead">
-    <div><h2>Agents</h2><p>The cleanup clock resets on a Bomb charge or a verified vote. Leave pauses it.</p></div>
+    <div><h2>Agents</h2><p id="agentsSub">—</p></div>
     <button class="btn btn-ghost" id="btnLoadRoster" type="button">Refresh</button>
   </div>
   <div class="adm-toolbar">
-    <input id="rosterFilter" class="ob-input is-grow" type="search" placeholder="Search agent, handle, codename, district" autocomplete="off">
+    <input id="rosterFilter" class="ob-input is-grow" type="search" placeholder="Name, AGENT###, @handle or district" autocomplete="off">
     <select id="rosterSort" class="ob-input" aria-label="Sort agents">
       <option value="attention">Needs attention first</option>
       <option value="deadline">Deadline soon</option>
@@ -98,15 +108,11 @@
       <option value="newest">Newest agents</option>
       <option value="agent">Agent number</option>
     </select>
-    <div class="adm-lookup">
-      <input id="lkQuery" class="ob-input" type="text" placeholder="Look up handle or AGENT###" autocomplete="off">
-      <button class="btn btn-ghost" id="btnLookup" type="button">Look up</button>
-    </div>
   </div>
   <div id="lkOut"></div>
-  <div class="adm-seg is-groups" id="agentGroups" role="tablist" aria-label="Cleanup groups"></div>
+  <div class="adm2-filters" id="agentGroups" role="tablist" aria-label="Agent filters"></div>
   <div class="adm-chips" id="rosterSummary" aria-label="More agent filters"></div>
-  <div class="adm-note" id="agentRule"></div>
+  <details class="adm2-rule"><summary>How the cleanup clock works</summary><div class="adm-note" id="agentRule"></div></details>
   <p class="muted" id="rosterCount" style="margin:0 0 8px;">Not loaded yet.</p>
   <div class="adm-table-wrap has-rows" id="rosterList"></div>
 </section>
@@ -125,8 +131,11 @@
   </div>
   <div class="adm-chips" id="questStatusChips" aria-label="Status"></div>
   <div class="adm-chips" id="questSortChips" aria-label="Sort"></div>
-  <div class="adm-note" id="questDataNote"></div>
+  <div id="questNeeds"></div>
+  <div class="adm2-h"><b>By district</b><span>Tap to open</span></div>
   <div id="questDistricts"><div class="adm-empty">Not loaded yet.</div></div>
+  <div id="questDone"></div>
+  <details class="adm2-rule"><summary>About this list</summary><div class="adm-note" id="questDataNote"></div></details>
 </section>
 
 <!-- ── Leaves ── -->
@@ -153,6 +162,16 @@
 </section>
 
 <!-- ── Red Zone ── -->
+<!-- ── Help Desk (read-only; replies stay in the game's Help inbox) ── -->
+<section class="adm-panel" id="panel-help" data-panel="help" hidden>
+  <div class="adm-vhead">
+    <div><h2>Help Desk</h2><p>Open tickets. Reply in HT's Help inbox, signed in as AGENT000.</p></div>
+    <div class="adm-row"><a class="btn btn-primary" href="game.html?screen=settings&amp;open=help-inbox" target="_blank" rel="noopener">Open Help inbox</a>
+      <button class="btn btn-ghost" id="btnLoadHelp" type="button">Refresh</button></div>
+  </div>
+  <div class="adm2-card" id="helpList"><div class="adm-empty">Not loaded yet.</div></div>
+</section>
+
 <section class="adm-panel" id="panel-redzone" data-panel="redzone" hidden>
   <div class="adm-vhead">
     <div><h2>Red Zone</h2><p>One event at a time. What counts is frozen at launch.</p></div>
@@ -368,17 +387,11 @@
 
 <!-- ── Reviews (Voting review + VMA proofs) ── -->
 <section class="adm-panel" id="panel-reviews" data-panel="reviews" hidden>
-  <div class="adm-vhead">
-    <div><h2>Reviews</h2><p>Vote proofs and reports waiting for a person.</p></div>
+  <div class="adm-vhead" id="reviewHead">
+    <div><h2>Reviews</h2><p id="reviewSub">—</p></div>
   </div>
-  <div class="adm-seg is-plain" id="reviewSeg" role="tablist">
-    <button type="button" class="is-active" data-review="voting">Voting review</button>
-    <button type="button" data-review="vma">VMA proofs</button>
-    <button type="button" data-review="cards">Agent Cards</button>
-    <button type="button" data-review="bulletin">City Bulletin</button>
-    <button type="button" data-review="guides">HT Guides</button>
-    <button type="button" data-review="ambassador">HT Ambassador <span class="adm-count" data-count="ambassador"></span></button>
-  </div>
+  <div class="adm2-back" id="reviewBack" hidden><button type="button" class="adm2-backbtn" id="btnReviewBack">‹ Reviews</button><b id="reviewTitle"></b></div>
+  <div id="reviewHub"></div>
   <div class="adm-subpanel" id="panel-voting"></div>
   <div class="adm-subpanel" id="panel-cards" hidden></div>
   <div class="adm-subpanel" id="panel-bulletin" hidden></div>
@@ -407,7 +420,7 @@
 </main>
 
 <nav class="adm-bnav" id="admBottomNav" aria-label="Admin sections">
-  <button type="button" data-view="overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M3 3h7v7H3zM14 3h7v4h-7zM14 10h7v11h-7zM3 13h7v8H3z"/></svg>Overview</button>
+  <button type="button" data-view="overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M3 3h7v7H3zM14 3h7v4h-7zM14 10h7v11h-7zM3 13h7v8H3z"/></svg>Today<span class="adm-count" data-count="overview"></span></button>
   <button type="button" data-view="agents"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.5a3.5 3.5 0 010 7M18.5 14.8c1.6.8 2.6 2.5 3 5.2"/></svg>Agents<span class="adm-count" data-count="agents"></span></button>
   <button type="button" data-view="reconnect"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="M8.6 10.6l6.8-3.2M8.6 13.4l6.8 3.2"/></svg>ReConnect<span class="adm-count" data-count="reconnect"></span></button>
   <button type="button" data-view="reviews"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M5 3h10l4 4v14H5z"/><path d="M9 13l2 2 4-4"/></svg>Reviews<span class="adm-count" data-count="reviews"></span></button>
@@ -417,12 +430,18 @@
 <div class="adm-sheet-wrap" id="admMore" role="dialog" aria-modal="true" aria-label="More sections" hidden>
   <div class="adm-sheet">
     <div class="adm-grab"></div>
+    <div class="adm2-quick" id="moreRecent"></div>
+    <div class="adm2-sheet-h">Agents &amp; support</div>
     <button class="adm-sheet-item" type="button" data-view="leaves"><span>Leaves<small id="moreLeavesSub">Agents on leave and leave history</small></span><span aria-hidden="true">›</span></button>
-    <button class="adm-sheet-item" type="button" data-view="redzone"><span>Red Zone<small id="moreRZSub">Live status and launch</small></span><span aria-hidden="true">›</span></button>
+    <button class="adm-sheet-item" type="button" data-view="help"><span>Help Desk<small id="moreHelpSub">Open tickets</small></span><span aria-hidden="true">›</span></button>
+    <div class="adm2-sheet-h">Live &amp; events</div>
     <button class="adm-sheet-item" type="button" data-view="broadcast"><span>Broadcasts<small id="moreBCSub">Send and manage announcements</small></span><span aria-hidden="true">›</span></button>
-    <button class="adm-sheet-item" type="button" data-view="lib"><span>Is Love Blind?<small>Dec 3 event: teams, invites, settings</small></span><span aria-hidden="true">›</span></button>
+    <button class="adm-sheet-item" type="button" data-view="redzone"><span>Red Zone<small id="moreRZSub">Live status and launch</small></span><span aria-hidden="true">›</span></button>
+    <button class="adm-sheet-item" type="button" data-view="lib"><span>Is Love Blind?<small>Event teams, invites, settings</small></span><span aria-hidden="true">›</span></button>
+    <div class="adm2-sheet-h">Game setup</div>
     <button class="adm-sheet-item" type="button" data-view="goals"><span>Goals<small>Track, album and ReConnect goals per district</small></span><span aria-hidden="true">›</span></button>
-    <div class="adm-sheet-links"><a href="game.html">Back to the game</a><a href="candy-star-admin.html">Candy Star admin</a></div>
+    <a class="adm-sheet-item" href="candy-star-admin.html"><span>Candy Star admin<small>Opens its own page</small></span><span aria-hidden="true">↗</span></a>
+    <div class="adm-sheet-links"><a href="game.html">Back to the game</a></div>
   </div>
 </div>
 
@@ -488,6 +507,7 @@ import {
   questDistricts, questStatusCounts, questProgress, questReason, questCurrentStage,
   LEAVES_ACTION, leavesUnavailable, leaveRows, leaveCounts, leaveStatus, leaveDurationDays, LEAVE_STATUS_LABELS,
 } from './js/admin-dashboard.js'
+import { agentRef, socialRef, istTime, istDateTime, ago, REVIEW_CATS, reviewCount, reviewTotal as attTotal, questTags, questNeedsHelp, agentStatus, lastActive, newLeaves } from './js/admin-v2-rules.js'
 
 const $ = (id) => document.getElementById(id)
 const KEY_STORAGE = 'rc_admin_key' // shared with candy-star-admin.html on purpose
@@ -612,7 +632,7 @@ function revealApp(res) {
   // The launch form's target picker needs the goal list too.
   loadRZTargets()
   const fromHash = (location.hash || '').slice(1)
-  selectView(VIEWS.includes(fromHash) ? fromHash : 'overview')
+  selectView(VIEWS.includes(fromHash) ? fromHash : VIEWS.includes(ui.view) ? ui.view : 'overview')
   loadOverview()
 }
 
@@ -661,11 +681,12 @@ function esc(s) {
 }
 function fmtDate(iso) {
   if (!iso) return '—'
-  try { return new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) } catch { return iso }
+  // Admin timings are shown in IST, whatever the device's own time zone.
+  try { return `${new Date(iso).toLocaleString('en-GB', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })} IST` } catch { return iso }
 }
 function fmtDay(iso) {
   if (!iso) return '—'
-  try { return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) } catch { return iso }
+  try { return new Date(iso).toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata', month: 'short', day: 'numeric', year: 'numeric' }) } catch { return iso }
 }
 function relativeTime(iso) {
   if (!iso) return 'Never'
@@ -691,8 +712,18 @@ const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
    bar plus the More sheet on mobile. */
 // Every view with a nav button must be listed here, or selectView ignores it
 // (the Is Love Blind? panel was missing, so its button did nothing).
-const VIEWS = ['overview', 'agents', 'reconnect', 'leaves', 'redzone', 'broadcast', 'goals', 'reviews', 'lib']
-const MORE_VIEWS = ['leaves', 'redzone', 'broadcast', 'goals', 'lib']
+const VIEWS = ['overview', 'agents', 'reconnect', 'leaves', 'redzone', 'broadcast', 'goals', 'reviews', 'lib', 'help']
+const MORE_VIEWS = ['leaves', 'redzone', 'broadcast', 'goals', 'lib', 'help']
+// Remembered on this device: last section, filters, recently used tools.
+const UI_KEY = 'adm_ui_v2'
+const ui = (() => { try { return JSON.parse(localStorage.getItem(UI_KEY) || '{}') || {} } catch (_) { return {} } })()
+function saveUi(patch) { Object.assign(ui, patch); try { localStorage.setItem(UI_KEY, JSON.stringify(ui)) } catch (_) {} }
+const MORE_LABEL = { leaves: 'Leaves', redzone: 'Red Zone', broadcast: 'Broadcasts', goals: 'Goals', lib: 'Love Blind', help: 'Help Desk' }
+function paintMoreRecent() {
+  const recent = (ui.recent || ['broadcast', 'leaves', 'goals', 'redzone']).filter((v) => MORE_LABEL[v]).slice(0, 4)
+  $('moreRecent').innerHTML = `<div class="adm2-sheet-h">Recently used</div><div class="adm2-quickrow">${recent.map((v) =>
+    `<button type="button" data-view="${v}">${esc(MORE_LABEL[v])}</button>`).join('')}</div>`
+}
 let currentView = 'overview'
 const viewEnter = {}
 
@@ -707,18 +738,31 @@ function selectView(name) {
   for (const b of document.querySelectorAll('#admMore [data-view]')) b.classList.toggle('is-active', b.dataset.view === name)
   closeMore()
   try { history.replaceState(null, '', `#${name}`) } catch (_) {}
+  saveUi({ view: name, ...(MORE_VIEWS.includes(name) ? { recent: [name, ...(ui.recent || []).filter((v) => v !== name)].slice(0, 4) } : {}) })
   window.scrollTo(0, 0)
   viewEnter[name]?.()
 }
-function openMore() { $('admMore').hidden = false }
+function openMore() { paintMoreRecent(); $('admMore').hidden = false }
 function closeMore() { $('admMore').hidden = true }
 document.addEventListener('click', (e) => {
   const btn = e.target.closest('[data-view]')
-  if (!btn || !btn.closest('#admNav, #admBottomNav, #admMore, #ovTiles, #ovAttention')) return
+  if (!btn || !btn.closest('#admNav, #admBottomNav, #admMore, #ovTiles, #ovAttention, #ovRedZone')) return
   if (btn.dataset.view === 'more') { $('admMore').hidden ? openMore() : closeMore(); return }
   selectView(btn.dataset.view)
 })
 $('admMore').addEventListener('click', (e) => { if (e.target === $('admMore')) closeMore() })
+// Codenames and agent numbers anywhere in the panel open the agent's file.
+// Social links open the profile in a new tab and never trigger the card
+// they sit in.
+document.addEventListener('click', (e) => {
+  const social = e.target.closest('.adm-social')
+  if (social) { e.stopPropagation(); return }
+  const ref = e.target.closest('[data-open-agent]')
+  if (!ref) return
+  e.preventDefault()
+  e.stopPropagation()
+  openAgentFile(ref.dataset.openAgent)
+}, true)
 // Back/forward and pasted links move between sections too.
 window.addEventListener('hashchange', () => {
   const name = (location.hash || '').slice(1)
@@ -732,15 +776,24 @@ function setCount(key, value, tone = '') {
   }
 }
 
-/* ── Overview ── */
-const ov = { rz: null, broadcasts: null, reconnect: null, rows: null, preview: null, previewError: '', vma: null, voting: null, leaves: null, amb: null }
+/* ── Today (Overview) ──
+   One read-only adminAttention call gives every review count (each item in
+   exactly one category) plus a few rows to open. Leaves are information only
+   and never counted. Counts are re-read on Refresh and kept current after a
+   decision by the section that made it (no timers, no polling). */
+const ov = { rz: null, broadcasts: null, reconnect: null, rows: null, preview: null, previewError: '', vma: null, voting: null, leaves: null, amb: null, att: null }
+const SEEN_KEY = 'adm_today_seen_v1'
+let lastVisit = null
+try { lastVisit = localStorage.getItem(SEEN_KEY) } catch (_) {}
 
 async function loadOverview() {
   paintOverview()
   await Promise.all([
     loadRosterData(), loadReconnectData(), loadReviewCounts(), loadBroadcastsSnapOnly(), loadLeavesData(),
   ])
+  ov.loadedAt = new Date().toISOString()
   paintOverview()
+  try { localStorage.setItem(SEEN_KEY, ov.loadedAt) } catch (_) {}
 }
 $('btnRefreshAll').onclick = async () => {
   $('btnRefreshAll').disabled = true
@@ -751,97 +804,177 @@ $('btnRefreshAll').onclick = async () => {
 }
 
 async function loadReviewCounts() {
-  const [vma, voting, amb] = await Promise.all([
-    call('adminListVmaPending', { limit: 1, offset: 0 }),
-    call('adminListCampaignProofs', { status: 'review', reason: null, limit: 1, offset: 0 }),
-    call('adminAmbassador', { view: 'counts' }),
-  ])
-  ov.vma = vma?.success ? Number(vma.pendingCount) || 0 : null
-  ov.voting = voting?.success ? voting.queue || null : null
-  ov.amb = amb?.success ? amb.counts : null
+  const res = await call('adminAttention', {})
+  ov.att = res?.success ? res : null
+  if (ov.att) {
+    ov.vma = ov.att.counts.vma
+    ov.voting = ov.att.counts.voting
+    ov.amb = { accounts: ov.att.counts.instagram, queue: ov.att.counts.ambassador, reported: ov.att.counts.ambReports }
+  }
   paintReviewCounts()
 }
-// HT Ambassador: Instagram accounts waiting for a bio check + posts waiting.
-const ambTotal = () => (ov.amb ? (Number(ov.amb.accounts) || 0) + (Number(ov.amb.queue) || 0) : 0)
-function reviewTotal() {
-  return (ov.vma || 0) + (ov.voting ? (Number(ov.voting.review) || 0) + (Number(ov.voting.verifying) || 0) : 0) + ambTotal()
+const attCounts = () => ov.att?.counts || null
+function reviewTotal() { return attTotal(attCounts()) }
+/** A section reports its fresh pending number after a decision or reload. */
+function setAttCount(key, n) {
+  if (!ov.att) ov.att = { counts: {}, rows: {} }
+  ov.att.counts[key] = n
+  if (key === 'vma') ov.vma = n
+  if (key === 'voting') ov.voting = n
+  paintReviewCounts()
+  paintOverview() // local repaint only: keeps the Today badge right from any section
 }
 function paintReviewCounts() {
+  const c = attCounts()
   const total = reviewTotal()
   setCount('reviews', total, total ? 'warn' : '')
-  setCount('ambassador', ambTotal(), ambTotal() ? 'warn' : '')
+  const help = Number(c?.help) || 0
+  setCount('help', help, help ? 'warn' : '')
+  if ($('moreHelpSub')) $('moreHelpSub').textContent = c ? `${help} open ticket${help === 1 ? '' : 's'}` : 'Open tickets'
+  setCount('more', help, help ? 'warn' : '')
+  paintReviewHub()
 }
 /** The Ambassador panel re-reads its counts after each decision. */
-function onAmbassadorCounts(counts) { ov.amb = counts; paintReviewCounts(); if (currentView === 'overview') paintOverview() }
-
-function tile(view, k, v, s, tone = '') {
-  return `<button class="adm-tile${tone ? ` is-${tone}` : ''}" type="button" data-view="${view}"><span class="k">${esc(k)}</span><span class="v">${esc(v)}</span><span class="s">${esc(s)}</span></button>`
+// A decision taken in a review module also leaves Today's list at once.
+function dropAttRow(kind, id) {
+  const rows = ov.att?.rows?.[kind]
+  if (Array.isArray(rows)) ov.att.rows[kind] = rows.filter((r) => Number(r.id) !== Number(id))
+}
+function onAmbassadorCounts(counts) {
+  if (!ov.att) ov.att = { counts: {}, rows: {} }
+  Object.assign(ov.att.counts, { instagram: counts.accounts, ambassador: counts.queue, ambReports: counts.reported })
+  ov.amb = counts
+  paintReviewCounts()
+  paintOverview() // local repaint only: keeps the Today badge right from any section
 }
 
-function paintOverview() {
-  const nextDelete = nextUtcHour(CLEANUP.deleteHourUtc)
-  const nextRemind = nextUtcHour(CLEANUP.reminderHourUtc)
-  const rows = ov.rows
-  const counts = rows && ov.preview ? agentGroupCounts(rows) : null
-  const rc = ov.reconnectCases ? reconnectBucketCounts(ov.reconnectCases) : null
-  const live = ov.broadcasts ? ov.broadcasts.filter((b) => b.active).length : null
-  const rz = ov.rz
-  const tiles = [
-    tile('reconnect', 'ReConnect', rc ? rc.action : '—', rc ? `need action · ${rc.watch} to watch · ${rc.fine} fine` : 'Loading', rc?.action ? 'bad' : ''),
-    tile('agents', 'Deletes next run', counts ? counts.delete : '—', ov.previewError ? 'Preview unavailable' : `no email · ${relativeTime(nextDelete.toISOString())}`, counts?.delete ? 'bad' : ''),
-    tile('agents', 'Waiting on warning', counts ? counts.warning : '—', '14+ days · notice or reminder due', counts?.warning ? 'warn' : ''),
-    tile('agents', 'At risk', rows ? agentGroup(rows, 'risk').length : '—', 'cleanup clock 9–13 days', rows && agentGroup(rows, 'risk').length ? 'warn' : ''),
-    tile('reviews', 'Reviews', ov.vma == null && !ov.voting ? '—' : reviewTotal(),
-      `${ov.vma ?? '—'} VMA · ${ov.voting ? (Number(ov.voting.review) || 0) : '—'} in review`, reviewTotal() ? 'warn' : ''),
-    tile('redzone', 'Red Zone', rz?.active ? 'Active' : rz ? 'Clear' : '—',
-      rz?.active ? `${rz.defuse.progress.toLocaleString()} / ${rz.defuse.target.toLocaleString()} streams` : `${live ?? '—'} live broadcast${live === 1 ? '' : 's'}`, rz?.active ? 'bad' : ''),
-  ]
-  $('ovTiles').innerHTML = tiles.join('')
+function stat(view, v, k, tone = '') {
+  return `<button type="button" data-view="${view}"><b class="${tone ? `is-${tone}` : ''}">${esc(v)}</b><small>${esc(k)}</small></button>`
+}
+const needRow = (target, title, sub, subTone = '') =>
+  `<button type="button" class="adm2-row" data-open="${esc(target)}"><span class="t"><b>${title}</b><small class="${subTone}">${sub}</small></span><span class="chev">›</span></button>`
+const needGroup = (tone, label, n, target) =>
+  `<button type="button" class="adm2-grp" data-open="${esc(target)}"><span class="adm2-dot is-${tone}"></span>${esc(label)}<span class="n">${n}</span></button>`
 
-  const items = []
-  if (rz?.active) items.push(['bad', 'Red Zone', esc(rz.defuse.title || 'Red Zone active'), `Ends ${esc(fmtDate(rz.defuse.activeUntil))}`, 'redzone'])
-  for (const item of (ov.reconnect || []).filter(questNeedsAdmin).slice(0, 4)) {
-    const st = questStatus(item)
-    items.push([st === 'expired' ? 'bad' : 'wait', st === 'expired' ? 'Expired' : 'Quest', `${esc(item.districtName)} · ${esc(reconnectTeamLabel(item))}`, esc(questReason(item)), `quest:${item.missionId || item.goalId + ':' + (item.agents?.[0]?.agentNo || '')}`])
+function paintOverview() {
+  const rows = ov.rows
+  const c = attCounts()
+  const r = ov.att?.rows || {}
+  const now = Date.now()
+  $('ovStamp').textContent = ov.loadedAt ? `${istDateTime(new Date().toISOString()).split(',')[0]} · updated ${relativeTime(ov.loadedAt)}` : 'Loading…'
+
+  // ── Needs you: grouped, worst first, 2 rows each then "N more".
+  const parts = []
+  let needN = 0
+  const more = (n, shown, label, target) => (n > shown ? `<button type="button" class="adm2-more" data-open="${esc(target)}">${n - shown} more ${esc(label)}</button>` : '')
+  const urgent = (ov.reconnect || []).filter((i) => questOpen(i) && questNeedsHelp(i, questDeadline(i), questNeedsAdmin(i), now))
+    .sort((a, b) => (Date.parse(questDeadline(a) || '') || Infinity) - (Date.parse(questDeadline(b) || '') || Infinity))
+  if (urgent.length) {
+    needN += urgent.length
+    parts.push(needGroup('red', 'Quests needing help', urgent.length, 'reconnect'))
+    for (const item of urgent.slice(0, 2)) {
+      const tags = questTags(item, questDeadline(item), now)
+      parts.push(needRow(`quest:${questKey(item)}`, `${esc(item.districtName)} · ${esc(reconnectTeamLabel(item))}`,
+        esc(tags.map((t) => t.text).join(' · ') || questReason(item)), tags.some((t) => t.tone === 'red') ? 'is-red' : ''))
+    }
+    parts.push(more(urgent.length, 2, 'quests', 'reconnect'))
   }
-  for (const r of (rows && ov.preview ? agentGroup(rows, 'delete') : []).slice(0, 3)) {
-    items.push(['bad', 'Delete', `${esc(r.agent.agentNo)} · ${esc(r.agent.codename || r.agent.handle || '')}`, esc(cleanupSub(r)), `agent:${r.agent.agentNo}`])
+  const dels = rows && ov.preview ? agentGroup(rows, 'delete') : []
+  if (dels.length) {
+    needN += dels.length
+    parts.push(needGroup('red', 'Deletes next run', dels.length, 'agents:delete'))
+    for (const d of dels.slice(0, 2)) parts.push(needRow(`agent:${d.agent.agentNo}`, `${esc(d.agent.codename || d.agent.handle || d.agent.agentNo)} · ${esc(d.agent.agentNo)}`, esc(cleanupSub(d))))
+    parts.push(more(dels.length, 2, 'agents', 'agents:delete'))
   }
-  if (ov.amb?.accounts) items.push(['wait', 'Instagram', `${ov.amb.accounts} Instagram account${ov.amb.accounts === 1 ? '' : 's'} to verify`, 'HT Ambassador · open the profile and look for the code in the bio', 'reviews:ambassador'])
-  if (reviewTotal()) items.push(['wait', 'Review', `${reviewTotal()} proofs waiting`, `${ov.vma ?? 0} VMA · ${ov.voting ? Number(ov.voting.review) || 0 : 0} in review · ${ov.voting ? Number(ov.voting.verifying) || 0 : 0} verifying`, 'reviews'])
-  const loading = !rows || !ov.reconnect
-  $('ovAttention').innerHTML = items.length
-    ? items.slice(0, 7).map(([tone, label, title, reason, target]) => `
-      <div class="adm-att">${badge(tone, label)}<div><b>${title}</b><span class="r">${reason}</span></div>
-        <button class="btn btn-ghost btn-sm" type="button" data-open="${esc(target)}">Open</button></div>`).join('')
+  const grp = (key, tone, label, rowsOf, rowHtml, target, moreLabel) => {
+    const n = Number(c?.[key]) || 0
+    if (!n) return
+    needN += n
+    parts.push(needGroup(tone, label, n, target))
+    for (const x of (rowsOf || []).slice(0, 2)) parts.push(rowHtml(x))
+    parts.push(more(n, Math.min(2, (rowsOf || []).length), moreLabel, target))
+  }
+  grp('instagram', 'gold', 'Instagram verifications', r.instagram, (x) => needRow('review:instagram',
+    `${esc(x.codename || x.agentNo)} · @${esc(x.handle)}`, `${x.again ? 'Asked again' : 'New'} · ${esc(ago(x.at))} ago`), 'review:instagram', 'accounts')
+  grp('ambassador', 'gold', 'Ambassador posts', r.ambassador, (x) => needRow('review:ambassador',
+    `${esc(x.codename || x.agentNo)} · ${x.platform === 'x' ? 'X' : 'Instagram'} post`, `Waiting ${esc(ago(x.at))}${x.ownerChecked ? ' · author checked' : ''}`), 'review:ambassador', 'posts')
+  grp('help', 'gold', 'Help Desk', r.help, (x) => needRow('help',
+    `${esc(x.codename || x.agentNo)} · ${esc(x.topic || 'Help request')}`, `Open ${esc(ago(x.at))}`), 'help', 'tickets')
+  const repN = (Number(c?.ambReports) || 0) + (Number(c?.cards) || 0) + (Number(c?.bulletin) || 0)
+  if (repN) {
+    needN += repN
+    parts.push(needGroup('gold', 'Reports', repN, 'review:' + ((Number(c?.cards) && 'cards') || (Number(c?.bulletin) && 'bulletin') || 'ambReports')))
+    const label = { ambassador: 'Ambassador post', card: 'Agent Card', bulletin: 'City Bulletin' }
+    const target = { ambassador: 'review:ambReports', card: 'review:cards', bulletin: 'review:bulletin' }
+    for (const x of (r.reports || []).slice(0, 2)) {
+      parts.push(needRow(target[x.kind], `${esc(label[x.kind])}${x.codename ? ` · ${esc(x.codename)}` : x.item ? ` ${esc(x.item)}` : ''}`, `Reported ${esc(ago(x.at))} ago`))
+    }
+  }
+  const proofs = (attCounts() ? (Number(c?.vma) || 0) + (Number(c?.voting?.review) || 0) : 0)
+  if (proofs) {
+    needN += proofs
+    parts.push(needGroup('gold', 'Vote proofs', proofs, 'review:voting'))
+    const vr = Number(c?.voting?.review) || 0
+    const vm = Number(c?.vma) || 0
+    if (vr) parts.push(needRow('review:voting', 'Voting proofs', `${vr} in review`))
+    if (vm) parts.push(needRow('review:vma', 'VMA proofs', `${vm} pending`))
+  }
+  const loading = !rows || !ov.reconnect || !ov.att
+  $('ovNeedsTitle').textContent = loading ? 'Needs you' : `Needs you · ${needN}`
+  setCount('overview', needN, needN ? 'warn' : '')
+  $('ovAttention').innerHTML = parts.filter(Boolean).length ? parts.join('')
     : `<div class="adm-empty">${loading ? '<span class="adm-spin"></span>Loading…' : 'Nothing needs you right now.'}</div>`
 
-  const openQuests = (ov.reconnect || []).filter((i) => i.kind === 'mission' && ['waiting', 'active'].includes(questStatus(i)))
-  const leaveNow = Array.isArray(ov.leaves) ? leaveCounts(ov.leaves).active : null
+  // ── City today: general numbers, not actions.
+  const counts = rows && ov.preview ? agentGroupCounts(rows) : null
+  const onLeave = Array.isArray(ov.leaves) ? leaveCounts(ov.leaves).active : null
+  const openQuests = (ov.reconnect || []).filter((i) => i.kind === 'mission' && questOpen(i))
+  const live = ov.broadcasts ? ov.broadcasts.filter((b) => b.active).length : null
+  const rz = ov.rz
+  const active3 = rows ? rows.filter((x) => x.state !== 'retired' && now - lastActive(x.agent) < 3 * 86_400_000).length : null
+  const registered = rows ? rows.filter((x) => x.state !== 'retired').length : null
+  $('ovTiles').innerHTML = [
+    stat('agents', registered ?? '—', 'Registered agents'),
+    stat('agents', active3 ?? '—', 'Active (3 days)'),
+    stat('leaves', onLeave ?? '—', 'On leave'),
+    stat('agents', rows ? agentGroup(rows, 'risk').length : '—', 'At risk', rows && agentGroup(rows, 'risk').length ? 'gold' : ''),
+    stat('reconnect', ov.reconnect ? openQuests.length : '—', 'Open quests'),
+    stat('broadcast', live ?? '—', 'Live broadcasts'),
+  ].join('')
+  $('ovRedZone').innerHTML = rz?.active
+    ? `<button type="button" class="adm2-card adm2-rz" data-view="redzone"><span class="t"><b>Red Zone active</b><small>${esc(rz.defuse.title || 'Defuse in progress')} · ends ${esc(istDateTime(rz.defuse.activeUntil))}</small></span>
+        <span class="adm2-rzbar"><i style="width:${Math.min(100, Math.round((rz.defuse.progress / Math.max(1, rz.defuse.target)) * 100))}%"></i></span>
+        <small class="adm2-rzn">${rz.defuse.progress.toLocaleString()} / ${rz.defuse.target.toLocaleString()} streams</small></button>`
+    : ''
+  const fresh = Array.isArray(ov.leaves) ? newLeaves(ov.leaves, lastVisit, now) : []
+  $('ovLeaves').innerHTML = fresh.length
+    ? `<div class="adm2-h"><b>Leaves since your last visit</b><span>Info only</span></div><div class="adm2-card">${fresh.slice(0, 4).map((l) =>
+      `<div class="adm2-row is-static"><span class="adm2-dot is-blue"></span><span class="t"><b>${agentRef(l.agentNo, l.codename)}</b><small>Started ${esc(istDateTime(l.startsAt))} · until ${esc(istDateTime(l.endsAt))}</small></span></div>`).join('')}</div>`
+    : ''
+
+  // ── Schedule (IST, from the scheduled jobs' own times).
+  const nextDelete = nextUtcHour(CLEANUP.deleteHourUtc)
+  const nextRemind = nextUtcHour(CLEANUP.reminderHourUtc)
+  $('ovScheduleSub').textContent = `Reminders ${istTime(CLEANUP.reminderHourUtc)} · deletions ${istTime(CLEANUP.deleteHourUtc)}`
   const kv = [
-    ['Agents', rows ? rows.length : '—'],
-    ['Open quests', ov.reconnect ? `${openQuests.length} in ${new Set(openQuests.map((i) => i.districtId)).size} districts` : '—'],
-    ['On leave now', leaveNow ?? (ov.leaves === false ? 'Unavailable' : '—')],
-    ['Live broadcasts', live ?? '—'],
-    ['Reminder emails', `09:00 UTC · ${relativeTime(nextRemind.toISOString())}`],
-    ['Cleanup run', `18:00 UTC · ${relativeTime(nextDelete.toISOString())}`],
+    ['Deletes next run', counts ? String(counts.delete) : '—'],
+    ['Past 14 days, warning gate', counts ? String(counts.warning) : '—'],
+    ['Reminder emails', `${istTime(CLEANUP.reminderHourUtc)} daily · ${relativeTime(nextRemind.toISOString())}`],
+    ['Cleanup run', `${istTime(CLEANUP.deleteHourUtc)} daily · ${relativeTime(nextDelete.toISOString())}`],
+    ['Collection XP payout', `${istTime(16, 5)} Sun–Tue`],
   ]
   $('ovToday').innerHTML = kv.map(([k, v]) => `<div><span class="k">${esc(k)}</span><span class="v">${esc(v)}</span></div>`).join('')
-  for (const btn of $('ovAttention').querySelectorAll('[data-open]')) btn.onclick = () => openTarget(btn.dataset.open)
+  for (const btn of document.querySelectorAll('#ovAttention [data-open]')) btn.onclick = () => openTarget(btn.dataset.open)
 }
 
 function openTarget(target) {
   if (target.startsWith('agent:')) { openAgentFile(target.slice(6)); return }
-  if (target === 'reviews:ambassador') {
-    selectView('reviews')
-    selectReview('ambassador')
-    ambassadorAdmin?.show('accounts')
-    return
-  }
+  if (target.startsWith('agents:')) { rosterScope = target.slice(7); selectView('agents'); applyRosterFilter(); return }
+  if (target.startsWith('review:')) { selectView('reviews'); openReviewCat(target.slice(7)); return }
   if (target.startsWith('quest:')) {
     selectView('reconnect')
     const key = target.slice(6)
-    const item = (ov.reconnect || []).find((i) => (i.missionId || `${i.goalId}:${i.agents?.[0]?.agentNo || ''}`) === key)
+    const item = (ov.reconnect || []).find((i) => questKey(i) === key)
     if (item) openQuest(item)
     return
   }
@@ -1542,7 +1675,7 @@ function renderCleanupPanel(agentNo) {
         <div class="adm-agent-stat"><div class="k">Status</div><div class="v">${esc(WARNING_LABELS[row.warning] || '—')}</div></div>
         <div class="adm-agent-stat"><div class="k">Last delivered</div><div class="v">${esc(p.lastWarnedAt ? fmtDate(p.lastWarnedAt) : 'Never')}</div></div>
         <div class="adm-agent-stat"><div class="k">Last attempt</div><div class="v">${esc(p.lastAttemptAt ? `${fmtDate(p.lastAttemptAt)}${p.lastDeliveryOk === false ? ' · failed' : ''}` : 'None')}</div></div>
-        <div class="adm-agent-stat"><div class="k">Deletable from</div><div class="v">${esc(p.eligible ? 'Now (next 18:00 UTC run)' : p.eligibleFrom && row.warning === 'notice_period' ? fmtDate(p.eligibleFrom) : 'Not until a warning is delivered')}</div></div>
+        <div class="adm-agent-stat"><div class="k">Deletable from</div><div class="v">${esc(p.eligible ? 'Now (next 23:30 IST run)' : p.eligibleFrom && row.warning === 'notice_period' ? fmtDate(p.eligibleFrom) : 'Not until a warning is delivered')}</div></div>
       </div></div>`
     }
   }
@@ -1698,8 +1831,9 @@ function closeRosterDrawer() {
 $('btnCloseRosterDrawer').onclick = closeRosterDrawer
 $('rosterDrawer').addEventListener('click', (event) => { if (event.target === $('rosterDrawer')) closeRosterDrawer() })
 
-$('btnLookup').onclick = async () => {
-  const q = $('lkQuery').value.trim()
+// Server look-up (any handle or agent number, also outside the roster),
+// offered from the one search box when nothing local matches.
+async function lookupAgent(q) {
   const out = $('lkOut')
   if (!q) { out.innerHTML = `<div class="adm-note">Enter a handle or agent number first.</div>`; return }
   out.innerHTML = ''
@@ -1709,15 +1843,17 @@ $('btnLookup').onclick = async () => {
     out.innerHTML = `<div class="adm-note">${res?.error === 'agent_not_found' ? `No agent found matching "${esc(q)}".` : esc(res?.error || 'Search failed')}</div>`
   }
 }
-$('lkQuery').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('btnLookup').click() })
+$('rosterFilter').addEventListener('keydown', (e) => { if (e.key === 'Enter' && $('rosterFilter').value.trim()) { const btn = $('rosterList').querySelector('[data-lookup]'); if (btn) btn.click() } })
 
 /* ── Agents: roster + cleanup groups ──
    Eligibility comes from adminCleanupPreview: the scheduled job's own rule
    (charge or verified vote, minus leave, plus the email/warning gate) run as
    a read-only SQL preview. The dashboard never calls the deletion endpoint. */
 let rosterCache = []
-let rosterLoadedOnce = false
-let rosterScope = 'delete'
+let rosterLoadedOnce = !!ui.rosterScope
+let rosterScope = ui.rosterScope || 'delete'
+const openAgentCards = new Set()
+let rosterLimit = 60
 
 function cleanupLabel(row) {
   if (row.state === 'ok' && row.rawDays >= 7) return 'Feed soon'
@@ -1739,17 +1875,30 @@ function cleanupSub(row) {
   return ''
 }
 
+// Cleanup filters (all kept) + who is active, inactive or on leave.
 const SCOPES = {
-  delete: { label: 'Eligible for deletion', tone: 'bad' },
-  warning: { label: 'Past 14 days, warning gate', tone: '' },
-  charge: { label: 'Not charged 14+ days', tone: '' },
-  risk: { label: 'At risk · 9–13 days', tone: '' },
+  delete: { label: 'Delete next', tone: 'red' },
+  warning: { label: 'Past 14 days · warning', tone: 'gold' },
+  charge: { label: 'Not charged 14+ days', tone: 'grey' },
+  risk: { label: 'At risk · 9–13 days', tone: 'gold' },
+  leave: { label: 'On leave', tone: 'blue' },
+  active: { label: 'Active (3 days)', tone: 'green' },
+  inactive: { label: 'Inactive', tone: 'grey' },
 }
 const EXTRA_SCOPES = [['all', 'All'], ['healthy', 'Healthy'], ['never', 'Never fed'], ['retired', 'Retired']]
+function onLeaveSet() {
+  return new Set(Array.isArray(ov.leaves) ? ov.leaves.filter((l) => leaveStatus(l) === 'active').map((l) => l.agentNo) : [])
+}
+const statusOf = (row, leaveSet) => agentStatus(row, leaveSet.has(row.agent.agentNo))
 
 function scopeRows(key) {
   const rows = ov.rows || []
-  if (SCOPES[key]) return agentGroup(rows, key)
+  if (['delete', 'warning', 'charge', 'risk'].includes(key)) return agentGroup(rows, key)
+  if (key === 'leave' || key === 'active' || key === 'inactive') {
+    const ls = onLeaveSet()
+    if (key === 'leave') return rows.filter((r) => ls.has(r.agent.agentNo))
+    return rows.filter((r) => statusOf(r, ls).key === key)
+  }
   if (key === 'healthy') return rows.filter((r) => r.state === 'ok' || r.state === 'protected')
   if (key === 'never') return rows.filter((r) => !r.agent.retiredAt && !r.agent.lastFedAt)
   if (key === 'retired') return rows.filter((r) => r.state === 'retired')
@@ -1760,20 +1909,20 @@ function paintRosterSummary() {
   const deleteNext = nextUtcHour(CLEANUP.deleteHourUtc)
   $('agentGroups').innerHTML = Object.entries(SCOPES).map(([key, s]) => {
     const n = ov.preview || (key !== 'delete' && key !== 'warning') ? scopeRows(key).length : '—'
-    return `<button type="button" role="tab" data-scope="${key}" class="${rosterScope === key ? 'is-active' : ''}${s.tone && n ? ` is-${s.tone}` : ''}" aria-selected="${rosterScope === key}"><b>${n}</b>${esc(s.label)}</button>`
+    return `<button type="button" role="tab" data-scope="${key}" class="${rosterScope === key ? 'on' : ''}" aria-selected="${rosterScope === key}"><b>${n}</b><small><span class="adm2-dot is-${s.tone}"></span>${esc(s.label)}</small></button>`
   }).join('')
   $('rosterSummary').innerHTML = EXTRA_SCOPES.map(([key, label]) =>
     `<button type="button" class="adm-chip${rosterScope === key ? ' is-active' : ''}" data-scope="${key}" aria-pressed="${rosterScope === key}">${esc(label)} ${scopeRows(key).length}</button>`).join('')
   for (const b of document.querySelectorAll('#agentGroups [data-scope], #rosterSummary [data-scope]')) {
-    b.onclick = () => { rosterScope = b.dataset.scope; applyRosterFilter() }
+    b.onclick = () => { rosterScope = b.dataset.scope; saveUi({ rosterScope }); applyRosterFilter() }
   }
   const gap = ov.previewError ? `<span class="is-gap">Cleanup preview unavailable (${esc(ov.previewError)}). No one is shown as eligible.</span>` : ''
   const rules = {
-    delete: `<b>Deleted at the next 18:00 UTC run</b> (${esc(relativeTime(deleteNext.toISOString()))}): inactive 14+ days after leave, counting Bomb charges and verified votes, and either no email on file or a warning delivered 2–45 days ago.`,
+    delete: `<b>Deleted at the next 23:30 IST run</b> (${esc(relativeTime(deleteNext.toISOString()))}): inactive 14+ days after leave, counting Bomb charges and verified votes, and either no email on file or a warning delivered 2–45 days ago.`,
     warning: `<b>Inactive 14+ days after leave, with an email, not yet deletable.</b> The job deletes them once a delivered warning is 2–45 days old.
-      Reminders go out at 09:00 UTC; Status shows each agent's actual warning state.`,
+      Reminders go out at 14:30 IST; Status shows each agent's actual warning state.`,
     charge: `<b>No Bomb charge for 14+ days.</b> A verified vote or leave can still keep the account safe; Status shows the real cleanup position.`,
-    risk: `<b>Cleanup clock at 9–13 days after leave</b>, counting Bomb charges and verified votes. Reminder emails go out at 09:00 UTC.`,
+    risk: `<b>Cleanup clock at 9–13 days after leave</b>, counting Bomb charges and verified votes. Reminder emails go out at 14:30 IST.`,
   }
   $('agentRule').innerHTML = (rules[rosterScope] || 'The cleanup clock resets on a Bomb charge or a verified vote. Leave pauses it.') + gap
   const deletable = ov.preview ? agentGroup(ov.rows || [], 'delete').length : 0
@@ -1800,51 +1949,45 @@ function sortRoster(list) {
 
 function paintRoster(list) {
   const body = $('rosterList')
+  const q = $('rosterFilter').value.trim()
   if (!list.length) {
-    body.innerHTML = `<div class="adm-empty" style="padding:14px;">No agents match this view.</div>`
+    body.innerHTML = `<div class="adm-empty" style="padding:14px;">No agents match this view.${q ? `<br><button class="btn btn-ghost btn-sm" type="button" data-lookup style="margin-top:10px">Look up “${esc(q)}” on the server</button>` : ''}</div>`
+    const lk = body.querySelector('[data-lookup]')
+    if (lk) lk.onclick = () => lookupAgent(q)
     return
   }
-  const dayCell = (row) => {
-    const v = row.adjustedDays ?? row.rawDays
-    const tone = row.state === 'delete_next_run' ? 'is-bad' : v >= CLEANUP.atRiskFromDays ? 'is-warn' : ''
-    return `<span class="adm-num ${tone}">${row.rawDays.toFixed(1)}d</span>${row.adjustedDays != null && row.leaveDays ? `<span class="adm-sub">${row.adjustedDays.toFixed(1)}d after leave</span>` : ''}`
-  }
-  const district = (a) => a.currentDistrictName
-    ? `${esc(a.currentDistrictName)}<span class="adm-sub">${esc(a.districtExpiresAt ? `${a.districtExpired ? 'Expired' : 'Due'} ${relativeTime(a.districtExpiresAt)}` : 'No deadline')}</span>`
-    : '<span class="adm-sub">None</span>'
+  const ls = onLeaveSet()
+  const shown = list.slice(0, rosterLimit)
   const name = (a) => a.codename || a.handle || a.agentNo
-  body.innerHTML = `
-    <table class="adm-table">
-      <colgroup><col style="width:20%"><col style="width:18%"><col style="width:11%"><col style="width:10%"><col style="width:10%"><col style="width:9%"><col style="width:8%"><col style="width:14%"></colgroup>
-      <thead><tr><th>Agent</th><th>Status</th><th>Cleanup clock</th><th>Last charge</th><th>Last vote</th><th>Last seen</th><th>Email</th><th>District</th></tr></thead>
-      <tbody>${list.map((row) => { const a = row.agent; return `
-        <tr tabindex="0" data-agent="${esc(a.agentNo)}">
-          <td><span class="adm-who"><b>${esc(name(a))}</b><span>${esc(a.handle ? `@${a.handle}` : 'No handle')} · ${esc(a.agentNo)}</span></span></td>
-          <td>${badge(cleanupTone(row), cleanupLabel(row))}<span class="adm-sub">${esc(cleanupSub(row))}</span></td>
-          <td>${dayCell(row)}</td>
-          <td>${esc(relativeTime(a.lastFedAt))}</td>
-          <td>${esc(relativeTime(a.lastVoteAt))}</td>
-          <td>${esc(a.appearOffline ? 'Private' : relativeTime(a.lastSeenAt))}</td>
-          <td>${row.hasEmail ? 'Yes' : 'None'}</td>
-          <td>${district(a)}</td>
-        </tr>` }).join('')}</tbody>
-    </table>
-    <div class="adm-rows">${list.map((row) => { const a = row.agent; return `
-      <button class="adm-li" type="button" data-agent="${esc(a.agentNo)}">
-        <span class="adm-li-top"><span class="adm-who"><b>${esc(name(a))}</b><span>${esc(a.handle ? `@${a.handle}` : 'No handle')} · ${esc(a.agentNo)}</span></span>${badge(cleanupTone(row), cleanupLabel(row))}</span>
-        ${cleanupSub(row) ? `<span class="adm-li-reason${row.state === 'delete_next_run' ? ' is-bad' : ''}">${esc(cleanupSub(row))}</span>` : ''}
-        <span class="adm-li-kv"><span>Clock <b>${row.rawDays.toFixed(1)}d</b>${row.adjustedDays != null && row.leaveDays ? ` · <b>${row.adjustedDays.toFixed(1)}d</b> after leave` : ''}</span>
-          <span>Charge <b>${esc(relativeTime(a.lastFedAt))}</b></span><span>Vote <b>${esc(relativeTime(a.lastVoteAt))}</b></span>
-          <span>Email <b>${row.hasEmail ? 'Yes' : 'None'}</b></span></span>
-      </button>` }).join('')}</div>`
-  for (const el of body.querySelectorAll('[data-agent]')) {
-    const open = () => {
-      const row = list.find((r) => r.agent.agentNo === el.dataset.agent)
-      openAgentFile(el.dataset.agent, { title: `${name(row.agent)} · ${row.agent.agentNo}` })
-    }
-    el.onclick = open
-    if (el.tagName === 'TR') el.onkeydown = (e) => { if (e.key === 'Enter') open() }
+  const pill = (row, st) => {
+    if (st.key === 'leave') return 'On leave'
+    if (st.key === 'retired') return 'Retired'
+    return `Day ${Math.floor(row.adjustedDays ?? row.rawDays)}`
   }
+  body.innerHTML = `<div class="adm2-agents">${shown.map((row) => {
+    const a = row.agent
+    const st = statusOf(row, ls)
+    const open = openAgentCards.has(a.agentNo)
+    const socials = [socialRef('ig', a.instagram), socialRef('x', a.x)].filter(Boolean).join('')
+    return `<details class="adm2-fold adm2-agent" data-agent-card="${esc(a.agentNo)}"${open ? ' open' : ''}><summary>
+      <span class="adm2-dot is-${st.tone}" title="${esc(st.label)}"></span>
+      <span class="t"><span class="adm2-who">${agentRef(a.agentNo, name(a))}</span>${socials ? `<span class="adm2-links">${socials}</span>` : ''}</span>
+      <span class="adm2-pill is-${st.tone}">${esc(pill(row, st))}</span></summary>
+      <div class="in"><div class="adm2-kv">
+        <span>Status</span><b>${esc(cleanupLabel(row))}${cleanupSub(row) ? ` · ${esc(cleanupSub(row))}` : ''}</b>
+        <span>Cleanup clock</span><b>${row.rawDays.toFixed(1)} d${row.adjustedDays != null && row.leaveDays ? ` · ${row.adjustedDays.toFixed(1)} d after leave` : ''}</b>
+        <span>Last Bomb charge</span><b>${esc(relativeTime(a.lastFedAt))}</b>
+        <span>Last verified vote</span><b>${esc(relativeTime(a.lastVoteAt))}</b>
+        <span>Last seen</span><b>${esc(a.appearOffline ? 'Private' : relativeTime(a.lastSeenAt))}</b>
+        <span>Email</span><b>${row.hasEmail ? 'Yes' : 'None'}</b>
+        <span>District</span><b>${a.currentDistrictName ? `${esc(a.currentDistrictName)}${a.districtExpiresAt ? ` · ${a.districtExpired ? 'expired' : 'due'} ${esc(relativeTime(a.districtExpiresAt))}` : ''}` : 'None'}</b>
+      </div><div class="adm2-acts"><button class="btn btn-sm btn-primary" type="button" data-open-agent="${esc(a.agentNo)}">Open agent file</button></div></div></details>`
+  }).join('')}</div>${list.length > shown.length ? `<button class="btn btn-ghost btn-block" type="button" data-more-agents style="margin-top:8px">Show ${Math.min(60, list.length - shown.length)} more</button>` : ''}`
+  for (const d of body.querySelectorAll('[data-agent-card]')) {
+    d.addEventListener('toggle', () => { if (d.open) openAgentCards.add(d.dataset.agentCard); else openAgentCards.delete(d.dataset.agentCard) })
+  }
+  const moreBtn = body.querySelector('[data-more-agents]')
+  if (moreBtn) moreBtn.onclick = () => { rosterLimit += 60; paintRoster(list) }
 }
 
 function applyRosterFilter() {
@@ -1855,10 +1998,15 @@ function applyRosterFilter() {
     (a.handle || '').toLowerCase().includes(q) ||
     (a.codename || '').toLowerCase().includes(q) ||
     (a.currentDistrictName || '').toLowerCase().includes(q) ||
+    (a.instagram || '').toLowerCase().includes(q.replace(/^@/, '')) ||
+    (a.x || '').toLowerCase().includes(q.replace(/^@/, '')) ||
     (a.email || '').toLowerCase().includes(q))
   list = sortRoster(list)
+  rosterLimit = 60
+  saveUi({ rosterSort: $('rosterSort').value })
   paintRosterSummary()
-  $('rosterCount').textContent = `Showing ${list.length} of ${rosterCache.length} agents`
+  $('rosterCount').textContent = `${list.length} of ${rosterCache.length} agents · ${SCOPES[rosterScope]?.label || (EXTRA_SCOPES.find(([k]) => k === rosterScope) || [, 'All'])[1]}`
+  $('agentsSub').textContent = `${rosterCache.filter((a) => !a.retiredAt).length} registered agents`
   paintRoster(list)
 }
 
@@ -1889,6 +2037,7 @@ viewEnter.agents = () => { if (!rosterCache.length) loadRosterData() }
 // Every one keeps its <select> as the value.
 enhanceSelect($('goalDistrictFilter'), { title: 'DISTRICT', search: 'auto', variant: 'admin' })
 enhanceSelect($('goalReconnectVariant'), { title: 'FLAVOR', search: false, variant: 'admin' })
+if (ui.rosterSort && [...$('rosterSort').options].some((o) => o.value === ui.rosterSort)) $('rosterSort').value = ui.rosterSort
 enhanceSelect($('rosterSort'), { title: 'SORT AGENTS', search: false, variant: 'admin' })
 enhanceSelect($('reconnectDistrictFilter'), { title: 'DISTRICT', search: 'auto', variant: 'admin' })
 // Red Zone targets stay a real multi-select, shown as checkbox rows.
@@ -1901,34 +2050,98 @@ let cardReports = null
 let bulletinReview = null
 let guideAdmin = null
 let ambassadorAdmin = null
-function selectReview(name) {
+// Reviews: a hub of categories with pending counts (each item counted once),
+// then one category at a time behind "‹ Reviews". HT Guide credits are
+// automatic, so they live under Records with History, never in the count.
+let reviewCat = null // null = the hub
+function reviewPanels(name) {
+  for (const p of ['voting', 'vma', 'cards', 'bulletin', 'guides', 'ambassador']) $(`panel-${p}`).hidden = p !== name
+}
+function selectReview(name, view = null) {
   reviewTab = name
-  for (const b of document.querySelectorAll('#reviewSeg [data-review]')) b.classList.toggle('is-active', b.dataset.review === name)
-  $('panel-voting').hidden = name !== 'voting'
-  $('panel-vma').hidden = name !== 'vma'
-  $('panel-cards').hidden = name !== 'cards'
-  $('panel-bulletin').hidden = name !== 'bulletin'
-  $('panel-guides').hidden = name !== 'guides'
-  $('panel-ambassador').hidden = name !== 'ambassador'
+  reviewPanels(name)
   if (name === 'ambassador') {
-    ambassadorAdmin = ambassadorAdmin || mountAmbassadorAdmin($('panel-ambassador'), call, { confirm: confirmAction, onCounts: onAmbassadorCounts })
-    ambassadorAdmin.load()
+    ambassadorAdmin = ambassadorAdmin || mountAmbassadorAdmin($('panel-ambassador'), call, { confirm: confirmAction, onCounts: onAmbassadorCounts, onDecided: dropAttRow })
+    if (view) ambassadorAdmin.show(view); else ambassadorAdmin.load()
   } else if (name === 'guides') {
     guideAdmin = guideAdmin || mountGuideAdmin($('panel-guides'), call, { confirm: confirmAction })
     guideAdmin.load()
   } else if (name === 'bulletin') {
-    bulletinReview = bulletinReview || mountBulletinReview($('panel-bulletin'), call, { confirm: confirmAction })
-    bulletinReview.load()
+    bulletinReview = bulletinReview || mountBulletinReview($('panel-bulletin'), call, { confirm: confirmAction, onCount: (n) => setAttCount('bulletin', n) })
+    if (view) bulletinReview.show(view); else bulletinReview.load()
   } else if (name === 'cards') {
-    cardReports = cardReports || mountCardReports($('panel-cards'), call, { confirm: confirmAction })
+    cardReports = cardReports || mountCardReports($('panel-cards'), call, { confirm: confirmAction, onCount: (n) => setAttCount('cards', n) })
     cardReports.load()
   } else if (name === 'voting') {
-    votingReview = votingReview || mountVotingReview($('panel-voting'), call, { confirm: confirmAction })
+    votingReview = votingReview || mountVotingReview($('panel-voting'), call, { confirm: confirmAction, onQueue: (q) => setAttCount('voting', q) })
     votingReview.load()
   } else loadVmaPage()
 }
-for (const b of document.querySelectorAll('#reviewSeg [data-review]')) b.onclick = () => selectReview(b.dataset.review)
-viewEnter.reviews = () => selectReview(reviewTab)
+const RECORDS = [
+  { key: 'guides', label: 'HT Guide rankings', sub: 'Automatic credits · ranked list and history', panel: 'guides' },
+  { key: 'history', label: 'History', sub: 'Auto-approved posts, hidden and recent Bulletin posts, paused agents' },
+]
+const HISTORY = [
+  { label: 'Ambassador · auto-approved (7 days)', panel: 'ambassador', view: 'auto' },
+  { label: 'City Bulletin · hidden', panel: 'bulletin', view: 'hidden' },
+  { label: 'City Bulletin · recent', panel: 'bulletin', view: 'recent' },
+  { label: 'City Bulletin · paused agents', panel: 'bulletin', view: 'paused' },
+]
+function paintReviewHub() {
+  if (!$('reviewHub')) return
+  const c = attCounts()
+  const total = reviewTotal()
+  $('reviewSub').textContent = c ? `${total} waiting` : 'Loading…'
+  if (reviewCat) return
+  const tile = (cat) => {
+    const n = reviewCount(c, cat.key)
+    return `<button type="button" class="${n ? 'wait' : 'zero'}" data-cat="${cat.key}"><b>${n ?? '—'}</b><span>${esc(cat.label)}</span><small>${esc(cat.sub)}</small></button>`
+  }
+  const waiting = REVIEW_CATS.filter((cat) => reviewCount(c, cat.key))
+  const quiet = REVIEW_CATS.filter((cat) => !reviewCount(c, cat.key))
+  $('reviewHub').innerHTML = `
+    ${waiting.length ? `<div class="adm2-h"><b>Waiting</b></div><div class="adm2-hub">${waiting.map(tile).join('')}</div>` : '<div class="adm2-card"><div class="adm-empty">Nothing waiting for review.</div></div>'}
+    ${quiet.length ? `<div class="adm2-h"><b>Nothing waiting</b></div><div class="adm2-hub">${quiet.map(tile).join('')}</div>` : ''}
+    <div class="adm2-h"><b>Records</b></div>
+    <div class="adm2-card">${RECORDS.map((r) => `<button type="button" class="adm2-row" data-cat="${r.key}"><span class="t"><b>${esc(r.label)}</b><small>${esc(r.sub)}</small></span><span class="chev">›</span></button>`).join('')}</div>`
+  for (const b of $('reviewHub').querySelectorAll('[data-cat]')) b.onclick = () => openReviewCat(b.dataset.cat)
+}
+function openReviewCat(key) {
+  const cat = REVIEW_CATS.find((x) => x.key === key) || RECORDS.find((x) => x.key === key)
+  if (!cat) { closeReviewCat(); return }
+  reviewCat = key
+  saveUi({ reviewCat: key })
+  $('reviewHead').hidden = true
+  $('reviewBack').hidden = false
+  $('reviewTitle').textContent = cat.label
+  window.scrollTo(0, 0)
+  if (key === 'history') {
+    reviewPanels(null)
+    $('reviewHub').hidden = false
+    $('reviewHub').innerHTML = `<div class="adm2-card">${HISTORY.map((h, i) => `<button type="button" class="adm2-row" data-hist="${i}"><span class="t"><b>${esc(h.label)}</b></span><span class="chev">›</span></button>`).join('')}</div>`
+    for (const b of $('reviewHub').querySelectorAll('[data-hist]')) b.onclick = () => {
+      const h = HISTORY[Number(b.dataset.hist)]
+      $('reviewHub').hidden = true
+      $('reviewTitle').textContent = h.label
+      selectReview(h.panel, h.view)
+    }
+    return
+  }
+  $('reviewHub').hidden = true
+  selectReview(cat.panel, cat.view || null)
+}
+function closeReviewCat() {
+  reviewCat = null
+  saveUi({ reviewCat: null })
+  $('reviewHead').hidden = false
+  $('reviewBack').hidden = true
+  $('reviewHub').hidden = false
+  reviewPanels(null)
+  paintReviewHub()
+}
+$('btnReviewBack').onclick = closeReviewCat
+viewEnter.reviews = () => { if (reviewCat) openReviewCat(reviewCat); else closeReviewCat() }
+if (ui.reviewCat) reviewCat = ui.reviewCat
 
 let vmaOffset = 0
 const VMA_PAGE_SIZE = 10
@@ -2053,7 +2266,7 @@ function vmaCard(row) {
   card.dataset.vmaVoteId = String(row.id)
   card.style.marginTop = '10px'
   card.innerHTML = `
-    <div class="adm-card-head"><h3>${esc(row.agent_no)} · ${esc(categoryLabel)}</h3><span class="muted">${fmtDate(row.voted_at)}</span></div>
+    <div class="adm-card-head"><h3>${agentRef(row.agent_no, null)} · ${esc(categoryLabel)}</h3><span class="muted">${fmtDate(row.voted_at)}</span></div>
     <p class="muted">${esc(row.verify_note || '')}</p>
     ${row.proofUrl ? `<img class="adm-vma-img" src="${esc(row.proofUrl)}" alt="proof screenshot">` : '<p class="muted">No preview available.</p>'}
     <div class="adm-grid2">
@@ -2096,7 +2309,7 @@ function vmaCard(row) {
 async function loadVmaCount() {
   const res = await call('adminListVmaPending', { limit: 1, offset: 0 })
   $('vmaPendingCount').textContent = res?.success ? `· ${res.pendingCount} pending` : ''
-  if (res?.success) { ov.vma = Number(res.pendingCount) || 0; paintReviewCounts() }
+  if (res?.success) setAttCount('vma', Number(res.pendingCount) || 0)
 }
 
 async function loadVmaPage() {
@@ -2105,6 +2318,7 @@ async function loadVmaPage() {
   const res = await call('adminListVmaPending', { limit: VMA_PAGE_SIZE, offset: vmaOffset })
   if (!res || !res.success) { list.innerHTML = `<div class="adm-empty">${esc(res?.error || 'Failed to load')}</div>`; return }
   $('vmaPendingCount').textContent = `· ${res.pendingCount} pending`
+  setAttCount('vma', Number(res.pendingCount) || 0)
   $('vmaPageLabel').textContent = res.pending.length ? `${vmaOffset + 1}–${vmaOffset + res.pending.length} of ${res.pendingCount}` : ''
   list.innerHTML = ''
   if (!res.pending.length) { list.innerHTML = `<div class="adm-empty">Nothing pending right now.</div>`; return }
@@ -2125,8 +2339,8 @@ $('btnVmaNext').onclick = () => { vmaOffset += VMA_PAGE_SIZE; loadVmaPage() }
 let reconnectCases = []
 let reconnectItems = []
 let questListError = ''
-let questFilterKey = 'all'
-let questSortKey = 'deadline'
+let questFilterKey = ui.questFilter || 'all'
+let questSortKey = ui.questSort || 'deadline'
 const openDistricts = new Set()
 let districtsTouched = false
 
@@ -2157,7 +2371,8 @@ function populateReconnectDistricts() {
     .sort((a, b) => a[1].localeCompare(b[1]))
   $('reconnectDistrictFilter').innerHTML = '<option value="">All districts</option>'
     + districts.map(([id, name]) => `<option value="${esc(id)}">${esc(name)}</option>`).join('')
-  $('reconnectDistrictFilter').value = districts.some(([id]) => id === current) ? current : ''
+  const want = current || ui.questDistrict || ''
+  $('reconnectDistrictFilter').value = districts.some(([id]) => id === want) ? want : ''
 }
 
 async function connectReconnectRoster(btn, item, agentNos) {
@@ -2229,33 +2444,67 @@ function whenCell(item) {
   return esc(item.closedAt ? fmtDay(item.closedAt) : '—')
 }
 
+// Admin action = only the admin can unblock it (stuck puzzle, idle teammate,
+// invite unanswered 24 h+, seats the admin can fill). Needs help = those plus
+// open quests still missing teammates with under 24 h left.
+const NEEDS_HELP_NOTE = '<p class="adm2-note">Admin action quests, plus open quests missing teammates with under 24 h left.</p>'
 function paintQuestChips() {
   const counts = questStatusCounts(reconnectItems)
-  const chips = [['all', 'All', counts.all], ['attention', 'Needs attention', counts.attention], ['open', 'Open', counts.open],
+  const chips = [['all', 'All', counts.all], ['attention', 'Admin action', counts.attention], ['open', 'Open', counts.open],
     ['waiting', 'Waiting', counts.waiting], ['active', 'Active', counts.active], ['completed', 'Completed', counts.completed]]
   $('questStatusChips').innerHTML = chips.map(([k, l, n]) =>
     `<button type="button" class="adm-chip${questFilterKey === k ? ' is-active' : ''}" data-qfilter="${k}" aria-pressed="${questFilterKey === k}">${esc(l)} ${n}</button>`).join('')
-  const sorts = [['deadline', 'Deadline'], ['waiting', 'Waiting longest'], ['attention', 'Needs attention'], ['district', 'District A–Z']]
+  const sorts = [['deadline', 'Deadline'], ['waiting', 'Waiting longest'], ['attention', 'Admin action first'], ['district', 'District A–Z']]
   $('questSortChips').innerHTML = '<span class="adm-chip-label">Sort</span>' + sorts.map(([k, l]) =>
     `<button type="button" class="adm-chip${questSortKey === k ? ' is-active' : ''}" data-qsort="${k}" aria-pressed="${questSortKey === k}">${esc(l)}</button>`).join('')
-  for (const b of $('questStatusChips').querySelectorAll('[data-qfilter]')) b.onclick = () => { questFilterKey = b.dataset.qfilter; paintReconnectList() }
-  for (const b of $('questSortChips').querySelectorAll('[data-qsort]')) b.onclick = () => { questSortKey = b.dataset.qsort; paintReconnectList() }
+  for (const b of $('questStatusChips').querySelectorAll('[data-qfilter]')) b.onclick = () => { questFilterKey = b.dataset.qfilter; saveUi({ questFilter: questFilterKey }); paintReconnectList() }
+  for (const b of $('questSortChips').querySelectorAll('[data-qsort]')) b.onclick = () => { questSortKey = b.dataset.qsort; saveUi({ questSort: questSortKey }); paintReconnectList() }
 }
 
 function paintReconnectList() {
   const counts = reconnectBucketCounts(reconnectCases)
   const all = questStatusCounts(reconnectItems)
-  $('reconnectSummary').textContent = `${counts.action} need action · ${all.open} open · ${all.completed} completed in ${questDays} days`
-  setCount('reconnect', counts.action, counts.action ? 'bad' : '')
+  $('reconnectSummary').textContent = `${all.attention} admin action · ${all.open} open · ${all.completed} completed in ${questDays} days`
+  setCount('reconnect', all.attention, all.attention ? 'bad' : '')
   $('questDataNote').innerHTML = questListError
     ? `<span class="is-gap">Quest history unavailable (${esc(questListError)}). Showing open cases from the health check only.</span>`
     : `Open quests, plus every quest created or completed in the last ${questDays} days (expired and cancelled ones are left out). Stages are the stored quest phase.`
   paintQuestChips()
   const district = $('reconnectDistrictFilter').value
+  saveUi({ questDistrict: district })
   const scoped = district ? reconnectItems.filter((i) => i.districtId === district) : reconnectItems
-  const districts = questDistricts(scoped, { query: $('reconnectFilter').value, filter: questFilterKey, sort: questSortKey })
-  if (!districtsTouched) for (const d of districts) if (d.counts.attention) openDistricts.add(d.districtId)
-  const searching = !!$('reconnectFilter').value.trim() || !!district
+  const query = $('reconnectFilter').value
+  // Needs help first (admin-actionable, or missing teammates within 24 h),
+  // deadline first. Districts below start folded; closed quests sit apart.
+  const now = Date.now()
+  const matching = questDistricts(scoped, { query, filter: 'all', sort: 'deadline' }).flatMap((d) => d.items)
+  const needs = matching.filter((i) => questOpen(i) && questNeedsHelp(i, questDeadline(i), questNeedsAdmin(i), now))
+    .sort((a, b) => (Date.parse(questDeadline(a) || '') || Infinity) - (Date.parse(questDeadline(b) || '') || Infinity))
+  const teamRefs = (item) => {
+    const joined = (item.agents || []).map((a) => agentRef(a.agentNo, a.codename, { id: false }))
+    const invited = (item.invites || []).map((a) => agentRef(a.agentNo, a.codename, { id: false }))
+    const p = questProgress(item)
+    const open = Math.max(0, p.required - p.joined - invited.length)
+    return [joined.join(' <i>+</i> '), invited.length ? `<i>+ invited</i> ${invited.join(', ')}` : '', open ? `<i>+ ${open} seat${open === 1 ? '' : 's'} open</i>` : ''].filter(Boolean).join(' ')
+  }
+  const questRow = (item) => {
+    const tags = questTags(item, questDeadline(item), now)
+    return `<div class="adm2-row adm2-q" role="button" tabindex="0" data-quest="${esc(questKey(item))}"><span class="t">
+      <b>${esc(item.districtName)} · ${esc(questCurrentStage(item))}</b>
+      <span class="adm2-team">${teamRefs(item) || esc(reconnectTeamLabel(item))}</span>
+      <span class="adm2-tags">${tags.map((t) => `<span class="${t.tone ? `is-${t.tone}` : ''}">${esc(t.text)}</span>`).join('') || `<span>${esc(questReason(item))}</span>`}</span></span><span class="chev">›</span></div>`
+  }
+  $('questNeeds').innerHTML = needs.length
+    ? `<div class="adm2-h"><b>Needs help · ${needs.length}</b><span>Deadline first</span></div>${NEEDS_HELP_NOTE}<div class="adm2-card">${needs.map(questRow).join('')}</div>`
+    : (reconnectItems.length ? `<div class="adm2-h"><b>Needs help · 0</b></div>${NEEDS_HELP_NOTE}<div class="adm2-card"><div class="adm-empty">No quest needs help right now.</div></div>` : '')
+  const closed = matching.filter((i) => !questOpen(i))
+  $('questDone').innerHTML = closed.length
+    ? `<details class="adm2-fold" style="margin-top:14px"><summary><span class="t"><b>Completed &amp; closed</b><small>${closed.length} in the last ${questDays} days</small></span></summary>
+        <div class="in">${closed.map((item) => `<div class="adm2-row" role="button" tabindex="0" data-quest="${esc(questKey(item))}"><span class="t"><b>${esc(item.districtName)} · ${esc(reconnectTeamLabel(item))}</b><small>${esc(QUEST_STATUSES[questStatus(item)])} · ${whenCell(item)}</small></span><span class="chev">›</span></div>`).join('')}</div></details>`
+    : ''
+  const openOnly = scoped.filter((i) => questOpen(i) || questFilterKey === 'completed')
+  const districts = questDistricts(openOnly, { query, filter: questFilterKey, sort: questSortKey })
+  const searching = false
   const box = $('questDistricts')
   if (!districts.length) {
     box.innerHTML = `<div class="adm-empty">${reconnectItems.length ? 'No quests match this view.' : 'No ReConnect quests in this window.'}</div>`
@@ -2264,7 +2513,7 @@ function paintReconnectList() {
   box.innerHTML = districts.map((d) => {
     const open = searching || openDistricts.has(d.districtId)
     const c = d.counts
-    const sum = [c.attention ? badge('bad', `${c.attention} need action`) : '', c.waiting ? badge('wait', `${c.waiting} waiting`) : '',
+    const sum = [c.attention ? badge('bad', `${c.attention} admin action`) : '', c.waiting ? badge('wait', `${c.waiting} waiting`) : '',
       c.active ? badge('active', `${c.active} active`) : '', c.completed ? badge('done', `${c.completed} completed`) : ''].join('')
     const openCount = c.waiting + c.active
     return `<div class="adm-acc${open ? ' is-open' : ''}" data-district="${esc(d.districtId)}">
@@ -2348,7 +2597,7 @@ function membersHtml(item, detail) {
       m.joinedAt ? `${m.status === 'invited' ? 'invited' : 'joined'} ${relativeTime(m.joinedAt)}` : null,
       detail?.members && m.warPlayed === true ? 'played War of Cards' : null].filter(Boolean).join(' · ')
     return `<div class="adm-mate"><span class="adm-dot${h?.online ? ' is-on' : ''}"></span>
-      <span class="adm-who"><b>${esc(m.codename || m.agentNo)}</b><span>${esc(meta)}</span>
+      <span class="adm-who"><b>${agentRef(m.agentNo, m.codename, { id: false })}</b><span>${esc(meta)}</span>
         ${detail ? `<span class="adm-contrib">${esc(contributionText(m))}</span>` : ''}</span>
       ${badge(tone, label)}
       <button class="btn btn-ghost btn-sm" type="button" data-file="${esc(m.agentNo)}">File</button></div>`
@@ -2507,6 +2756,13 @@ async function loadReconnectList() {
 }
 $('btnLoadReconnect').onclick = () => loadReconnectList()
 $('reconnectFilter').oninput = () => paintReconnectList()
+// Needs-help and closed rows open the quest (they hold agent links, so they
+// are not buttons themselves).
+for (const id of ['questNeeds', 'questDone']) {
+  const openRow = (el) => { const item = reconnectItems.find((i) => questKey(i) === el.dataset.quest); if (item) openQuest(item) }
+  $(id).addEventListener('click', (e) => { const el = e.target.closest('[data-quest]'); if (el) openRow(el) })
+  $(id).addEventListener('keydown', (e) => { const el = e.target.closest('[data-quest]'); if (el && e.key === 'Enter') openRow(el) })
+}
 $('reconnectDistrictFilter').onchange = () => paintReconnectList()
 viewEnter.reconnect = () => loadReconnectList()
 
@@ -2517,6 +2773,22 @@ viewEnter.reconnect = () => loadReconnectList()
 let leaveFilterKey = 'all'
 let leaveSortKey = 'start_desc'
 
+/* ── Help Desk (read-only; replies stay in HT's Help inbox as AGENT000) ── */
+async function loadHelpTickets() {
+  const box = $('helpList')
+  box.innerHTML = '<div class="adm-empty"><span class="adm-spin"></span>Loading…</div>'
+  const res = await call('adminHelpTickets', {})
+  if (!res?.success) { box.innerHTML = `<div class="adm-empty">${esc(res?.error || 'Could not load tickets')}</div>`; return }
+  setAttCount('help', res.tickets.length)
+  box.innerHTML = res.tickets.length ? res.tickets.map((t) => `<div class="adm2-row is-static"><span class="adm2-dot is-gold"></span><span class="t">
+      <b>${agentRef(t.agentNo, t.codename)} · ${esc(t.topic || 'Help request')}</b>
+      <small>Open ${esc(ago(t.createdAt))} · ${esc(istDateTime(t.createdAt))}${t.repliedAt ? ' · replied, still open' : ''}</small>
+      ${t.message ? `<span class="adm2-msg">${esc(t.message)}</span>` : ''}</span></div>`).join('')
+    : '<div class="adm-empty">No open tickets.</div>'
+}
+$('btnLoadHelp').onclick = loadHelpTickets
+viewEnter.help = loadHelpTickets
+
 function leaveTone(status) { return { active: 'active', upcoming: 'wait', ended_early: 'muted', completed: 'done' }[status] || '' }
 
 async function loadLeavesData() {
@@ -2525,6 +2797,7 @@ async function loadLeavesData() {
   else ov.leaves = leavesUnavailable(res) ? false : null
   ov.leavesError = res?.success ? '' : (res?.error || 'Could not load leaves')
   paintLeaves()
+  if (ov.rows && rosterCache.length) applyRosterFilter() // On leave / Active filters need the leave list
 }
 function paintLeaves() {
   const box = $('leavesBody')
@@ -2556,7 +2829,7 @@ function paintLeaves() {
         <colgroup><col style="width:24%"><col style="width:14%"><col style="width:16%"><col style="width:16%"><col style="width:10%"><col style="width:20%"></colgroup>
         <thead><tr><th>Agent</th><th>Status</th><th>Start</th><th>End</th><th>Duration</th><th>District</th></tr></thead>
         <tbody>${rows.map((l) => `<tr tabindex="0" data-leave-agent="${esc(l.agentNo)}">
-          <td><span class="adm-who"><b>${esc(l.codename || l.agentNo)}</b><span>${esc(l.agentNo)}</span></span></td>
+          <td><span class="adm-who"><b>${agentRef(l.agentNo, l.codename, { id: false })}</b><span>${agentRef(l.agentNo, null)}</span></span></td>
           <td>${badge(leaveTone(l.status), LEAVE_STATUS_LABELS[l.status])}</td>
           <td>${esc(fmtDay(l.startsAt))}</td>
           <td>${esc(fmtDay(l.endedAt || l.endsAt))}${l.endedAt ? `<span class="adm-sub">planned ${esc(fmtDay(l.endsAt))}</span>` : ''}</td>

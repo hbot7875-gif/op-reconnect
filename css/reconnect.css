@@ -10281,3 +10281,5 @@ select.rc-multi-native {
   border-radius: 12px; background: rgba(255,255,255,.05); border: 1px dashed rgba(167,139,250,.45); }
 .amb-bio-text { font-size: 13.5px; line-height: 1.5; font-weight: 600; color: var(--v-ink-1, #fff); }
 .amb-bio .cn-btn { display: inline-flex; align-items: center; gap: 6px; width: auto; padding: 0 12px; }
+/* The HT team's Instagram message keeps its line breaks (bell + accounts). */
+.amb-sig .invite-body, .amb-acc small { white-space: pre-line; }

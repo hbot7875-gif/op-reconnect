@@ -15,6 +15,7 @@
 import { vIcon as ic } from './voting-icons.js'
 import { esc, dayLabel, kstStamp } from './voting-view.js'
 import { trustedCertificateCheck } from './voting-proof.js'
+import { agentRef, socialRef } from './admin-v2-rules.js'
 
 const PAGE = 10
 const MNET_CHECKS = [['certificate', 'Certificate valid'], ['category', "Fans' Choice 1st Vote"], ['date', 'Correct voting date']]
@@ -63,7 +64,8 @@ const DUP_REASONS = {
 
 /** "AGENT060 · @instagram" — the agent number always shows. */
 export function agentLabel(agentNo, instagram) {
-  return `<b class="vt-mono">${esc(agentNo)}</b>${instagram ? ` <span class="vta-ig">· @${esc(instagram)}</span>` : ''}`
+  // Agent number opens the agent file; the Instagram handle opens the profile.
+  return `<b class="vt-mono">${agentRef(agentNo, null)}</b>${instagram ? ` <span class="vta-ig">· ${socialRef('ig', instagram, { label: false }) || `@${esc(instagram)}`}</span>` : ''}`
 }
 
 function proofFigure(label, p) {
@@ -194,7 +196,7 @@ export function chatCardHtml(item) {
   const btn = (act, label, min) => `<button type="button" class="vt-btn vt-btn-ghost vt-btn-sm" data-vta-chat="${act}"${min != null ? ` data-vta-min="${min}"` : ''}>${label}</button>`
   return `<article class="vta-card" data-vta-chat-id="${item.id}">
     <header class="vta-head">
-      <div><b class="vt-mono">${esc(item.agentNo)}</b> · ${esc(item.codename)} · ${esc(String(item.team || '').toUpperCase())} · Chat</div>
+      <div><b class="vt-mono">${agentRef(item.agentNo, null)}</b> · ${agentRef(item.agentNo, item.codename, { id: false })} · ${esc(String(item.team || '').toUpperCase())} · Chat</div>
       <span class="vt-badge ${k}">${ic(i)}${t}</span>
     </header>
     <div class="vta-side">
@@ -240,7 +242,7 @@ const browserConfirm = async (spec) => window.confirm(`${spec.title}
 
 ${spec.body}`)
 
-export function mountVotingReview(panel, call, { confirm = browserConfirm } = {}) {
+export function mountVotingReview(panel, call, { confirm = browserConfirm, onQueue = () => {} } = {}) {
   let status = 'verifying'
   let reason = null
   let xrStatus = 'pending'
@@ -279,6 +281,7 @@ export function mountVotingReview(panel, call, { confirm = browserConfirm } = {}
     rows = r.proofs
     $('[data-vta-title]').textContent = `${r.campaign.title} · Voting review`
     $('[data-vta-counts]').textContent = `${r.queue.verifying} verifying · ${r.queue.review} in review`
+    onQueue(r.queue)
     $('[data-vta-summary]').innerHTML = summaryHtml(r.summary, status === 'review' ? reason : 'none')
     $('[data-vta-list]').innerHTML = rows.length ? rows.map(reviewCardHtml).join('') : '<p class="vta-hint">Nothing here.</p>'
     $('[data-vta-page]').textContent = r.total ? `${offset + 1}–${Math.min(offset + PAGE, r.total)} of ${r.total}` : ''

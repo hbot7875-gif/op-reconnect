@@ -274,13 +274,17 @@ export async function adminAmbassador(supabase: SupabaseDB, params: any) {
   // Badge counts for the admin panel (read when the panel loads; no polling).
   if (view === 'counts') {
     const head = { count: 'exact' as const, head: true }
-    const [acc, queue, reported] = await Promise.all([
+    // Same rules as adminAttention: reported = approved posts with an
+    // unresolved report (pending ones are already in the queue).
+    const [acc, queue, open] = await Promise.all([
       supabase.from('rc_ambassador_accounts').select('id', head).eq('status', 'pending').eq('platform', 'ig'),
       supabase.from('rc_ambassador_posts').select('id', head).eq('status', 'pending'),
-      supabase.from('rc_ambassador_posts').select('id', head).or('hidden_at.not.is.null,report_count.gt.0').neq('status', 'removed'),
+      supabase.from('rc_ambassador_reports').select('post_id').is('resolved_at', null).limit(500),
     ])
-    if (acc.error || queue.error || reported.error) return fail('unavailable')
-    return { success: true, view, counts: { accounts: acc.count || 0, queue: queue.count || 0, reported: reported.count || 0 } }
+    if (acc.error || queue.error || open.error) return fail('unavailable')
+    const ids = [...new Set((open.data || []).map((r: any) => r.post_id))]
+    const rep = ids.length ? await supabase.from('rc_ambassador_posts').select('id', head).in('id', ids).eq('status', 'approved') : { count: 0 }
+    return { success: true, view, counts: { accounts: acc.count || 0, queue: queue.count || 0, reported: rep.count || 0 } }
   }
   if (view === 'accounts') {
     const { data, error } = await supabase.from('rc_ambassador_accounts').select('id, agent_no, platform, handle, code, status, created_at, requested_at, reviewed_at, review_note')
@@ -418,7 +422,10 @@ export async function adminAmbassadorAccount(supabase: SupabaseDB, params: any) 
   const { data: acc } = await supabase.from('rc_ambassador_accounts').select('id, agent_no, platform, handle, status').eq('id', id).maybeSingle()
   if (!acc) return fail('not_found')
   const now = new Date().toISOString()
-  const note = action === 'reject' ? cleanText(params?.message).slice(0, NOTE_MAX) || null : null
+  // Line breaks are kept (the prefilled message has the bio lines in it).
+  const note = action === 'reject'
+    ? String(params?.message ?? '').split(/\r?\n/).map((l) => cleanText(l)).filter(Boolean).join('\n').slice(0, NOTE_MAX) || null
+    : null
   const { error } = await supabase.from('rc_ambassador_accounts')
     .update(action === 'verify'
       ? { status: 'verified', verified_by: by, verified_at: now, reviewed_at: now, review_note: null }

@@ -35,6 +35,7 @@ import { adminCaptureStreamSources, adminSyncAllStreams } from './lib/sync-all.t
 import { sweepStorageDeletions } from './lib/proof-retention.ts'
 import { startLeave, endLeave } from './lib/leave.ts'
 import { adminListLeaves, adminCleanupPreview, adminListReconnectQuests, adminGetReconnectQuest } from './lib/admin-readonly.ts'
+import { adminAttention, adminHelpTickets } from './lib/admin-attention.ts'
 import { getQuestSkipQuote, skipQuest } from './lib/quest-skip.ts'
 import { adminListGoals, adminAddGoal, adminUpdateGoal, adminDeleteGoal } from './lib/goals.ts'
 import {
@@ -629,6 +630,8 @@ const ROUTES: Record<string, Route> = {
   // Read-only dashboard views (lib/admin-readonly.ts): SELECT only.
   adminListLeaves: { auth: 'admin', handler: (sb, p) => adminListLeaves(sb, p) },
   adminCleanupPreview: { auth: 'admin', handler: (sb, p) => adminCleanupPreview(sb, p) },
+  adminAttention: { auth: 'admin', handler: async (sb, p) => adminAttention(sb, await loadContent(sb), p) },
+  adminHelpTickets: { auth: 'admin', handler: (sb, p) => adminHelpTickets(sb, p) },
   adminListReconnectQuests: { auth: 'admin', handler: async (sb, p) => adminListReconnectQuests(sb, await loadContent(sb), p) },
   adminGetReconnectQuest: { auth: 'admin', handler: async (sb, p) => adminGetReconnectQuest(sb, await loadContent(sb), p) },
 

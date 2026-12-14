@@ -205,7 +205,7 @@ test('consequential actions confirm before they call the backend', () => {
     const ask = body.indexOf('confirmAction(')
     assert.ok(ask > 0 && ask < body.indexOf(action), `${anchor} confirms first`)
   }
-  assert.match(script, /mountVotingReview\(\$\('panel-voting'\), call, \{ confirm: confirmAction \}\)/)
+  assert.match(script, /mountVotingReview\(\$\('panel-voting'\), call, \{ confirm: confirmAction, onQueue: /)
 })
 
 test('the existing confirmations are all still there', () => {

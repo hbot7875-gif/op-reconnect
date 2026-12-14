@@ -325,11 +325,11 @@ test('admin review card: only what deciding needs, readable notes', () => {
 
 test('admin review: "AGENT060 · @instagram" on Mnet and X cards; the agent number always shows', () => {
   const mnet = reviewCardHtml({ id: 5, kind: 'mnet_certificate', missionLabel: 'Mnet Vote', agent_no: 'AGENT060', instagram: 'army_sixty', vote_day: '2026-10-14', status: 'review', checks: {}, proofUrl: 'u' })
-  assert.match(mnet, /<b class="vt-mono">AGENT060<\/b> <span class="vta-ig">· @army_sixty<\/span> · Mnet Vote/)
+  assert.match(mnet, /<b class="vt-mono"><a class="adm-ref adm-ref-id" href="#agent:AGENT060" data-open-agent="AGENT060">AGENT060<\/a><\/b> <span class="vta-ig">· <a class="adm-social" href="https:\/\/www\.instagram\.com\/army_sixty\/" target="_blank"[^>]*>@army_sixty<\/a><\/span> · Mnet Vote/)
   const x = reviewCardHtml({ id: 6, kind: 'x_post', missionLabel: 'X Vote', agent_no: 'AGENT061', instagram: 'purple<sky', vote_day: '2026-10-14', status: 'review', checks: {}, post_url: 'https://x.com/a/status/1', post_author: 'a', expectedHandle: 'a' })
-  assert.match(x, /AGENT061<\/b> <span class="vta-ig">· @purple&lt;sky<\/span>/, 'escaped')
+  assert.match(x, /AGENT061<\/a><\/b> <span class="vta-ig">· @purple&lt;sky<\/span>/, "invalid handle: escaped text, no link")
   const none = reviewCardHtml({ id: 7, kind: 'x_post', missionLabel: 'X Vote', agent_no: 'AGENT062', vote_day: '2026-10-14', status: 'review', checks: {} })
-  assert.match(none, /<b class="vt-mono">AGENT062<\/b> · X Vote/)
+  assert.match(none, /<b class="vt-mono"><a class="adm-ref adm-ref-id" href="#agent:AGENT062" data-open-agent="AGENT062">AGENT062<\/a><\/b> · X Vote/)
 })
 
 const dupRow = (reason, related = {}) => ({
@@ -342,8 +342,8 @@ const dupRow = (reason, related = {}) => ({
 test('admin review: a duplicate shows both agents, both proof ids, the exact reason and the related status', () => {
   const html = reviewCardHtml(dupRow('confirmed_fingerprint'))
   assert.match(html, /<b>Confirmed duplicate<\/b> — Same certificate number as the related proof\./)
-  assert.match(html, /This proof · #1411<\/dt><dd><b class="vt-mono">AGENT060<\/b> <span class="vta-ig">· @army_sixty/)
-  assert.match(html, /Related proof · #900<\/dt><dd><b class="vt-mono">AGENT061<\/b> <span class="vta-ig">· @purple\.sky<\/span> <span class="vt-badge is-ok">[\s\S]*?Verified/)
+  assert.match(html, /This proof · #1411<\/dt><dd><b class="vt-mono"><a [^>]*data-open-agent="AGENT060">AGENT060<\/a><\/b> <span class="vta-ig">· <a class="adm-social" [^>]*>@army_sixty/)
+  assert.match(html, /Related proof · #900<\/dt><dd><b class="vt-mono"><a [^>]*data-open-agent="AGENT061">AGENT061<\/a><\/b> <span class="vta-ig">· <a class="adm-social" [^>]*>@purple\.sky<\/a><\/span> <span class="vt-badge is-ok">[\s\S]*?Verified/)
   assert.match(html, /Can’t be verified while the related proof stands/)
   assert.match(reviewCardHtml(dupRow('screenshot_match')), /Confirmed duplicate<\/b> — The same screenshot file/)
   const unknown = reviewCardHtml(dupRow('timestamp_number_unreadable', { status: 'review' }))
@@ -383,7 +383,7 @@ test('admin: an X replacement request shows the agent, both accounts, the reason
     status: 'pending', created_at: '2026-10-15T01:00:00Z', oldHandleVotes: { verified: 2, pending: 1, lastDay: '2026-10-15' },
     accounts: [{ handle: 'one', retired: false }, { handle: 'two', retired: false }] }
   const html = replacementCardHtml(r)
-  assert.match(html, /<b class="vt-mono">AGENT060<\/b> <span class="vta-ig">· @army_sixty<\/span> · X account replacement/)
+  assert.match(html, /<b class="vt-mono"><a class="adm-ref adm-ref-id" href="#agent:AGENT060" data-open-agent="AGENT060">AGENT060<\/a><\/b> <span class="vta-ig">· <a class="adm-social" href="https:\/\/www\.instagram\.com\/army_sixty\/" target="_blank"[^>]*>@army_sixty<\/a><\/span> · X account replacement/)
   assert.match(html, /href="https:\/\/x\.com\/one"[^>]*>@one[\s\S]*?href="https:\/\/x\.com\/fresh"[^>]*>@fresh/)
   assert.match(html, /<b>Reason:<\/b> Suspended · “Suspended &lt;Oct 15&gt;”/)
   assert.match(html, /<b>@one:<\/b> 2 verified · 1 pending · last vote Oct 15/)

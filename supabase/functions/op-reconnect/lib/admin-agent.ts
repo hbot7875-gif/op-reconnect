@@ -14,6 +14,7 @@ import { flagStreamRows, findPossibleAlts, modesByAgentNo, IDENTITY_FIELDS, flag
 import { suggestedModeFor } from './mode-guard.ts'
 import { sendMail, bombReminderEmail, mailerConfigured } from './mailer.ts'
 import { reminderPlan } from './inactive-reminder-rules.js'
+import { instagramOf } from './social-identity-rules.js'
 import { adminReconnectHealthForAgent } from './reconnect-missions.ts'
 import { buildAgentDiary } from './admin-diary.js'
 
@@ -65,11 +66,14 @@ async function findAgentByQuery(supabase: SupabaseDB, rawQuery: string): Promise
  *  included, so "how many agents do we actually have and who are they" has
  *  a real answer without a SQL console. */
 export async function adminListAgents(supabase: SupabaseDB, _params: any) {
-  const [{ data, error }, content] = await Promise.all([
+  const [{ data, error }, content, { data: socials }] = await Promise.all([
     supabase.rpc('rc_agent_roster'),
     loadContent(supabase),
+    // Social profiles for the admin's clickable links (same call, no extra request).
+    supabase.from('rc_agents').select('agent_no, handle, handle_source, x_handle, retired_at'),
   ])
   if (error) return { success: false, error: error.message }
+  const social = new Map((socials || []).map((s: any) => [s.agent_no, s]))
   return {
     success: true,
     agents: (data || []).map((r: any) => {
@@ -80,6 +84,7 @@ export async function adminListAgents(supabase: SupabaseDB, _params: any) {
         : null
       return {
         agentNo: r.agent_no, handle: r.handle, email: maskEmail(r.email),
+        instagram: instagramOf(social.get(r.agent_no)), x: social.get(r.agent_no)?.x_handle || (social.get(r.agent_no)?.handle_source === 'x' ? r.handle : null),
         codename: r.codename, mode: r.mode, joinedAt: r.joined_at,
         lastFedAt: r.last_fed_at, daysSinceFeed: r.days_since_feed,
         // Verified votes reset the cleanup clock too (migration 20261101090000).
