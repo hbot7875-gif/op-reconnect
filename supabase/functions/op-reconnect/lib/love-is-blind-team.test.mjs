@@ -161,10 +161,10 @@ test('admin: team rooms listed per side, moderate, pin and pause', async () => {
   const ra = await svc.adminChat({ room: 'team-love' })
   assert.deepEqual(ra.messages.map((m) => m.body), ['love line'])
   assert.equal(ra.messages[0].agentNo, 'L1', 'admin sees agent numbers for moderation')
-  assert.equal((await svc.adminModerate({ room: 'team', messageId: a.id, action: 'remove' })).success, true)
+  assert.equal((await svc.adminModerate({ action: 'adminLibModerate', room: 'team', messageId: a.id, op: 'remove' })).success, true)
   assert.deepEqual((await svc.teamChatFeed({ agentNo: 'L2' })).messages, [])
   assert.deepEqual(store.s.teamPings.at(-1), 'love')
-  await svc.adminModerate({ room: 'team', messageId: a.id, action: 'restore' })
+  await svc.adminModerate({ action: 'adminLibModerate', room: 'team', messageId: a.id, op: 'restore' })
   assert.equal((await svc.teamChatFeed({ agentNo: 'L2' })).messages.length, 1)
   // Pin: one per side, shown only to that side.
   await svc.adminRoom({ pinTeam: 'love', pin: '  Stream Love Is Blind on loop till 5:30 AM 💜 ' })

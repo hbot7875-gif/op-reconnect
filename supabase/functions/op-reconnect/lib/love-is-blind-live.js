@@ -363,7 +363,7 @@ export function createLibLive(store, clock = () => Date.now()) {
 
   async function adminModerate(params) {
     const id = idOf(params?.messageId)
-    const action = String(params?.action || '')
+    const action = String(params?.op || '') // `op`, not `action`: params.action is the route name
     if (!id || !['remove', 'restore'].includes(action)) return fail('bad_request')
     const ok = await store.setMessageStatus(id, action === 'remove' ? 'removed' : 'visible')
     if (!ok) return fail('not_found')

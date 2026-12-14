@@ -215,13 +215,14 @@ export async function adminModerateBattleChat(db, params, now = new Date()) {
   const { data: m } = await db.from('rc_battle_chat').select('id, agent_no, kind').eq('id', id).eq('campaign_id', c.id).maybeSingle()
   if (!m || m.kind !== 'player') return fail('not_found')
   const resolve = () => db.from('rc_battle_chat_reports').update({ resolved_at: now.toISOString() }).eq('message_id', id).is('resolved_at', null)
-  if (params.action === 'restore' || params.action === 'remove') {
-    const { error } = await db.from('rc_battle_chat').update({ status: params.action === 'restore' ? 'visible' : 'removed' }).eq('id', id)
+  const op = String(params.op || '') // `op`, not `action`: params.action is the route name
+  if (op === 'restore' || op === 'remove') {
+    const { error } = await db.from('rc_battle_chat').update({ status: op === 'restore' ? 'visible' : 'removed' }).eq('id', id)
     if (error) return fail(error.message)
     await resolve()
     return { success: true }
   }
-  if (params.action === 'timeout') {
+  if (op === 'timeout') {
     const p = String(params.minutes)
     const until = p === '0' ? null : p === 'event' ? c.closes_at : TIMEOUTS[p] ? new Date(now.getTime() + TIMEOUTS[p] * 60_000).toISOString() : undefined
     if (until === undefined) return fail('bad_request')

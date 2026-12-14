@@ -171,7 +171,7 @@ export function mountLibAdmin(root, call) {
         const note = action === 'reject' ? prompt('Why reject this invite? (shown only here)', 'Looks like the same person / same streams') : ''
         if (action === 'reject' && note === null) return
         b.disabled = true
-        const r = await call('adminLibInvite', { invitee: b.dataset.inv, action, note })
+        const r = await call('adminLibInvite', { invitee: b.dataset.inv, op: action, note })
         if (!r?.success) { alert(`Couldn’t ${action}: ${r?.error || 'error'}`); b.disabled = false; return }
         loadAll()
       }
@@ -324,10 +324,10 @@ export function mountLibAdmin(root, call) {
       await call('adminLibRoom', params)
       paintLive()
     }
-    for (const b of box.querySelectorAll('[data-mod]')) b.onclick = async () => { b.disabled = true; await call('adminLibModerate', { messageId: Number(b.dataset.id), action: b.dataset.mod }); paintLive() }
+    for (const b of box.querySelectorAll('[data-mod]')) b.onclick = async () => { b.disabled = true; await call('adminLibModerate', { messageId: Number(b.dataset.id), op: b.dataset.mod }); paintLive() }
     // Team chats
     for (const b of box.querySelectorAll('[data-troom]')) b.onclick = () => { teamRoom = b.dataset.troom; paintLive() }
-    for (const b of box.querySelectorAll('[data-tmod]')) b.onclick = async () => { b.disabled = true; await call('adminLibModerate', { room: 'team', messageId: Number(b.dataset.id), action: b.dataset.tmod }); paintLive() }
+    for (const b of box.querySelectorAll('[data-tmod]')) b.onclick = async () => { b.disabled = true; await call('adminLibModerate', { room: 'team', messageId: Number(b.dataset.id), op: b.dataset.tmod }); paintLive() }
     const tp = box.querySelector('[data-tpause]')
     if (tp) tp.onclick = async () => {
       const pause = tp.dataset.tpause === 'pause'

@@ -334,7 +334,7 @@ export function mountVotingReview(panel, call, { confirm = browserConfirm } = {}
     if (ask && !(await confirm(ask))) return
     const out = card.querySelector('.vta-out')
     for (const b of card.querySelectorAll('button')) b.disabled = true
-    const res = await call('adminModerateBattleChat', { messageId: Number(card.dataset.vtaChatId), action: btn.dataset.vtaChat, minutes: btn.dataset.vtaMin })
+    const res = await call('adminModerateBattleChat', { messageId: Number(card.dataset.vtaChatId), op: btn.dataset.vtaChat, minutes: btn.dataset.vtaMin })
     if (res?.success) { out.textContent = 'Saved'; setTimeout(load, 500) } else {
       out.textContent = res?.error || 'Failed'
       for (const b of card.querySelectorAll('button')) b.disabled = false

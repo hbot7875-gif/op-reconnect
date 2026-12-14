@@ -395,7 +395,7 @@ test('every qualified invite +1 (no cap) and rejected invites drop out', async (
   let v = await svc.getEvent({ agentNo: 'AGENT202' })
   assert.equal(v.invites.points, 7); assert.equal(v.invites.qualified, 7)
   assert.equal('cap' in v.invites, false)
-  await svc.adminInvite({ invitee: 'AGENT400', action: 'reject', note: 'same streams as inviter' })
+  await svc.adminInvite({ action: 'adminLibInvite', invitee: 'AGENT400', op: 'reject', note: 'same streams as inviter' })
   v = await svc.getEvent({ agentNo: 'AGENT202' })
   assert.equal(v.invites.invited, 6)
   assert.ok(store.s.audit.some((a) => a.action === 'invite_reject'))

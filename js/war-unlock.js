@@ -51,7 +51,7 @@ export function checkForWarUnlock(state) {
   try { localStorage.setItem(`${SEEN_KEY}${agentNo}`, String(Date.now())) } catch (_) {}
   // The answer is saved after the "seen" record exists, so it has a row to land on.
   const seen = call('markWarUnlockSeen', { agentNo }).finally(() => { showing = false })
-  const answer = (action) => { seen.then(() => call('markWarUnlockAction', { agentNo, action })) }
+  const answer = (action) => { seen.then(() => call('markWarUnlockAction', { agentNo, op: action })) }
   showOverlay(unlockSheet(answer))
 }
 

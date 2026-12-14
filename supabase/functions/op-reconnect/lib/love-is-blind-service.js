@@ -437,7 +437,7 @@ export function createLibService(store, clock = () => Date.now()) {
   /** Reject or restore one invite (suspicious referral review). */
   async function adminInvite(params) {
     const invitee = String(params?.invitee || '').trim().toUpperCase()
-    const action = String(params?.action || '')
+    const action = String(params?.op || '') // `op`, not `action`: params.action is the route name
     if (!invitee || !['reject', 'restore'].includes(action)) return fail('bad_request')
     const note = String(params?.note || '').slice(0, 200) || null
     const row = await store.updateInvite(invitee, action === 'reject' ? { status: 'rejected', points: 0, qualified_at: null, note } : { status: 'pending', note: `cleared by admin${note ? `: ${note}` : ''}` })
@@ -461,7 +461,7 @@ export function createLibService(store, clock = () => Date.now()) {
   async function adminModerate(params) {
     if (params?.room !== 'team') return live.adminModerate(params)
     const id = Number(params?.messageId)
-    const action = String(params?.action || '')
+    const action = String(params?.op || '') // `op`, not `action`: params.action is the route name
     if (!Number.isSafeInteger(id) || id <= 0 || !['remove', 'restore'].includes(action)) return fail('bad_request')
     return team.adminTeamModerate(id, action)
   }

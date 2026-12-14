@@ -553,7 +553,7 @@ const MODERATION: Record<string, { reasons: string[] | null, resolution: string 
  *  Any reason: dismiss | handled (params.reasons; default all). */
 export async function adminModerateCard(supabase: SupabaseDB, params: any) {
   const agentNo = String(params.targetAgentNo || '').trim().toUpperCase()
-  const action = String(params.action || '')
+  const action = String(params.op || '') // `op`, not `action`: params.action is the route name
   const rule = MODERATION[action]
   if (!agentNo) return fail('target_required')
   if (!rule) return fail('bad_action')

@@ -175,7 +175,7 @@ test('round: words revealed, SPLASH −1, max 3 per agent, message stays, scoreb
   assert.equal(ev.debate.rounds[0].myPenalties, 3)
   // A removed message takes its penalty with it; a report-hidden one doesn't.
   const firstL1 = store.s.msgs.find((m) => m.agent_no === 'L1')
-  await svc.adminModerate({ messageId: firstL1.id, action: 'remove' })
+  await svc.adminModerate({ action: 'adminLibModerate', messageId: firstL1.id, op: 'remove' })
   store.s.msgs.find((m) => m.agent_no === 'L0').status = 'auto_hidden'
   assert.deepEqual((await svc.chatFeed({ agentNo: 'P4', round: 1 })).penalties, { love: 3, people: 0 })
   const adm = await svc.adminChat({ round: 1 })

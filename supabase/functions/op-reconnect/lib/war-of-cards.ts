@@ -36,7 +36,7 @@ const UNLOCK_ACTIONS = new Set(['go', 'later', 'closed'])
  *  the first answer is kept; anything after it changes nothing. */
 export async function markWarUnlockAction(sb: Sb, params: any) {
   const agentNo = String(params.agentNo || '').trim().toUpperCase()
-  const action = String(params.action || '')
+  const action = String(params.op || '') // `op`, not `action`: params.action is the route name
   if (!UNLOCK_ACTIONS.has(action)) return { success: false, error: 'bad_action' }
   const { error } = await sb.from('rc_war_unlock_notices')
     .update({ action, acted_at: new Date().toISOString() })

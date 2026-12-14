@@ -97,8 +97,8 @@ export function mountCardReports(panel, call, { confirm = (o) => Promise.resolve
     const a = ACTIONS[btn.dataset.crAct]
     if (!item || !a) return
     const group = btn.closest('[data-cr-reasons]')
-    const params = { targetAgentNo: item.dataset.crAgent, action: btn.dataset.crAct, days: a.days ?? null, reasons: (group?.dataset.crReasons || '').split(',').filter(Boolean) }
-    if (params.action === 'rename_codename') {
+    const params = { targetAgentNo: item.dataset.crAgent, op: btn.dataset.crAct, days: a.days ?? null, reasons: (group?.dataset.crReasons || '').split(',').filter(Boolean) }
+    if (params.op === 'rename_codename') {
       params.codename = group.querySelector('.cr-rename')?.value.trim() || ''
       if (params.codename.length < 3) { window.alert('Type the new codename first (3–24 letters, numbers, spaces, . _ -).'); return }
     }
