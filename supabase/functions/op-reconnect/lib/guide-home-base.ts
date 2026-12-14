@@ -42,12 +42,12 @@ export async function activeGuide(supabase: SupabaseDB, me: string) {
 import { reconnectInfo } from './district-lapse-store.ts'
 import { readOnlyProgress } from './guide-home-base-progress.ts'
 import { buildLapseSummary } from './district-lapse.js'
-import { applyCurrentSettings, buildHomeBaseSupport, pageRows, remainingGoals, HB_FIRST_ROWS, HB_PAGE } from './guide-home-base-rules.js'
+import { applyCurrentSettings, buildHomeBaseSupport, helpFreshEntries, newestHelpAt, pageRows, remainingGoals, HB_FIRST_ROWS, HB_PAGE } from './guide-home-base-rules.js'
 
 const SAFE_NO = /^[A-Za-z0-9_-]{1,40}$/
 const fail = (error: string) => ({ success: false, error })
 const ADMIN_NO = 'AGENT000'
-const POOL_KEY = 'guide_hb_pool_v2'
+const POOL_KEY = 'guide_hb_pool_v3'
 const POOL_MS = 90_000
 
 /** Agents on leave right now, of these. */
@@ -96,7 +96,7 @@ async function computePool(supabase: SupabaseDB, content: GameContent) {
     supabase.from('rc_agents').select('agent_no').in('agent_no', nos).not('retired_at', 'is', null),
     onLeave(supabase, nos),
     homeBaseTeams(supabase, nos),
-    supabase.from('rc_backup_requests').select('id, owner_agent_no, original_target, boosted_target, expires_at')
+    supabase.from('rc_backup_requests').select('id, owner_agent_no, original_target, boosted_target, expires_at, opened_at')
       .eq('district_id', HOME_BASE).eq('status', 'open').gt('expires_at', nowIso).in('owner_agent_no', nos),
     supabase.from('rc_bulletin_posts').select('id, agent_no, kind, district_id, mission_id, topic, body, reply_count, created_at')
       .in('kind', ['ask', 'team']).eq('status', 'open').is('hidden_at', null).gt('expires_at', nowIso).in('agent_no', nos)
@@ -128,7 +128,7 @@ async function computePool(supabase: SupabaseDB, content: GameContent) {
       team,
       teamDone: teams.done.has(r.agent_no),
       playing: activity?.get(r.agent_no)?.active === true,
-      backup: b ? { requestId: b.id, from: b.original_target, to: b.boosted_target, expiresAt: b.expires_at } : null,
+      backup: b ? { requestId: b.id, from: b.original_target, to: b.boosted_target, expiresAt: b.expires_at, openedAt: b.opened_at } : null,
       ask: ask ? { postId: ask.id, topic: ask.topic, body: String(ask.body || '').slice(0, 140), replies: ask.reply_count, createdAt: ask.created_at } : null,
       teamPost: tp ? { postId: tp.id, createdAt: tp.created_at, seats: team && tp.mission_id === team.id ? { joined: team.joined, total: team.total } : null } : null,
     }
@@ -221,4 +221,45 @@ export async function guideHomeBaseAgent(supabase: SupabaseDB, content: GameCont
   const summary = buildLapseSummary(progress, reconnect, reconnectInfo(content, pd))
   const deadline = districtDeadline(pd.activated_at, restorationDays(content), districtDeadlineExtraDays(pd))
   return { success: true, hidden: false, percent: summary.percent, endsAt: deadline.expired ? null : deadline.expiresAt, goals: remainingGoals(summary) }
+}
+
+// ── Helping Zone red dot (state poll, active Guides only) ──────────────
+// The newest public asks by new agents on Home Base, from the shared pool,
+// with each author's block pairs, kept in rc_cache for 60 s and in memory
+// for 20 s, like the City Bulletin dot. Only a time goes to the client.
+const FRESH_KEY = 'guide_hb_fresh_v1'
+const FRESH_MS = 60_000
+const FRESH_MEMO_MS = 20_000
+let freshMemo: { at: number; v: any[] } | null = null
+
+async function computeFresh(supabase: SupabaseDB, content: GameContent) {
+  const pool = await cachedJson(supabase, POOL_KEY, POOL_MS, () => computePool(supabase, content))
+  const entries = helpFreshEntries((pool || []) as any[])
+  const authors = [...new Set(entries.map((e: any) => e.a))].filter((n) => SAFE_NO.test(n))
+  let blocks: any[] = []
+  if (authors.length) {
+    const list = authors.join(',')
+    const { data, error } = await supabase.from('rc_social_blocks').select('agent_no, blocked_no')
+      .or(`agent_no.in.(${list}),blocked_no.in.(${list})`)
+    if (error) throw new Error(error.message)
+    blocks = data || []
+  }
+  return entries.map((e: any) => ({
+    ...e,
+    bw: blocks.filter((b) => b.agent_no === e.a || b.blocked_no === e.a).map((b) => (b.agent_no === e.a ? b.blocked_no : b.agent_no)),
+  }))
+}
+
+/** Newest ask this Guide may see (ISO) or null. Never throws. The caller
+ *  only asks for agents who meet the Guide rule with Happy to help on. */
+export async function guideHelpFreshAt(supabase: SupabaseDB, content: GameContent, me: string): Promise<string | null> {
+  try {
+    if (!freshMemo || Date.now() - freshMemo.at >= FRESH_MEMO_MS) {
+      freshMemo = { at: Date.now(), v: await cachedJson(supabase, FRESH_KEY, FRESH_MS, () => computeFresh(supabase, content)) }
+    }
+    return newestHelpAt(freshMemo.v || [], me)
+  } catch (e) {
+    console.error('guideHelpFreshAt failed:', e instanceof Error ? e.message : e)
+    return null
+  }
 }

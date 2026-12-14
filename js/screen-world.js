@@ -39,6 +39,7 @@ import { raplineTrackerCard } from './rapline-tracker.js'
 import { openSuggestions } from './suggestions.js'
 import { openMagicShop } from './magic-shop.js'
 import { openHelpingZone } from './helping-zone.js'
+import { guideHelpFresh, markGuideZoneSeen } from './guide-invite.js'
 import { openRunArmy, runArmyIsNew } from './run-army.js'
 import { announceNewCover } from './album.js'
 import { sideMissionsPanel } from './signal-sweep.js'
@@ -333,8 +334,11 @@ function backupMapOpts(state) {
   const helping = !!state.player?.backupHelping
   const wanted = (state.player?.backupHelp?.open || 0) > 0
   return {
-    onBackup: (origin) => openHelpingZone(origin),
+    onBackup: (origin) => { markGuideZoneSeen(state); openHelpingZone(origin) },
     backupState: helping ? 'helping' : wanted ? 'wanted' : 'quiet',
+    // HT Guides (Happy to help on): a new agent on Home Base asked for help
+    // since this device last opened the Zone. Same pulsing dot as the Bulletin.
+    guideFresh: guideHelpFresh(state),
   }
 }
 

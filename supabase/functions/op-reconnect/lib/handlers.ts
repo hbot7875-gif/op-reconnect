@@ -3,6 +3,7 @@
 // numbers never appear in responses beyond echoing the caller's own request.
 
 import { guideEligibility } from './community-tags-rules.js'
+import { guideHelpFreshAt } from './guide-home-base.ts'
 import { getOwnSocial } from './social-identity.ts'
 import { socialPhase, noticeCurrent } from './social-identity-rules.js'
 import type { GameContent, SupabaseDB, DistrictRow } from './config.ts'
@@ -725,6 +726,8 @@ async function buildStateInner(supabase: SupabaseDB, content: GameContent, agent
     .then((r: any) => { if (r?.error) console.error('last_seen/card_live write failed:', r.error.message) })
     .catch((e: unknown) => console.error('last_seen/card_live write failed:', e instanceof Error ? e.message : e))
 
+  // The HT Guide rule, from rows this poll already read.
+  const guideOk = guideEligibility({ restored: restored.size, createdAt: agent?.created_at || player.joined_at || null }).ok
   return {
     success: true,
     joined: true,
@@ -783,7 +786,11 @@ async function buildStateInner(supabase: SupabaseDB, content: GameContent, agent
       // HT Guide invite for the bell: eligible (the Guide rule, from rows
       // this poll already has) but Happy to help is off. No extra read; the
       // device keeps its own seen mark.
-      guideInvite: player.guide_optin !== true && guideEligibility({ restored: restored.size, createdAt: agent?.created_at || player.joined_at || null }).ok,
+      guideInvite: player.guide_optin !== true && guideOk,
+      // Helping Zone red dot for Guides with Happy to help on: when a new
+      // agent on Home Base last asked for help in public (shared cache, no
+      // per-agent read). The device keeps when it last opened the Zone.
+      guideHelpAt: player.guide_optin === true && guideOk ? await guideHelpFreshAt(supabase, content, player.agent_no) : null,
       // BOTZ redesign Phase 2 — see charge-economy.ts / magic-shop.ts.
       chargeCells: walletCells,
       wings: player.wings || 0,

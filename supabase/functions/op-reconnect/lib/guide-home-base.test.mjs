@@ -3,7 +3,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { hbReasons, buildHomeBaseSupport, remainingGoals, pageRows, shownReason, applyCurrentSettings, HB_PAGE } from './guide-home-base-rules.js'
+import { hbReasons, buildHomeBaseSupport, remainingGoals, pageRows, shownReason, applyCurrentSettings, helpFreshEntries, newestHelpAt, HB_PAGE } from './guide-home-base-rules.js'
 
 const NOW = Date.parse('2026-12-14T12:00:00Z')
 const H = 3600_000, D = 24 * H
@@ -173,8 +173,26 @@ test('only eligible Guides with Happy to help on; the rest get a bell invite', (
   assert.match(ag, /guideEligibilityOf\(supabase, me\)/)
   assert.match(ag, /eligibility\.ok && pl\?\.guide_optin === true/)
   assert.match(body(src, 'guideHomeBaseAgent'), /activeGuide\(supabase, me\)/)
-  assert.match(SRC('./handlers.ts'), /guideInvite: player\.guide_optin !== true && guideEligibility\(/)
+  assert.match(SRC('./handlers.ts'), /guideInvite: player\.guide_optin !== true && guideOk,/)
   const hud = readFileSync(new URL('../../../../js/ui-hud.js', import.meta.url), 'utf8')
   assert.match(hud, /guideInviteUnseen\(state\)/)
   assert.match(hud, /markGuideInviteSeen\(\)/)
+})
+
+test('Helping Zone dot: newest public ask only, never own or blocked, never progress', () => {
+  const pool = [
+    { no: 'A1', ask: { createdAt: iso(NOW - 2 * H) }, pct: 95, endsAt: iso(NOW + H) },
+    { no: 'A2', teamPost: { createdAt: iso(NOW - H) } },
+    { no: 'A3', backup: { openedAt: iso(NOW - 30 * 60000) } },
+    { no: 'A4', pct: 99, endsAt: iso(NOW + 60000) }, // urgent but asked nothing: no dot
+  ]
+  const e = helpFreshEntries(pool)
+  assert.deepEqual(e.map((x) => x.a), ['A3', 'A2', 'A1'])
+  const withBlocks = e.map((x) => (x.a === 'A3' ? { ...x, bw: ['G1'] } : x))
+  assert.equal(newestHelpAt(withBlocks, 'G2'), iso(NOW - 30 * 60000))
+  assert.equal(newestHelpAt(withBlocks, 'G1'), iso(NOW - H))   // blocked author skipped
+  assert.equal(newestHelpAt(withBlocks, 'A2'), iso(NOW - 30 * 60000))
+  assert.equal(newestHelpAt([{ a: 'G1', at: iso(NOW) }], 'G1'), null) // own ask
+  const h = SRC('./handlers.ts')
+  assert.match(h, /guideHelpAt: player\.guide_optin === true && guideOk \? await guideHelpFreshAt/)
 })

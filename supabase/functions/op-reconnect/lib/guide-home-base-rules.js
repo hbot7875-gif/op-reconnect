@@ -177,3 +177,25 @@ export function remainingGoals(summary) {
   if (team && !team.done) out.push({ kind: 'team', label: team.trackLabel || team.label, have: team.progress, target: team.target, left: Math.max(0, team.target - team.progress) })
   return out
 }
+
+// ── Helping Zone red dot ──────────────────────────────────────────────
+// When a new agent on Home Base last asked for help in public: a Bulletin
+// question, a Find teammates post or a Backup Pass call. Only public asks
+// count, never progress or deadlines, so the dot says nothing about anyone
+// who hides their district.
+export const HB_FRESH_LIMIT = 8
+
+/** Pool → newest public asks [{ at, a }], newest first. */
+export function helpFreshEntries(pool = [], limit = HB_FRESH_LIMIT) {
+  const ms = (v) => { const x = Date.parse(v || ''); return Number.isFinite(x) ? x : 0 }
+  return pool.map((a) => ({ a: a.no, at: Math.max(ms(a.ask?.createdAt), ms(a.teamPost?.createdAt), ms(a.backup?.openedAt)) }))
+    .filter((e) => e.at > 0).sort((x, y) => y.at - x.at).slice(0, limit)
+    .map((e) => ({ a: e.a, at: new Date(e.at).toISOString() }))
+}
+
+/** Newest ask this Guide may see: not their own, not anyone they block or
+ *  who blocks them (bw = agents the author is blocked with). ISO or null. */
+export function newestHelpAt(entries = [], me) {
+  const e = entries.find((x) => x.a !== me && !(x.bw || []).includes(me))
+  return e ? e.at : null
+}

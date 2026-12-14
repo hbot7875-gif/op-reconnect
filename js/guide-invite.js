@@ -13,3 +13,24 @@ export function guideInviteUnseen(state) {
 export function markGuideInviteSeen() {
   try { localStorage.setItem(key(), String(Date.now())) } catch { /* private mode */ }
 }
+
+// Helping Zone red dot for Guides with Happy to help on: the server sends
+// when a new agent on Home Base last asked for help in public
+// (state.player.guideHelpAt); the device keeps when it last opened the Zone.
+const zoneKey = () => `rc_guide_zone_seen:${getAgentNo() || ''}`
+const ms = (v) => { const t = Date.parse(v || ''); return Number.isFinite(t) ? t : 0 }
+
+export function guideHelpFresh(state) {
+  const at = ms(state?.player?.guideHelpAt)
+  if (!at) return false
+  let seen = 0
+  try { seen = ms(localStorage.getItem(zoneKey())) } catch { /* private mode */ }
+  return at > seen
+}
+
+/** Opening the Zone clears the dot up to the newest ask it knows of. */
+export function markGuideZoneSeen(state) {
+  const at = ms(state?.player?.guideHelpAt)
+  if (!at) return
+  try { if (at > ms(localStorage.getItem(zoneKey()))) localStorage.setItem(zoneKey(), new Date(at).toISOString()) } catch { /* private mode */ }
+}

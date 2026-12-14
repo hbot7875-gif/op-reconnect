@@ -1141,10 +1141,17 @@ export function renderCityMap(wards, districts, onSelect, homeFraction, onCandyS
   // The marker carries its own state, so the map answers "is anything
   // happening" without being opened: lit while you're out on a job, pulsing
   // while someone is waiting for a helper, dark when the city is quiet.
+  // opts.guideFresh adds the Bulletin's pulsing red dot for HT Guides: a
+  // new agent on Home Base asked for help since they last opened the Zone.
   if (opts.onBackup) {
-    svg.appendChild(toolMarker(Math.PI, '🤝', 'Helping Zone', opts.onBackup,
+    const marker = toolMarker(Math.PI, '🤝', 'Helping Zone', opts.onBackup,
       opts.backupState === 'helping' ? 'is-backup-helping'
-        : opts.backupState === 'wanted' ? 'is-backup-wanted' : 'is-backup-quiet'))
+        : opts.backupState === 'wanted' ? 'is-backup-wanted' : 'is-backup-quiet')
+    if (opts.guideFresh) {
+      const [mx, my] = pt(Math.PI, 49)
+      marker.appendChild(n('circle', { cx: (mx + 3.2).toFixed(2), cy: (my - 3.2).toFixed(2), r: 1.25, class: 'cm-tool-fresh' }))
+    }
+    svg.appendChild(marker)
   }
 
   // Run ARMY — the City's games corner, on the south-west diagonal: the one
