@@ -54,7 +54,7 @@ export async function getMyAmbassador(supabase: SupabaseDB, params: any) {
     tagRow(supabase, me),
     supabase.from('rc_ambassador_posts').select('id, platform, url, caption, status, auto, reject_reason, hidden_at, created_at, reviewed_at, owner_checked, account_id')
       .eq('agent_no', me).order('created_at', { ascending: false }).limit(60),
-    supabase.from('rc_ambassador_accounts').select('id, platform, handle, code, status, created_at').eq('agent_no', me).order('created_at'),
+    supabase.from('rc_ambassador_accounts').select('id, platform, handle, code, status, review_note, created_at').eq('agent_no', me).order('created_at'),
     supabase.from('rc_agents').select('handle, handle_source, x_handle, retired_at').eq('agent_no', me).maybeSingle(),
     supabase.from('rc_agent_x_options').select('x, contested').eq('agent_no', me),
     supabase.from('rc_players').select('ambassador_review_all').eq('agent_no', me).maybeSingle(),
@@ -91,7 +91,8 @@ export async function getMyAmbassador(supabase: SupabaseDB, params: any) {
       proven: r.owner_checked === true || accs.some((a) => String(a.id) === String(r.account_id) && a.status === 'verified'),
       reason: r.status === 'rejected' ? (REJECT_REASONS as any)[r.reject_reason] || null : null,
     })),
-    accounts: accs.map((a) => ({ id: String(a.id), platform: a.platform, handle: a.handle, status: a.status, code: a.status === 'verified' ? null : a.code })),
+    accounts: accs.map((a) => ({ id: String(a.id), platform: a.platform, handle: a.handle, status: a.status, code: a.status === 'verified' ? null : a.code,
+      note: a.status === 'rejected' ? a.review_note || null : null })),
     suggest,
     link,
     captions: promoCaptions(link),
@@ -155,7 +156,9 @@ export async function removeAmbassadorAccount(supabase: SupabaseDB, params: any)
   const id = Number(params?.accountId)
   if (!Number.isFinite(id)) return fail('not_found')
   const { error } = await supabase.from('rc_ambassador_accounts').delete().eq('id', id).eq('agent_no', me)
-  return error ? fail('save_failed') : { success: true }
+  if (error) return fail('save_failed')
+  await accountSignal(supabase, me, id, null)
+  return { success: true }
 }
 
 /* ── Submitting ─────────────────────────────────────────────────────── */
@@ -267,10 +270,21 @@ export async function reportAmbassadorPost(supabase: SupabaseDB, params: any) {
  *  'accounts' (Instagram accounts waiting for a bio check), 'auto' (the
  *  last 7 days of auto-approved posts, to skim). */
 export async function adminAmbassador(supabase: SupabaseDB, params: any) {
-  const view = ['queue', 'reported', 'accounts', 'auto'].includes(params?.view) ? params.view : 'queue'
+  const view = ['queue', 'reported', 'accounts', 'auto', 'counts'].includes(params?.view) ? params.view : 'queue'
+  // Badge counts for the admin panel (read when the panel loads; no polling).
+  if (view === 'counts') {
+    const head = { count: 'exact' as const, head: true }
+    const [acc, queue, reported] = await Promise.all([
+      supabase.from('rc_ambassador_accounts').select('id', head).eq('status', 'pending').eq('platform', 'ig'),
+      supabase.from('rc_ambassador_posts').select('id', head).eq('status', 'pending'),
+      supabase.from('rc_ambassador_posts').select('id', head).or('hidden_at.not.is.null,report_count.gt.0').neq('status', 'removed'),
+    ])
+    if (acc.error || queue.error || reported.error) return fail('unavailable')
+    return { success: true, view, counts: { accounts: acc.count || 0, queue: queue.count || 0, reported: reported.count || 0 } }
+  }
   if (view === 'accounts') {
-    const { data, error } = await supabase.from('rc_ambassador_accounts').select('id, agent_no, platform, handle, code, status, created_at')
-      .eq('status', 'pending').eq('platform', 'ig').order('created_at').limit(100)
+    const { data, error } = await supabase.from('rc_ambassador_accounts').select('id, agent_no, platform, handle, code, status, created_at, requested_at, reviewed_at, review_note')
+      .eq('status', 'pending').eq('platform', 'ig').order('requested_at', { ascending: false, nullsFirst: false }).limit(100)
     if (error) return fail('unavailable')
     return { success: true, view, accounts: await withNames(supabase, data || []) }
   }
@@ -370,27 +384,68 @@ async function verifyForPost(supabase: SupabaseDB, postId: string, accountId: an
     }
   }
   if (!accId) return fail('pick_account')
-  const { data: acc } = await supabase.from('rc_ambassador_accounts').select('id, agent_no, platform, status').eq('id', accId).maybeSingle()
+  const { data: acc } = await supabase.from('rc_ambassador_accounts').select('id, agent_no, platform, handle, status').eq('id', accId).maybeSingle()
   if (!acc || acc.agent_no !== post.agent_no || acc.platform !== post.platform) return fail('pick_account')
   if (acc.status !== 'verified') {
-    const { error } = await supabase.from('rc_ambassador_accounts').update({ status: 'verified', verified_by: by, verified_at: now }).eq('id', acc.id)
+    const { error } = await supabase.from('rc_ambassador_accounts')
+      .update({ status: 'verified', verified_by: by, verified_at: now, reviewed_at: now, review_note: null }).eq('id', acc.id)
     if (error) return fail(error.code === '23505' ? 'taken' : 'save_failed')
+    if (acc.platform === 'ig') await accountSignal(supabase, post.agent_no, acc.id, { k: 'verified', p: 'ig', h: acc.handle ?? null, at: now })
   }
   const { error } = await supabase.from('rc_ambassador_posts').update({ account_id: acc.id, owner_checked: true }).eq('id', postId)
   return error ? fail('save_failed') : { success: true }
 }
 
-/** Instagram accounts: the admin opened the profile and saw the code. */
+/** The agent's bell notice for one account (rc_players.ambassador_signal,
+ *  read by the game state they already load). null drops it. Never throws. */
+async function accountSignal(supabase: SupabaseDB, agentNo: string, accountId: number, entry: any) {
+  const { error } = await supabase.rpc('rc_ambassador_signal', {
+    p_agent: agentNo, p_account: accountId, p_entry: entry ? { i: String(accountId), ...entry } : null,
+  })
+  if (error) console.error('ambassador signal failed:', error.message)
+}
+
+export const NOTE_MAX = 300
+
+/** Instagram accounts: the admin opened the profile and saw the code (verify),
+ *  or didn't (reject, with an optional message on what to add or fix). The
+ *  agent hears either way on their bell. */
 export async function adminAmbassadorAccount(supabase: SupabaseDB, params: any) {
   const id = Number(params?.accountId)
   const action = String(params?.op || '') // not params.action: that's the route name
   if (!Number.isFinite(id) || !['verify', 'reject'].includes(action)) return fail('bad_request')
   const by = String(params?.adminNo || params?.agentNo || 'admin').slice(0, 40)
+  const { data: acc } = await supabase.from('rc_ambassador_accounts').select('id, agent_no, platform, handle, status').eq('id', id).maybeSingle()
+  if (!acc) return fail('not_found')
+  const now = new Date().toISOString()
+  const note = action === 'reject' ? cleanText(params?.message).slice(0, NOTE_MAX) || null : null
   const { error } = await supabase.from('rc_ambassador_accounts')
-    .update(action === 'verify' ? { status: 'verified', verified_by: by, verified_at: new Date().toISOString() } : { status: 'rejected' })
+    .update(action === 'verify'
+      ? { status: 'verified', verified_by: by, verified_at: now, reviewed_at: now, review_note: null }
+      : { status: 'rejected', reviewed_at: now, review_note: note })
     .eq('id', id)
   if (error) return fail(error.code === '23505' ? 'taken' : 'save_failed')
+  await accountSignal(supabase, acc.agent_no, acc.id, action === 'verify'
+    ? { k: 'verified', p: acc.platform, h: acc.handle, at: now }
+    : { k: 'fix', p: acc.platform, h: acc.handle, m: note, at: now })
   return { success: true }
+}
+
+/** The agent fixed their bio and asks the HT team to look again. */
+export async function requestAmbassadorRecheck(supabase: SupabaseDB, params: any) {
+  const me = agentOf(params)
+  const id = Number(params?.accountId)
+  if (!me || !SAFE_NO.test(me) || !Number.isFinite(id)) return fail('not_found')
+  const { data: acc } = await supabase.from('rc_ambassador_accounts').select('id, platform, status')
+    .eq('id', id).eq('agent_no', me).maybeSingle()
+  if (!acc || acc.platform !== 'ig') return fail('not_found')
+  if (acc.status === 'verified') return { success: true, status: 'verified' }
+  if (!(await throttle(supabase, `amb_recheck:${me}`, 6, 3600))) return fail('slow_down')
+  const { error } = await supabase.from('rc_ambassador_accounts')
+    .update({ status: 'pending', review_note: null, requested_at: new Date().toISOString() }).eq('id', acc.id).eq('agent_no', me)
+  if (error) return fail('save_failed')
+  await accountSignal(supabase, me, acc.id, null)
+  return { success: true, status: 'pending' }
 }
 
 /** Per-agent "always review" switch. */

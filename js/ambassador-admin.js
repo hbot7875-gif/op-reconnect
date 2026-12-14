@@ -2,18 +2,27 @@
 // queue (first posts, Instagram, unproven X), reported/hidden posts, the
 // last 7 days of auto-approved posts to skim, and Instagram accounts waiting
 // for a bio-code check. Agent numbers show here only.
+//
+// Counts on the tabs (and the panel's Reviews badge, via onCounts) are read
+// when the panel loads and after each decision; never on a timer. Turning an
+// Instagram account down can carry a short message for the agent, who gets it
+// on their bell and can ask for a fresh check after fixing their bio.
 import { REJECT_REASONS, REPORT_REASONS } from '../supabase/functions/op-reconnect/lib/ambassador-rules.js'
+
+const NOTE_MAX = 300
+const COUNT_KEY = { queue: 'queue', reported: 'reported', accounts: 'accounts' }
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 const when = (iso) => (iso ? new Date(iso).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—')
 const VIEWS = [['queue', 'Review queue'], ['reported', 'Reported'], ['auto', 'Auto-approved (7 days)'], ['accounts', 'Instagram accounts']]
 const PLAT = { ig: 'Instagram', x: 'X' }
 
-export function mountAmbassadorAdmin(panel, call, { confirm = (o) => Promise.resolve(window.confirm(o.title)) } = {}) {
+export function mountAmbassadorAdmin(panel, call, { confirm = (o) => Promise.resolve(window.confirm(o.title)), onCounts = () => {} } = {}) {
   let view = 'queue'
+  let token = 0
   panel.innerHTML = `<div class="adm-card">
     <div class="adm-card-head"><h3>HT Ambassador <span class="muted" data-am-count>—</span></h3>
-      <div class="adm-row">${VIEWS.map(([v, l]) => `<button class="btn btn-ghost btn-sm" type="button" data-am-view="${v}">${l}</button>`).join('')}</div></div>
+      <div class="adm-row">${VIEWS.map(([v, l]) => `<button class="btn btn-ghost btn-sm" type="button" data-am-view="${v}">${l}${COUNT_KEY[v] ? ` <span class="adm-count" data-am-n="${v}"></span>` : ''}</button>`).join('')}</div></div>
     <p class="muted cr-hint">Instagram links don’t say who posted them: open the post and check it comes from one of the agent’s accounts (✓ = verified). X posts show the real author from X itself. An agent’s first 3 posts always land here; later X posts from a verified account that mention HT approve themselves.</p>
     <div data-am-list><div class="adm-empty">Not loaded yet.</div></div></div>`
   const list = panel.querySelector('[data-am-list]')
@@ -43,13 +52,30 @@ export function mountAmbassadorAdmin(panel, call, { confirm = (o) => Promise.res
     return `<select class="adm-select" data-acc-pick="${p.id}">${igs.map((a) => `<option value="${a.id}" ${String(a.id) === String(p.account_id) ? 'selected' : ''}>@${esc(a.handle)}${a.status === 'verified' ? ' ✓' : ''}</option>`).join('')}</select>
       <button class="btn btn-sm btn-primary" data-act="verify_approve" data-id="${p.id}">Verify account & approve</button>`
   }
-  const accHtml = (a) => `<article class="cr-item"><div class="cr-head"><strong>${esc(a.codename || '')}</strong><span class="muted">${esc(a.agent_no)}</span><span class="muted">${esc(when(a.created_at))}</span></div>
-    <p class="cr-bio">Open <a href="https://www.instagram.com/${esc(a.handle)}/" target="_blank" rel="noopener noreferrer nofollow">instagram.com/${esc(a.handle)}</a> and look for <b>${esc(a.code)}</b>${a.ref_code ? ` or their sign-up code <b>${esc(a.ref_code)}</b>` : ''} in the bio.</p>
-    <div class="adm-row"><button class="btn btn-sm btn-primary" data-acc="verify" data-id="${a.id}">Code is there — verify</button><button class="btn btn-sm btn-ghost" data-acc="reject" data-id="${a.id}">Not there</button></div></article>`
+  const accHtml = (a) => `<article class="cr-item"><div class="cr-head"><strong>${esc(a.codename || '')}</strong><span class="muted">${esc(a.agent_no)}</span><span class="muted">${esc(when(a.requested_at || a.created_at))}</span>
+      ${a.reviewed_at ? '<span class="cr-tag is-warn">Asked again</span>' : '<span class="cr-tag">New</span>'}</div>
+    <p class="cr-bio">Open <a href="https://www.instagram.com/${esc(a.handle)}/" target="_blank" rel="noopener noreferrer nofollow">instagram.com/${esc(a.handle)}</a> and look for ${a.ref_code ? `<b>Use my referral code: ${esc(a.ref_code)}</b> (or ${esc(a.code)})` : `<b>${esc(a.code)}</b>`} in the bio.</p>
+    <div class="adm-row"><button class="btn btn-sm btn-primary" data-acc="verify" data-id="${a.id}">Code is there — verify</button></div>
+    <label class="am-note"><span class="muted">Not there? Tell them what to add or fix (optional, they see it on their bell)</span>
+      <textarea class="ob-input" rows="2" maxlength="${NOTE_MAX}" data-acc-note="${a.id}" placeholder="e.g. I couldn’t find your referral code in your bio. Add the line from the app, then tap Check again."></textarea></label>
+    <div class="adm-row"><button class="btn btn-sm btn-ghost" data-acc="reject" data-id="${a.id}">Not there — send to agent</button></div></article>`
+  async function loadCounts() {
+    const r = await call('adminAmbassador', { view: 'counts' })
+    if (!r?.success) return
+    for (const [v, k] of Object.entries(COUNT_KEY)) {
+      const n = Number(r.counts[k]) || 0
+      const span = panel.querySelector(`[data-am-n="${v}"]`)
+      if (span) { span.textContent = n ? String(n) : ''; span.className = `adm-count${n ? ' is-warn' : ''}` }
+    }
+    onCounts(r.counts)
+  }
   async function load() {
+    const t = ++token
     for (const b of panel.querySelectorAll('[data-am-view]')) b.classList.toggle('is-active', b.dataset.amView === view)
     list.innerHTML = '<div class="adm-empty"><span class="adm-spin"></span>Loading…</div>'
+    loadCounts()
     const res = await call('adminAmbassador', { view })
+    if (t !== token) return
     if (!res?.success) { list.innerHTML = `<div class="adm-empty">${esc(res?.error || 'Couldn’t load')}</div>`; return }
     const items = view === 'accounts' ? res.accounts : res.posts
     panel.querySelector('[data-am-count]').textContent = `${items.length} ${view === 'accounts' ? 'account' : 'post'}${items.length === 1 ? '' : 's'}`
@@ -67,12 +93,13 @@ export function mountAmbassadorAdmin(panel, call, { confirm = (o) => Promise.res
     if (b.dataset.act === 'remove' && !(await confirm({ title: 'Remove this post?', body: 'It leaves the Hub and stops counting. It can’t be submitted again.', confirmLabel: 'Remove', danger: true }))) return
     b.disabled = true
     const r = b.dataset.acc
-      ? await call('adminAmbassadorAccount', { accountId: b.dataset.id, op: b.dataset.acc })
+      ? await call('adminAmbassadorAccount', { accountId: b.dataset.id, op: b.dataset.acc,
+        message: b.dataset.acc === 'reject' ? panel.querySelector(`[data-acc-note="${b.dataset.id}"]`)?.value || '' : undefined })
       : await call('adminAmbassadorDecide', { postId: b.dataset.id, op: b.dataset.act, reason: panel.querySelector(`[data-reason="${b.dataset.id}"]`)?.value,
         accountId: panel.querySelector(`[data-acc-pick="${b.dataset.id}"]`)?.value })
     if (!r?.success) { b.disabled = false; alert(r?.error || 'Failed'); return }
     load()
   })
   for (const b of panel.querySelectorAll('[data-am-view]')) b.onclick = () => { view = b.dataset.amView; load() }
-  return { load }
+  return { load, show: (v) => { view = v; load() } }
 }

@@ -54,7 +54,7 @@ import {
 import { getMyReferrals, getMyTags, setCardTags, adminReferrals, adminReferralDecide, ackTagRewards } from './lib/referrals.ts'
 import { getMyGuide, setGuideOptin, adminGuides, adminGuideRemove } from './lib/guide.ts'
 import {
-  getMyAmbassador, removeMyAmbassadorPost, addAmbassadorAccount, verifyXAccount, removeAmbassadorAccount, submitAmbassadorPost,
+  getMyAmbassador, removeMyAmbassadorPost, addAmbassadorAccount, verifyXAccount, requestAmbassadorRecheck, removeAmbassadorAccount, submitAmbassadorPost,
   getAmbassadorHub, reportAmbassadorPost, adminAmbassador, adminAmbassadorDecide, adminAmbassadorAccount, adminAmbassadorReviewAll,
 } from './lib/ambassador.ts'
 import { getFriends, friendAction, sendFriendSignal, thankFriendSignals } from './lib/friends.ts'
@@ -275,6 +275,7 @@ const ROUTES: Record<string, Route> = {
   removeMyAmbassadorPost: { auth: 'agent', handler: (sb, p) => removeMyAmbassadorPost(sb, p) },
   addAmbassadorAccount: { auth: 'agent', handler: (sb, p) => addAmbassadorAccount(sb, p) },
   verifyXAccount: { auth: 'agent', handler: (sb, p) => verifyXAccount(sb, p) },
+  requestAmbassadorRecheck: { auth: 'agent', handler: (sb, p) => requestAmbassadorRecheck(sb, p) },
   removeAmbassadorAccount: { auth: 'agent', handler: (sb, p) => removeAmbassadorAccount(sb, p) },
   getAmbassadorHub: { auth: 'agent', handler: (sb, p) => getAmbassadorHub(sb, p) },
   reportAmbassadorPost: { auth: 'agent', handler: (sb, p) => reportAmbassadorPost(sb, p) },

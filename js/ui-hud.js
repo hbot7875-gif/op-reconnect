@@ -40,6 +40,8 @@ import { unseenFriendRequests, unseenFriendAccepts, markFriendRequestsSeen, mark
 import { openAgentCard } from './agent-card.js'
 import { bulletinUnseen, markBulletinSeen, markAllBulletinSeen } from './bulletin-signal.js'
 import { ambassadorNewsUnseen, markAmbassadorNewsSeen } from './ambassador-news.js'
+import { ambassadorSignalsUnseen, markAmbassadorSignalSeen } from './ambassador-signal.js'
+import { signalText } from './ambassador-signal-rules.js'
 import { newsLine, agoText } from './ambassador-news-rules.js'
 import { tagPinSvg } from './community-pins.js'
 import { rcIcon } from './reconnect-icons.js'
@@ -262,7 +264,9 @@ export function renderHud(container, state) {
   const bulletinBell = bulletinUnseen(state).posts.length
   // Ambassador Hub: new posts by other agents, one grouped entry however many.
   const ambNewsBell = ambassadorNewsUnseen(state).length ? 1 : 0
-  const signalCount = invites.length + reconnectAlerts.length + unreadTotal + backupSignal + chestSignal + (teamChat?.unread || 0) + libTeamGc + helpSignal + connectSignal + friendsBell + bulletinBell + ambNewsBell + (state.savedInviteAlert ? 1 : 0)
+  // HT Ambassador: the HT team's decision on an Instagram account (one each).
+  const ambSigBell = ambassadorSignalsUnseen(state).length
+  const signalCount = invites.length + reconnectAlerts.length + unreadTotal + backupSignal + chestSignal + (teamChat?.unread || 0) + libTeamGc + helpSignal + connectSignal + friendsBell + bulletinBell + ambNewsBell + ambSigBell + (state.savedInviteAlert ? 1 : 0)
   // The sticky ReConnect banner was removed everywhere (2026-11-08): the
   // quest card carries the status, and unread Team Chat messages count on
   // the bell (reconnectTeamChat) as well as the card's Team Chat button.
@@ -492,6 +496,7 @@ function invitesSheet(state) {
   const friendInvites = friendInviteCards(state)
   const bulletinNew = bulletinUnseen(state).posts
   const ambNews = ambassadorNewsUnseen(state)
+  const ambSigs = ambassadorSignalsUnseen(state)
   // A saved invite whose team (or another team there) has a spot now.
   const savedAlert = state.savedInviteAlert || null
   if (savedAlert) {
@@ -519,7 +524,7 @@ function invitesSheet(state) {
     block.appendChild(actions)
     sheet.appendChild(block)
   }
-  if (!savedAlert && !invites.length && !alerts.length && !unreadSignals.length && !backupNew && !chestsNew && !teamChat && !libTeamGc && !helpReplies && !helpOpen && !connectNew.length && !connectJoined.length && !connectRemindNow && !friendReqs && !friendAccepts.length && !friendCards.length && !friendInvites.length && !bulletinNew.length && !ambNews.length) {
+  if (!savedAlert && !invites.length && !alerts.length && !unreadSignals.length && !backupNew && !chestsNew && !teamChat && !libTeamGc && !helpReplies && !helpOpen && !connectNew.length && !connectJoined.length && !connectRemindNow && !friendReqs && !friendAccepts.length && !friendCards.length && !friendInvites.length && !bulletinNew.length && !ambNews.length && !ambSigs.length) {
     sheet.appendChild(el('p', 'muted', "No messages, invites or partner alerts. If another agent signals you, it shows up here."))
   }
 
@@ -687,6 +692,39 @@ function invitesSheet(state) {
     const later = el('button', 'btn btn-ghost', 'Later')
     later.onclick = () => { markAllBulletinSeen(state); hideOverlay(); setState(state) }
     actions.append(view, later)
+    block.appendChild(actions)
+    sheet.appendChild(block)
+  }
+
+  // HT Ambassador: the HT team verified an Instagram account (the code can
+  // come out of the bio) or couldn't yet (their message, and Check again
+  // once the bio is fixed). Seen marks live on this device.
+  for (const sig of ambSigs) {
+    const t = signalText(sig)
+    const block = el('div', 'bd-block amb-news amb-sig')
+    block.innerHTML = `
+      <div class="amb-news-head">${tagPinSvg('a', 3, 'amb-news-pin')}<b>${esc(t.title)}</b></div>
+      <p class="invite-body">${esc(t.body)}</p>${t.after ? `<small class="amb-news-at">${esc(t.after)}</small>` : ''}
+    `
+    const actions = el('div', 'invite-actions')
+    if (sig.k === 'fix') {
+      const again = el('button', 'btn btn-primary', 'Check again')
+      again.onclick = async () => {
+        again.disabled = true
+        const r = await call('requestAmbassadorRecheck', { agentNo: getAgentNo(), accountId: sig.i }).catch(() => null)
+        if (!r?.success) { again.disabled = false; toast(r?.error === 'slow_down' ? 'Please wait a little before asking again.' : 'Couldn’t send that. Try again.'); return }
+        markAmbassadorSignalSeen([sig])
+        toast('Sent. The HT team will check your bio again.')
+        hideOverlay(); setState(state)
+      }
+      const later = el('button', 'btn btn-ghost', 'Later')
+      later.onclick = () => { markAmbassadorSignalSeen([sig]); hideOverlay(); setState(state) }
+      actions.append(again, later)
+    } else {
+      const ok = el('button', 'btn btn-primary', 'OK')
+      ok.onclick = () => { markAmbassadorSignalSeen([sig]); hideOverlay(); setState(state) }
+      actions.append(ok)
+    }
     block.appendChild(actions)
     sheet.appendChild(block)
   }

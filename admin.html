@@ -377,7 +377,7 @@
     <button type="button" data-review="cards">Agent Cards</button>
     <button type="button" data-review="bulletin">City Bulletin</button>
     <button type="button" data-review="guides">HT Guides</button>
-    <button type="button" data-review="ambassador">HT Ambassador</button>
+    <button type="button" data-review="ambassador">HT Ambassador <span class="adm-count" data-count="ambassador"></span></button>
   </div>
   <div class="adm-subpanel" id="panel-voting"></div>
   <div class="adm-subpanel" id="panel-cards" hidden></div>
@@ -733,7 +733,7 @@ function setCount(key, value, tone = '') {
 }
 
 /* ── Overview ── */
-const ov = { rz: null, broadcasts: null, reconnect: null, rows: null, preview: null, previewError: '', vma: null, voting: null, leaves: null }
+const ov = { rz: null, broadcasts: null, reconnect: null, rows: null, preview: null, previewError: '', vma: null, voting: null, leaves: null, amb: null }
 
 async function loadOverview() {
   paintOverview()
@@ -751,21 +751,28 @@ $('btnRefreshAll').onclick = async () => {
 }
 
 async function loadReviewCounts() {
-  const [vma, voting] = await Promise.all([
+  const [vma, voting, amb] = await Promise.all([
     call('adminListVmaPending', { limit: 1, offset: 0 }),
     call('adminListCampaignProofs', { status: 'review', reason: null, limit: 1, offset: 0 }),
+    call('adminAmbassador', { view: 'counts' }),
   ])
   ov.vma = vma?.success ? Number(vma.pendingCount) || 0 : null
   ov.voting = voting?.success ? voting.queue || null : null
+  ov.amb = amb?.success ? amb.counts : null
   paintReviewCounts()
 }
+// HT Ambassador: Instagram accounts waiting for a bio check + posts waiting.
+const ambTotal = () => (ov.amb ? (Number(ov.amb.accounts) || 0) + (Number(ov.amb.queue) || 0) : 0)
 function reviewTotal() {
-  return (ov.vma || 0) + (ov.voting ? (Number(ov.voting.review) || 0) + (Number(ov.voting.verifying) || 0) : 0)
+  return (ov.vma || 0) + (ov.voting ? (Number(ov.voting.review) || 0) + (Number(ov.voting.verifying) || 0) : 0) + ambTotal()
 }
 function paintReviewCounts() {
   const total = reviewTotal()
   setCount('reviews', total, total ? 'warn' : '')
+  setCount('ambassador', ambTotal(), ambTotal() ? 'warn' : '')
 }
+/** The Ambassador panel re-reads its counts after each decision. */
+function onAmbassadorCounts(counts) { ov.amb = counts; paintReviewCounts(); if (currentView === 'overview') paintOverview() }
 
 function tile(view, k, v, s, tone = '') {
   return `<button class="adm-tile${tone ? ` is-${tone}` : ''}" type="button" data-view="${view}"><span class="k">${esc(k)}</span><span class="v">${esc(v)}</span><span class="s">${esc(s)}</span></button>`
@@ -800,6 +807,7 @@ function paintOverview() {
   for (const r of (rows && ov.preview ? agentGroup(rows, 'delete') : []).slice(0, 3)) {
     items.push(['bad', 'Delete', `${esc(r.agent.agentNo)} · ${esc(r.agent.codename || r.agent.handle || '')}`, esc(cleanupSub(r)), `agent:${r.agent.agentNo}`])
   }
+  if (ov.amb?.accounts) items.push(['wait', 'Instagram', `${ov.amb.accounts} Instagram account${ov.amb.accounts === 1 ? '' : 's'} to verify`, 'HT Ambassador · open the profile and look for the code in the bio', 'reviews:ambassador'])
   if (reviewTotal()) items.push(['wait', 'Review', `${reviewTotal()} proofs waiting`, `${ov.vma ?? 0} VMA · ${ov.voting ? Number(ov.voting.review) || 0 : 0} in review · ${ov.voting ? Number(ov.voting.verifying) || 0 : 0} verifying`, 'reviews'])
   const loading = !rows || !ov.reconnect
   $('ovAttention').innerHTML = items.length
@@ -824,6 +832,12 @@ function paintOverview() {
 
 function openTarget(target) {
   if (target.startsWith('agent:')) { openAgentFile(target.slice(6)); return }
+  if (target === 'reviews:ambassador') {
+    selectView('reviews')
+    selectReview('ambassador')
+    ambassadorAdmin?.show('accounts')
+    return
+  }
   if (target.startsWith('quest:')) {
     selectView('reconnect')
     const key = target.slice(6)
@@ -1897,7 +1911,7 @@ function selectReview(name) {
   $('panel-guides').hidden = name !== 'guides'
   $('panel-ambassador').hidden = name !== 'ambassador'
   if (name === 'ambassador') {
-    ambassadorAdmin = ambassadorAdmin || mountAmbassadorAdmin($('panel-ambassador'), call, { confirm: confirmAction })
+    ambassadorAdmin = ambassadorAdmin || mountAmbassadorAdmin($('panel-ambassador'), call, { confirm: confirmAction, onCounts: onAmbassadorCounts })
     ambassadorAdmin.load()
   } else if (name === 'guides') {
     guideAdmin = guideAdmin || mountGuideAdmin($('panel-guides'), call, { confirm: confirmAction })

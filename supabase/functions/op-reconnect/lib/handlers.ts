@@ -776,6 +776,9 @@ async function buildStateInner(supabase: SupabaseDB, content: GameContent, agent
       // New Ambassador Hub posts by other agents ({ i, c, p, at }, newest
       // first); the device keeps its own seen time. One grouped bell entry.
       ambassadorNews: await ambassadorNewsP,
+      // Instagram account decisions for the bell ({ i, k, p, h, m, at }[]);
+      // same row, no extra read. Seen marks live on the device.
+      ambassadorSignal: player.ambassador_signal || null,
       // BOTZ redesign Phase 2 — see charge-economy.ts / magic-shop.ts.
       chargeCells: walletCells,
       wings: player.wings || 0,

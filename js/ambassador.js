@@ -16,6 +16,7 @@ import { starLadderHtml } from './tag-ladder.js'
 import { guideListHtml, wireGuideList, promoHtml, wirePromo } from './visual-guides.js'
 import { rememberRefCode } from './ref-code.js'
 import { refCodeFromLink } from './visual-guides-rules.js'
+import { igBioText } from './ambassador-signal-rules.js'
 import {
   PLATFORM_LABEL, REPORT_REASONS, CAPTION_MAX, AMB_DAY, AMB_WEEK, TRUST_AFTER, ambErrorText, parsePostUrl,
 } from '../supabase/functions/op-reconnect/lib/ambassador-rules.js'
@@ -261,10 +262,22 @@ export async function openAmbassador({ back = null } = {}) {
 /** Pure: the accounts sheet body. */
 export function accountsHtml(res) {
   const signup = refCodeFromLink(res?.link)
+  // Instagram: the agent adds a referral line to their bio (it stays there
+  // after verifying, for ARMYs who want to join HT). Without a referral code
+  // (rare), the account's HT code still works.
+  const bio = signup ? igBioText(signup) : null
+  const bioBox = bio ? `<span class="amb-bio"><span class="amb-bio-text">${esc(bio).replace('\n', '<br>')}</span><button type="button" class="cn-btn" data-copybio>${rcIcon('share')}Copy</button></span>` : ''
+  const KEEP = 'Keep it in your bio after you’re verified, so other ARMYs who want to join HT can use your code.'
+  const igPending = (a) => bio ? `Add this to your Instagram bio. The HT team checks it. ${KEEP}` : `Put <code>${esc(a.code)}</code> in your Instagram bio. The HT team checks it.`
   const row = (a) => `<li class="amb-acc" data-acc="${esc(a.id)}"><span><b>${a.platform === 'ig' ? 'Instagram' : 'X'} · @${esc(a.handle)}</b>
-      <small>${a.status === 'verified' ? 'Verified' : a.status === 'rejected' ? 'Couldn’t verify — check the code and add it again' : a.platform === 'ig'
-        ? `Put <code>${esc(a.code)}</code>${signup ? ` or your HT sign-up code <code>${esc(signup)}</code>` : ''} in your Instagram bio. The HT team checks it, then you can remove it.`
+      <small>${a.status === 'verified' ? (a.platform === 'ig' && bio ? 'Verified. Keep your referral line in your bio, so other ARMYs can join HT with your code.' : 'Verified') : a.status === 'rejected'
+        ? (a.platform === 'ig' ? (a.note
+          ? `Not verified yet. From the HT team: “${esc(a.note)}” Fixed it? Tap Check again.`
+          : `Not verified yet: this wasn’t in your bio. ${bio ? 'Add it' : `Put <code>${esc(a.code)}</code> in your bio`}, then tap Check again.`) : 'Couldn’t verify — check the code and add it again')
+        : a.platform === 'ig' ? igPending(a)
         : `Post <code>${esc(a.code)}</code> from @${esc(a.handle)}, then paste that post’s link here.`}</small>
+      ${a.platform === 'ig' && a.status !== 'verified' ? bioBox : ''}
+      ${a.status === 'rejected' && a.platform === 'ig' ? `<span class="amb-verify"><button type="button" class="cn-btn is-main" data-recheck>Check again</button></span>` : ''}
       ${a.status === 'pending' && a.platform === 'x' ? `<span class="amb-verify"><input type="url" placeholder="Link to the post with your code" data-vurl><button type="button" class="cn-btn is-main" data-verify>Verify</button></span>` : ''}</span>
       <button type="button" class="cn-btn" data-del aria-label="Remove @${esc(a.handle)}">${rcIcon('x')}</button></li>`
   return `<div class="eyebrow">HT Ambassador</div><h3 class="ac-ts-title">Your accounts</h3>
@@ -298,6 +311,19 @@ function openAccounts(res, { back }) {
     li.querySelector('[data-del]').onclick = async () => {
       const r = await api('removeAmbassadorAccount', { accountId: li.dataset.acc })
       if (!r?.success) { err.textContent = ambErrorText(r?.error); return }
+      refresh()
+    }
+    const cb = li.querySelector('[data-copybio]')
+    if (cb) cb.onclick = async () => {
+      const text = igBioText(refCodeFromLink(res.link))
+      try { await navigator.clipboard.writeText(text); toast('Bio text copied') } catch { toast(text) }
+    }
+    const rc = li.querySelector('[data-recheck]')
+    if (rc) rc.onclick = async () => {
+      rc.disabled = true
+      const r = await api('requestAmbassadorRecheck', { accountId: li.dataset.acc })
+      if (!r?.success) { rc.disabled = false; err.textContent = ambErrorText(r?.error); return }
+      toast('Sent. The HT team will check your bio again.')
       refresh()
     }
     const v = li.querySelector('[data-verify]')

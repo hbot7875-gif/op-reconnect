@@ -461,3 +461,7 @@
 .cr-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .cr-photo.is-empty { display: grid; place-items: center; font-size: 11px; color: var(--muted); }
 .cr-rename { width: 160px; flex: 0 1 160px; }
+
+/* HT Ambassador: message for an Instagram account that wasn't verified. */
+.am-note { display: grid; gap: 6px; margin: 10px 0 8px; font-size: 12.5px; }
+.am-note textarea { min-height: 58px; resize: vertical; }
