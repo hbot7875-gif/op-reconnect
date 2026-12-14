@@ -44,7 +44,7 @@ export function mountAmbassadorAdmin(panel, call, { confirm = (o) => Promise.res
       <button class="btn btn-sm btn-primary" data-act="verify_approve" data-id="${p.id}">Verify account & approve</button>`
   }
   const accHtml = (a) => `<article class="cr-item"><div class="cr-head"><strong>${esc(a.codename || '')}</strong><span class="muted">${esc(a.agent_no)}</span><span class="muted">${esc(when(a.created_at))}</span></div>
-    <p class="cr-bio">Open <a href="https://www.instagram.com/${esc(a.handle)}/" target="_blank" rel="noopener noreferrer nofollow">instagram.com/${esc(a.handle)}</a> and look for <b>${esc(a.code)}</b> in the bio.</p>
+    <p class="cr-bio">Open <a href="https://www.instagram.com/${esc(a.handle)}/" target="_blank" rel="noopener noreferrer nofollow">instagram.com/${esc(a.handle)}</a> and look for <b>${esc(a.code)}</b>${a.ref_code ? ` or their sign-up code <b>${esc(a.ref_code)}</b>` : ''} in the bio.</p>
     <div class="adm-row"><button class="btn btn-sm btn-primary" data-acc="verify" data-id="${a.id}">Code is there — verify</button><button class="btn btn-sm btn-ghost" data-acc="reject" data-id="${a.id}">Not there</button></div></article>`
   async function load() {
     for (const b of panel.querySelectorAll('[data-am-view]')) b.classList.toggle('is-active', b.dataset.amView === view)
@@ -67,8 +67,8 @@ export function mountAmbassadorAdmin(panel, call, { confirm = (o) => Promise.res
     if (b.dataset.act === 'remove' && !(await confirm({ title: 'Remove this post?', body: 'It leaves the Hub and stops counting. It can’t be submitted again.', confirmLabel: 'Remove', danger: true }))) return
     b.disabled = true
     const r = b.dataset.acc
-      ? await call('adminAmbassadorAccount', { accountId: b.dataset.id, action: b.dataset.acc })
-      : await call('adminAmbassadorDecide', { postId: b.dataset.id, action: b.dataset.act, reason: panel.querySelector(`[data-reason="${b.dataset.id}"]`)?.value,
+      ? await call('adminAmbassadorAccount', { accountId: b.dataset.id, op: b.dataset.acc })
+      : await call('adminAmbassadorDecide', { postId: b.dataset.id, op: b.dataset.act, reason: panel.querySelector(`[data-reason="${b.dataset.id}"]`)?.value,
         accountId: panel.querySelector(`[data-acc-pick="${b.dataset.id}"]`)?.value })
     if (!r?.success) { b.disabled = false; alert(r?.error || 'Failed'); return }
     load()

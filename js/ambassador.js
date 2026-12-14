@@ -260,9 +260,10 @@ export async function openAmbassador({ back = null } = {}) {
 
 /** Pure: the accounts sheet body. */
 export function accountsHtml(res) {
+  const signup = refCodeFromLink(res?.link)
   const row = (a) => `<li class="amb-acc" data-acc="${esc(a.id)}"><span><b>${a.platform === 'ig' ? 'Instagram' : 'X'} · @${esc(a.handle)}</b>
       <small>${a.status === 'verified' ? 'Verified' : a.status === 'rejected' ? 'Couldn’t verify — check the code and add it again' : a.platform === 'ig'
-        ? `Put <code>${esc(a.code)}</code> in your Instagram bio. The HT team checks it, then you can remove it.`
+        ? `Put <code>${esc(a.code)}</code>${signup ? ` or your HT sign-up code <code>${esc(signup)}</code>` : ''} in your Instagram bio. The HT team checks it, then you can remove it.`
         : `Post <code>${esc(a.code)}</code> from @${esc(a.handle)}, then paste that post’s link here.`}</small>
       ${a.status === 'pending' && a.platform === 'x' ? `<span class="amb-verify"><input type="url" placeholder="Link to the post with your code" data-vurl><button type="button" class="cn-btn is-main" data-verify>Verify</button></span>` : ''}</span>
       <button type="button" class="cn-btn" data-del aria-label="Remove @${esc(a.handle)}">${rcIcon('x')}</button></li>`

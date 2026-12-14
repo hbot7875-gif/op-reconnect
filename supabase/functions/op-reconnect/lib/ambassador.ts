@@ -302,21 +302,23 @@ export async function adminAmbassador(supabase: SupabaseDB, params: any) {
 
 async function withNames(supabase: SupabaseDB, rows: any[]) {
   const nos = [...new Set(rows.map((r) => r.agent_no))]
-  const { data } = nos.length ? await supabase.from('rc_players').select('agent_no, codename').in('agent_no', nos) : { data: [] as any[] }
-  const name = new Map((data || []).map((p: any) => [p.agent_no, p.codename]))
-  return rows.map((r) => ({ ...r, codename: name.get(r.agent_no) || null }))
+  const { data } = nos.length ? await supabase.from('rc_players').select('agent_no, codename, ref_code').in('agent_no', nos) : { data: [] as any[] }
+  const byNo = new Map((data || []).map((p: any) => [p.agent_no, p]))
+  // Admin only: agents may put their HT sign-up code in the bio instead of the HT- code.
+  return rows.map((r) => ({ ...r, codename: byNo.get(r.agent_no)?.codename || null, ref_code: byNo.get(r.agent_no)?.ref_code || null }))
 }
 
 /** approve | reject (with reason) | hide | restore (unhide, reports closed) | remove */
 export async function adminAmbassadorDecide(supabase: SupabaseDB, params: any) {
   const id = String(params?.postId || '')
-  const action = String(params?.action || '')
+  // `op`, not `action`: params.action is the route name ('adminAmbassadorDecide').
+  const action = String(params?.op || '')
   if (!UUID.test(id)) return fail('not_found')
   const by = String(params?.adminNo || params?.agentNo || 'admin').slice(0, 40)
   if (action === 'verify_approve') {
     const v = await verifyForPost(supabase, id, params?.accountId, by)
     if (!v.success) return v
-    return adminAmbassadorDecide(supabase, { ...params, action: 'approve' })
+    return adminAmbassadorDecide(supabase, { ...params, op: 'approve' })
   }
   const now = new Date().toISOString()
   let patch: any
@@ -381,7 +383,7 @@ async function verifyForPost(supabase: SupabaseDB, postId: string, accountId: an
 /** Instagram accounts: the admin opened the profile and saw the code. */
 export async function adminAmbassadorAccount(supabase: SupabaseDB, params: any) {
   const id = Number(params?.accountId)
-  const action = String(params?.action || '')
+  const action = String(params?.op || '') // not params.action: that's the route name
   if (!Number.isFinite(id) || !['verify', 'reject'].includes(action)) return fail('bad_request')
   const by = String(params?.adminNo || params?.agentNo || 'admin').slice(0, 40)
   const { error } = await supabase.from('rc_ambassador_accounts')
