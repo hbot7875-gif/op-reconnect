@@ -321,6 +321,13 @@ export async function deleteCandyPlaylist(supabase: SupabaseDB, params: any): Pr
   return { success: true, deleted: true, spotifyRemoved, warning }
 }
 
+/** True when this Vault row is a shared playlist that the same agent deleted
+ *  themselves, so sharing the link again should bring it back. */
+export function vaultReaddAllowed(row: { status?: string | null; source?: string | null; agent_no?: string | null }, agentNo: string): boolean {
+  return row?.status === 'hidden' && row?.source === 'shared'
+    && String(row?.agent_no || '').toUpperCase() === String(agentNo || '').toUpperCase() && !!agentNo
+}
+
 /** Share an existing public Spotify playlist. oEmbed safely supplies its real title. */
 export async function shareCandyPlaylist(supabase: SupabaseDB, params: any): Promise<any> {
   const agentNo = agentNoOf(params)
@@ -338,11 +345,16 @@ export async function shareCandyPlaylist(supabase: SupabaseDB, params: any): Pro
   const url = `https://open.spotify.com/playlist/${playlistId}`
 
   const { data: duplicate, error: duplicateError } = await supabase.from('generated_playlists')
-    .select('name, status').eq('playlist_id', playlistId).limit(1)
+    .select('name, status, source, agent_no').eq('playlist_id', playlistId).limit(1)
   if (duplicateError) return { success: false, error: duplicateError.message }
-  if (duplicate?.length) {
-    return duplicate[0].status === 'active'
-      ? { success: true, alreadyThere: true, name: duplicate[0].name }
+  // A playlist its own sharer deleted (deleteCandyPlaylist marks it 'hidden')
+  // can come back, e.g. after it was added to the wrong district (AGENT073,
+  // 2026-12-14). Only reports ('broken') keep a playlist out for good.
+  const readd = !!duplicate?.length && vaultReaddAllowed(duplicate[0], agentNo)
+  if (duplicate?.length && !readd) {
+    if (duplicate[0].status === 'active') return { success: true, alreadyThere: true, name: duplicate[0].name }
+    return duplicate[0].status === 'hidden'
+      ? { success: false, error: 'That playlist was deleted by the agent who added it.' }
       : { success: false, error: 'That playlist was removed from the Vault after being reported.' }
   }
 
@@ -365,6 +377,16 @@ export async function shareCandyPlaylist(supabase: SupabaseDB, params: any): Pro
     districtId,
     districtName: district.name,
     note: String(params.note || '').trim().slice(0, 180),
+  }
+  if (readd) {
+    // Same row, fresh entry: new district and note, back to the top of the Vault.
+    const { data: back, error } = await supabase.from('generated_playlists').update({
+      name, url, config, district_id: districtId, status: 'active', report_count: 0,
+      created_at: utcNow(), updated_at: utcNow(),
+    }).eq('playlist_id', playlistId).eq('agent_no', agentNo).eq('status', 'hidden').select('playlist_id')
+    if (error) return { success: false, error: error.message }
+    if (!back?.length) return { success: false, error: 'That playlist changed just now. Please try again.' }
+    return { success: true, name, playlistId, url, readded: true }
   }
   const { error } = await supabase.from('generated_playlists').insert({
     name,

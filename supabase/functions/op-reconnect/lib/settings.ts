@@ -260,7 +260,9 @@ async function resolveMusicatId(input: string): Promise<{ publicId: string } | {
     headers: { Authorization: 'Bearer empty', 'User-Agent': 'HopeTracker/1.0', Accept: 'application/json' },
   }).catch(() => null)
   if (!res || !res.ok) {
-    if (res?.status === 404) return { error: 'musicat_user_not_found' }
+    // 400 UNKNOWN_ITEM is Musicat's answer to input it cannot read as a user
+    // (e.g. "musicat.fm/name" before stripWrapper handled it): not an outage.
+    if (res?.status === 404 || res?.status === 400) return { error: 'musicat_user_not_found' }
     return { error: 'musicat_unreachable' }
   }
   const user = await res.json().catch(() => null)
@@ -277,6 +279,10 @@ async function resolveMusicatId(input: string): Promise<{ publicId: string } | {
 // below is what actually catches something this can't reduce to a name.
 function stripWrapper(input: string): string {
   let s = input.trim().replace(/^@/, '')
+  // A link pasted without its scheme ("musicat.fm/name", AGENT462 2026-12-14)
+  // is still a link: a host with a dot, then a path. Plain usernames never
+  // contain "/", so they are untouched.
+  if (/^(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)+\/\S/i.test(s)) s = `https://${s}`
   try {
     if (/^https?:\/\//i.test(s)) {
       const segments = new URL(s).pathname.split('/').filter(Boolean)
@@ -331,6 +337,7 @@ export async function setStreamSource(supabase: SupabaseDB, params: Record<strin
   if (lb !== null) patch.lb_username = lb || null
   if (sfm !== null) patch.statsfm_username = sfm || null
   if (mus) {
+    mus = stripWrapper(mus)
     const resolvedMus = await resolveMusicatId(mus)
     if ('error' in resolvedMus) return { success: false, error: resolvedMus.error }
     mus = resolvedMus.publicId

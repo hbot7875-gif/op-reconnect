@@ -70,3 +70,21 @@ test('the copy tells agents who actually has access', () => {
   assert.match(settings, /every badge maker/)
   assert.match(makerPage, /Badge makers already have access/)
 })
+
+test('a sharer can re-add a playlist they deleted; reported ones stay out', () => {
+  // Extract the pure rule and run it (the module itself cannot load in node).
+  const fn = code.match(/export function vaultReaddAllowed\(([\s\S]*?)\n\}/)
+  assert.ok(fn, 'vaultReaddAllowed exists')
+  const body = fn[0].replace(/^export function vaultReaddAllowed\([\s\S]*?\): boolean \{/, '').replace(/\}$/, '')
+  const allowed = new Function('row', 'agentNo', body)
+  assert.equal(allowed({ status: 'hidden', source: 'shared', agent_no: 'AGENT073' }, 'AGENT073'), true)
+  assert.equal(allowed({ status: 'hidden', source: 'shared', agent_no: 'agent073' }, 'AGENT073'), true)
+  assert.equal(allowed({ status: 'broken', source: 'shared', agent_no: 'AGENT073' }, 'AGENT073'), false, 'reported')
+  assert.equal(allowed({ status: 'hidden', source: 'shared', agent_no: 'AGENT001' }, 'AGENT073'), false, 'someone else deleted it')
+  assert.equal(allowed({ status: 'hidden', source: 'generated', agent_no: 'AGENT073' }, 'AGENT073'), false, 'generated playlists')
+  assert.equal(allowed({ status: 'active', source: 'shared', agent_no: 'AGENT073' }, 'AGENT073'), false)
+  assert.equal(allowed({ status: 'hidden', source: 'shared', agent_no: null }, ''), false)
+  // The re-add updates that same row back to active, only while it is still hidden.
+  assert.match(code, /if \(readd\) \{[\s\S]*?status: 'active', report_count: 0[\s\S]*?\.eq\('status', 'hidden'\)/)
+  assert.match(code, /removed from the Vault after being reported/)
+})
