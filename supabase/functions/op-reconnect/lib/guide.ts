@@ -81,13 +81,15 @@ export async function setGuideOptin(supabase: SupabaseDB, params: any) {
  *               Home Base "Find teammates" posts (agents who haven't restored
  *               Home Base; newest 10), without blocked pairs. Posting is the
  *               newcomer's own opt-in. */
-export async function helpingZoneGuide(supabase: SupabaseDB, agentNo: string) {
+export async function helpingZoneGuide(supabase: SupabaseDB, agentNo: string, opts: { skipList?: Promise<boolean> } = {}) {
   const [{ data: hb }, { data: pl }] = await Promise.all([
     supabase.from('rc_player_districts').select('status').eq('agent_no', agentNo).eq('district_id', HOME_BASE).eq('status', 'restored').maybeSingle(),
     supabase.from('rc_players').select('guide_optin').eq('agent_no', agentNo).maybeSingle(),
   ])
   const out: any = { askGuide: !hb, guide: null }
   if (!pl?.guide_optin) return out
+  // Eligible Guides get Home Base support instead, which covers this list.
+  if (opts.skipList && await opts.skipList.catch(() => false)) return out
   const { data: posts } = await supabase.from('rc_bulletin_posts')
     .select('id, agent_no, kind, district_id, topic, body, reply_count, created_at')
     .in('kind', ['ask', 'team']).eq('status', 'open').is('hidden_at', null).gt('expires_at', new Date().toISOString())

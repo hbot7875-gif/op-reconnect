@@ -16,7 +16,8 @@ export const HB_STUCK_MAX_PCT = 20      // …with this much progress or less
 export const HB_ALMOST_PCT = 70         // close, but goals still open
 export const HB_SOON_MS = 48 * 3600_000 // yellow under 48 h
 export const HB_URGENT_MS = 24 * 3600_000 // red under 24 h
-export const HB_ROWS_MAX = 200          // rows sent; counts cover everyone
+export const HB_FIRST_ROWS = 3          // the Zone's first view
+export const HB_PAGE = 30               // See all / a chip, per page
 
 /** Chips, in display order. 'all' = most urgent first. */
 export const HB_FILTERS = Object.freeze(['all', 'soon', 'team', 'almost', 'stuck', 'asked'])
@@ -62,6 +63,14 @@ export function hbReasons(a, now = Date.now()) {
   return out.sort((x, y) => TIER[x.k] - TIER[y.k])
 }
 
+/** The reason a row shows under a chip: its most urgent reason that
+ *  belongs to that chip (so "Need a teammate" never shows "Stuck"). */
+export function shownReason(reasons, filter = 'all') {
+  const list = reasons || []
+  if (filter === 'all') return list[0] || null
+  return list.find((k) => FILTER_OF[k] === filter) || list[0] || null
+}
+
 /** The filter chips one agent belongs to. */
 export const hbFilters = (reasons) => [...new Set(reasons.map((r) => FILTER_OF[r.k]))]
 
@@ -92,7 +101,7 @@ export function buildHomeBaseSupport(agents, now = Date.now()) {
     counts.all++
     for (const f of hbFilters(l.reasons)) counts[f]++
   }
-  const rows = listed.slice(0, HB_ROWS_MAX).map(({ a, reasons }) => {
+  const rows = listed.map(({ a, reasons }) => {
     const row = {
       cardKey: a.cardKey, codename: a.codename || 'Agent',
       reasons: reasons.map((r) => r.k), filters: hbFilters(reasons),
@@ -118,6 +127,17 @@ export function buildHomeBaseSupport(agents, now = Date.now()) {
   return { counts, total: listed.length, rows }
 }
 
+/** One page of rows for a chip. `skipBackupIds`: Backup Pass requests the
+ *  Zone already lists under Open calls, so the first view doesn't show the
+ *  same request twice (See all and the chips still include them). */
+export function pageRows(rows, { filter = 'all', offset = 0, limit = HB_PAGE, skipBackupIds = null } = {}) {
+  const f = HB_FILTERS.includes(filter) ? filter : 'all'
+  const list = (rows || []).filter((r) => (f === 'all' || r.filters.includes(f)) && !(skipBackupIds && r.backup && skipBackupIds.has(r.backup.requestId)))
+  const start = Math.max(0, Math.floor(Number(offset) || 0))
+  const page = list.slice(start, start + limit)
+  return { filter: f, rows: page, nextOffset: start + page.length < list.length ? start + page.length : null }
+}
+
 /** What's left for the detail sheet, from buildLapseSummary's shape:
  *  each unfinished goal with streams still needed. */
 export function remainingGoals(summary) {
@@ -130,6 +150,7 @@ export function remainingGoals(summary) {
     out.push({
       kind: 'album', label: a.label, have: a.passesDone, target: a.target, left: Math.max(0, a.target - a.passesDone),
       tracks: (a.shortTracks || []).slice(0, 4).map((x) => ({ label: x.label, left: x.need })),
+      moreTracks: Math.max(0, (a.shortTracks || []).length - 4),
     })
   }
   const team = summary?.reconnect

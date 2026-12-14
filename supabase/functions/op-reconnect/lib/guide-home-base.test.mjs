@@ -3,7 +3,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { hbReasons, buildHomeBaseSupport, remainingGoals, HB_ROWS_MAX } from './guide-home-base-rules.js'
+import { hbReasons, buildHomeBaseSupport, remainingGoals, pageRows, shownReason, HB_PAGE } from './guide-home-base-rules.js'
 
 const NOW = Date.parse('2026-12-14T12:00:00Z')
 const H = 3600_000, D = 24 * H
@@ -62,13 +62,32 @@ test('most urgent first, then agents still playing', () => {
   assert.deepEqual(rows, ['red', 'backup', 'playing', 'quiet', 'stuck'])
 })
 
-test('chip counts cover everyone, even past the rows sent', () => {
-  const many = Array.from({ length: HB_ROWS_MAX + 40 }, () => agent({ activatedAt: iso(NOW - 7 * D), pct: 3 }))
+test('chip counts cover everyone; pages of 30 reach the last agent', () => {
+  const many = Array.from({ length: 95 }, (_, i) => agent({ codename: `A${i}`, activatedAt: iso(NOW - 7 * D), pct: 3 }))
   const out = buildHomeBaseSupport(many, NOW)
-  assert.equal(out.total, HB_ROWS_MAX + 40)
-  assert.equal(out.counts.all, HB_ROWS_MAX + 40)
-  assert.equal(out.counts.stuck, HB_ROWS_MAX + 40)
-  assert.equal(out.rows.length, HB_ROWS_MAX)
+  assert.equal(out.counts.all, 95); assert.equal(out.counts.stuck, 95)
+  const seen = []
+  let offset = 0
+  while (offset != null) { const p = pageRows(out.rows, { filter: 'stuck', offset }); assert.ok(p.rows.length <= HB_PAGE); seen.push(...p.rows); offset = p.nextOffset }
+  assert.equal(seen.length, 95)
+  assert.equal(new Set(seen.map((r) => r.cardKey)).size, 95)
+})
+
+test('first view skips a Backup Pass already listed under Open calls; the chips keep it', () => {
+  const out = buildHomeBaseSupport([
+    agent({ codename: 'B', backup: { requestId: 'r1', from: 40, to: 60, expiresAt: iso(NOW + 5 * H) } }),
+    agent({ codename: 'R', deadlineMs: 30 * H }),
+  ], NOW)
+  assert.deepEqual(pageRows(out.rows, { limit: 3, skipBackupIds: new Set(['r1']) }).rows.map((r) => r.codename), ['R'])
+  assert.deepEqual(pageRows(out.rows, { filter: 'asked' }).rows.map((r) => r.codename), ['B'])
+  assert.equal(out.counts.asked, 1)
+})
+
+test('under a chip, a row shows its reason for that chip', () => {
+  const [bora] = buildHomeBaseSupport([agent({ codename: 'Bora', activatedAt: iso(NOW - 9 * D), pct: 8, teamDone: false })], NOW).rows
+  assert.deepEqual(bora.reasons, ['stuck', 'noTeam'])
+  assert.equal(shownReason(bora.reasons, 'all'), 'stuck')
+  assert.equal(shownReason(bora.reasons, 'team'), 'noTeam')
 })
 
 test('rows carry card keys, never agent numbers', () => {
@@ -84,11 +103,13 @@ test('what is left: unfinished goals with streams to go', () => {
   })
   assert.deepEqual(goals.map((g) => [g.kind, g.left]), [['track', 29], ['album', 2], ['team', 60]])
   assert.deepEqual(goals[1].tracks, [{ label: 'Amygdala', left: 2 }])
+  assert.equal(goals[1].moreTracks, 0)
 })
 
 test('server: eligible Guides only; leave, retired, blocked, AGENT000 and self left out; no polling', () => {
   const src = readFileSync(new URL('./guide-home-base.ts', import.meta.url), 'utf8')
   assert.match(src, /guideEligibilityOf\(supabase, me\)/)
+  assert.match(src, /cachedJson\(supabase, POOL_KEY, POOL_MS/)
   assert.match(src, /rc_player_leaves/)
   assert.match(src, /retired_at/)
   assert.match(src, /blockedWith\(supabase, me/)
@@ -97,5 +118,5 @@ test('server: eligible Guides only; leave, retired, blocked, AGENT000 and self l
   assert.match(src, /!p\.appear_offline && activity/)
   assert.doesNotMatch(src, /setInterval|setTimeout/)
   const zone = readFileSync(new URL('./helping-zone.ts', import.meta.url), 'utf8')
-  assert.match(zone, /guideHomeBase\(supabase, content, agentNo\)/)
+  assert.match(zone, /guideHomeBase\(supabase, content, agentNo, live\.map/)
 })

@@ -10166,6 +10166,15 @@ select.rc-multi-native {
 .hb-acts { display: grid; gap: 8px; margin-top: 14px; }
 .hb-acts .btn { width: 100%; }
 .hb-detail .hz-leave { margin-top: 12px; }
+.hb-main .rc-soc, .hb-detail .rc-soc { color: var(--purple-lt); }
+.hb-main .rc-soc:hover, .hb-detail .rc-soc:hover, .hb-main .rc-soc:focus-visible, .hb-detail .rc-soc:focus-visible { color: #fff; text-decoration: underline; }
+.hb-detail .rc-social { display: flex; margin: 2px 0 0; }
+details.hb-credits { margin: 12px 0 10px; font-size: 12px; color: var(--muted); }
+details.hb-credits > summary { list-style: none; cursor: pointer; color: var(--purple-lt); font-weight: 600; }
+details.hb-credits > summary::-webkit-details-marker { display: none; }
+details.hb-credits > summary::before { content: 'ⓘ '; }
+details.hb-credits > p { margin: 6px 0 0; line-height: 1.5; }
+.hb-chips-slot:empty { min-height: 36px; }
 .hb-progress .hz-nums span.hb-t-red { color: #ff8095; } .hb-progress .hz-nums span.hb-t-gold { color: var(--gold); }
 .hbg-card { padding: 13px 14px; }
 .hbg-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }

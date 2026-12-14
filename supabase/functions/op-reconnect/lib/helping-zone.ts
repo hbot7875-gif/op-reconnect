@@ -97,9 +97,12 @@ export async function getHelpingZone(supabase: SupabaseDB, content: GameContent,
   // HT Guide: "Ask a Guide" for agents still on Home Base, and new agents'
   // questions for Guides who switched on "happy to help". Never fails the Zone.
   // Home Base support: eligible HT Guides only (null for everyone else).
+  // The first view skips Backup Pass requests already listed under Open calls.
+  const homeBaseP = guideHomeBase(supabase, content, agentNo, live.map((r: any) => r.id))
+    .catch((e) => { console.error('guideHomeBase failed:', e instanceof Error ? e.message : e); return null })
   const [guideBits, homeBase] = await Promise.all([
-    helpingZoneGuide(supabase, agentNo).catch(() => ({ askGuide: false, guide: null })),
-    guideHomeBase(supabase, content, agentNo).catch((e) => { console.error('guideHomeBase failed:', e instanceof Error ? e.message : e); return null }),
+    helpingZoneGuide(supabase, agentNo, { skipList: homeBaseP.then((h) => !!h) }).catch(() => ({ askGuide: false, guide: null })),
+    homeBaseP,
   ])
   return {
     success: true,

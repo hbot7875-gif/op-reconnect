@@ -1,10 +1,10 @@
 // HT Guide · Home Base support, inside the Helping Zone.
 //
 // Eligible Guides see new agents still on Home Base who could use a hand,
-// most urgent first: a short block in the Zone (3 rows + "See all"), the
-// full list, and one agent's detail with the streams they still need.
-// Everything comes from the Zone's own call (getHelpingZone → homeBase);
-// the detail sheet adds one read when a Guide opens an agent. No polling.
+// most urgent first: a short block in the Zone (3 rows + chip counts, from
+// the Zone's own call), the full list (guideHomeBaseList, 30 at a time,
+// only when See all or a chip is opened), and one agent's detail with the
+// streams they still need (guideHomeBaseAgent, when opened). No polling.
 //
 // The server already left out anything an agent keeps private, so this file
 // only draws what it was given. Actions are existing features: Backup Pass
@@ -14,12 +14,12 @@
 import { socialLineHtml } from './social-line.js'
 import { el, esc } from './state.js'
 import { ASK_TOPICS } from '../supabase/functions/op-reconnect/lib/bulletin-rules.js'
-import { HB_FILTERS, HB_ROWS_MAX } from '../supabase/functions/op-reconnect/lib/guide-home-base-rules.js'
+import { HB_FILTERS, shownReason } from '../supabase/functions/op-reconnect/lib/guide-home-base-rules.js'
 
-export const HB_BLOCK_ROWS = 3
-export const HB_PAGE = 30
 const FILTER_LABEL = { all: 'Most urgent', soon: 'Ending soon', team: 'Need a teammate', almost: 'Almost there', stuck: 'Stuck', asked: 'Asked for help' }
 const QUALIFYING = 'Only qualifying help counts toward your Guide stars: a Backup Pass you complete for them, streaming together in their Home Base team, or a reply they mark helpful — and only if they restore Home Base within 14 days.'
+/** The credit rule, folded behind a small link. */
+const creditsEl = () => el('details', 'hb-credits', `<summary>How Guide credits work</summary><p>${esc(QUALIFYING)}</p>`)
 
 const H = 3600_000
 function left(iso, now = Date.now()) {
@@ -46,9 +46,10 @@ const seatsHtml = (team) => (team?.total
   ? `<span class="hb-seats" aria-label="${team.joined} of ${team.total} seats">${Array.from({ length: team.total }, (_, i) => `<i class="${i < team.joined ? '' : 'o'}"></i>`).join('')}</span>` : '')
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
 
-/** The coloured line under a name: the agent's most urgent reason. */
-export function reasonHtml(r, now = Date.now()) {
-  const k = r.reasons?.[0]
+/** The coloured line under a name: the agent's most urgent reason, or
+ *  under a chip, their most urgent reason for that chip. */
+export function reasonHtml(r, now = Date.now(), filter = 'all') {
+  const k = shownReason(r.reasons, filter)
   if (k === 'urgent' || k === 'soon') return `<span class="hb-t-${deadlineTone(r.endsAt, now) || 'gold'}">Ends in ${esc(left(r.endsAt, now) || 'soon')}</span>${Number.isFinite(r.pct) ? ` · ${r.pct}%` : ''}`
   if (k === 'backup') return `<span class="hb-t-gold">Backup Pass open</span> · ${esc(r.backup.from)} → ${esc(r.backup.to)}${left(r.backup.expiresAt, now) ? ` · ${esc(left(r.backup.expiresAt, now))} left` : ''}`
   if (k === 'unanswered') return `<span class="hb-t-teal">Asked a question</span> · no replies yet`
@@ -68,18 +69,18 @@ export function reasonHtml(r, now = Date.now()) {
 }
 
 /** The small mono line: day + % when shared, a quiet note when not. */
-function metaHtml(r) {
+function metaHtml(r, k) {
   if (!r.shared) return '<span class="hb-meta">Progress private</span>'
   const bits = [`DAY ${r.day}`]
-  if (Number.isFinite(r.pct) && !['urgent', 'soon', 'almost'].includes(r.reasons[0])) bits.push(`${r.pct}%`)
+  if (Number.isFinite(r.pct) && !['urgent', 'soon', 'almost'].includes(k)) bits.push(`${r.pct}%`)
   const tone = deadlineTone(r.endsAt)
-  if (tone && !['urgent', 'soon'].includes(r.reasons[0])) bits.push(`<span class="hb-t-${tone}">ENDS IN ${esc(left(r.endsAt).toUpperCase())}</span>`)
+  if (tone && !['urgent', 'soon'].includes(k)) bits.push(`<span class="hb-t-${tone}">ENDS IN ${esc(left(r.endsAt).toUpperCase())}</span>`)
   return `<span class="hb-meta">${bits.join(' · ')}</span>`
 }
 
 /** Which existing feature the row's button uses. */
-export function actionFor(r, { helping = false } = {}) {
-  const k = r.reasons?.[0]
+export function actionFor(r, { helping = false, filter = 'all' } = {}) {
+  const k = shownReason(r.reasons, filter)
   if (k === 'backup' && r.backup && !helping) return { kind: 'backup', label: 'Help ↗' }
   if ((k === 'unanswered' || k === 'asked') && r.ask) return { kind: 'ask', label: 'Reply ↗' }
   if (k === 'teamPost' && r.teamPost) return { kind: 'team', label: 'Team post ↗' }
@@ -94,22 +95,22 @@ function runAction(act, r, api) {
   return openHomeBaseAgent(r, api)
 }
 
-function rowEl(r, api) {
+function rowEl(r, api, filter = 'all') {
   const row = el('div', 'hb-row')
   const initial = esc((r.codename || 'A').trim().charAt(0).toUpperCase())
   row.innerHTML = `<button type="button" class="hb-av" data-card aria-label="${esc(r.codename)}’s Agent Card">${initial}</button>
     <div class="hb-main" role="button" tabindex="0" data-open>
       <button type="button" class="hb-who" data-card>${esc(r.codename)}</button>
       ${socialLineHtml(r.social, { codename: r.codename })}
-      <span class="hb-why">${reasonHtml(r)}</span>
+      <span class="hb-why">${reasonHtml(r, Date.now(), filter)}</span>
       ${Number.isFinite(r.pct) ? `<span class="hb-bar"><i style="width:${Math.max(2, Math.min(100, r.pct))}%"></i></span>` : ''}
-      ${metaHtml(r)}
+      ${metaHtml(r, shownReason(r.reasons, filter))}
     </div>`
   for (const b of row.querySelectorAll('[data-card]')) b.onclick = (e) => { e.stopPropagation(); api.openCard(r.cardKey) }
   const main = row.querySelector('[data-open]')
   main.onclick = (e) => { if (!e.target.closest('a')) openHomeBaseAgent(r, api) }
   main.onkeydown = (e) => { if (e.key === 'Enter') openHomeBaseAgent(r, api) }
-  const act = actionFor(r, { helping: api.helping })
+  const act = actionFor(r, { helping: api.helping, filter })
   const b = el('button', 'btn-mini hz-help', esc(act.label))
   b.type = 'button'
   b.onclick = () => runAction(act, r, api)
@@ -117,12 +118,10 @@ function rowEl(r, api) {
   return row
 }
 
-const rowsFor = (hb, filter) => (hb.rows || []).filter((r) => filter === 'all' || r.filters.includes(filter))
-
-function chipsEl(hb, filter, onPick) {
+function chipsEl(counts, filter, onPick) {
   const box = el('div', 'hb-chips')
   for (const f of HB_FILTERS) {
-    const n = hb.counts?.[f] || 0
+    const n = counts?.[f] || 0
     if (f !== 'all' && !n) continue
     const b = el('button', `hb-chip${f === filter ? ' on' : ''}`, `${esc(FILTER_LABEL[f])}${f === 'all' ? '' : `<b>${n}</b>`}`)
     b.type = 'button'
@@ -133,74 +132,74 @@ function chipsEl(hb, filter, onPick) {
   return box
 }
 
-/** The Zone block: chips, the 3 most urgent of the chosen chip, See all. */
-export function homeBaseBlock(hb, api, filter = 'all') {
+/** The Zone block: chip counts and the 3 most urgent (sent with the Zone).
+ *  A chip or See all opens the full list, loaded only then. */
+export function homeBaseBlock(hb, api) {
   const box = el('div', 'hz-block hb-block')
-  const paint = (f) => {
-    box.innerHTML = ''
-    box.appendChild(el('div', 'hz-sec', `<span>Home Base support</span>${hb.total ? `<b>${esc(plural(hb.total, 'needs help', 'need help'))}</b>` : ''}`))
-    if (!hb.total) {
-      box.appendChild(el('div', 'hz-quiet', 'Every new agent on Home Base is doing fine right now. Thanks for checking.'))
-      return
-    }
-    box.appendChild(chipsEl(hb, f, paint))
-    const list = rowsFor(hb, f)
-    const rows = el('div', 'hb-rows')
-    for (const r of list.slice(0, HB_BLOCK_ROWS)) rows.appendChild(rowEl(r, api))
-    box.appendChild(rows)
-    const n = f === 'all' ? hb.total : (hb.counts?.[f] || 0)
-    if (n > HB_BLOCK_ROWS) {
-      const all = el('button', 'hb-all', `See all ${n} ›`)
-      all.type = 'button'
-      all.onclick = () => openHomeBaseList(hb, f, api)
-      box.appendChild(all)
-    }
+  box.appendChild(el('div', 'hz-sec', `<span>Home Base support</span>${hb.total ? `<b>${esc(plural(hb.total, 'needs help', 'need help'))}</b>` : ''}`))
+  if (!hb.total) {
+    box.appendChild(el('div', 'hz-quiet', 'Every new agent on Home Base is doing fine right now. Thanks for checking.'))
+    return box
   }
-  paint(filter)
+  box.appendChild(chipsEl(hb.counts, 'all', (f) => openHomeBaseList(f, api)))
+  const rows = el('div', 'hb-rows')
+  for (const r of hb.rows || []) rows.appendChild(rowEl(r, api))
+  box.appendChild(rows)
+  if (hb.total > (hb.rows || []).length) {
+    const all = el('button', 'hb-all', `See all ${hb.total} ›`)
+    all.type = 'button'
+    all.onclick = () => openHomeBaseList('all', api)
+    box.appendChild(all)
+  }
   return box
 }
 
-/** Everyone, 30 at a time, with the same chips. */
-export function homeBaseListSheet(hb, filter, api) {
+/** Everyone, 30 at a time, per chip. Pages come from guideHomeBaseList. */
+export function homeBaseListSheet(filter, api, first = null) {
   const sheet = el('div', 'sheet hz-sheet hb-list')
-  const paint = (f) => {
+  let token = 0
+  const paint = async (f, preloaded = null) => {
+    const mine = ++token
     sheet.innerHTML = ''
     sheet.append(el('div', 'eyebrow', 'HELPING ZONE'), el('h3', 'hz-title', 'Home Base support'),
       el('p', 'hz-line', 'New agents still restoring Home Base, most urgent first.'))
-    sheet.appendChild(chipsEl(hb, f, paint))
-    const list = rowsFor(hb, f)
+    const chips = el('div', 'hb-chips-slot')
     const rows = el('div', 'hb-rows')
-    let shown = 0
-    const more = el('button', 'hb-all', '')
+    const more = el('button', 'hb-all', 'Show more ›')
     more.type = 'button'
-    const page = () => {
-      for (const r of list.slice(shown, shown + HB_PAGE)) rows.appendChild(rowEl(r, api))
-      shown = Math.min(list.length, shown + HB_PAGE)
-      more.hidden = shown >= list.length
-      more.textContent = `Show more (${list.length - shown}) ›`
-    }
-    more.onclick = page
-    sheet.append(rows, more)
-    page()
-    const total = f === 'all' ? hb.total : (hb.counts?.[f] || 0)
-    if (total > list.length) sheet.appendChild(el('p', 'hz-hint', `Showing the ${list.length} most urgent of ${total}.`))
-    sheet.appendChild(el('p', 'hz-foot', esc(QUALIFYING)))
+    more.hidden = true
+    const status = el('p', 'hz-quiet', 'Looking around…')
+    sheet.append(chips, rows, status, more, creditsEl())
     const back = el('button', 'btn btn-ghost hz-leave', 'Back to the Zone')
     back.type = 'button'
     back.onclick = api.back
     sheet.appendChild(back)
+    const load = async (offset, pre = null) => {
+      more.disabled = true
+      const res = pre || await api.call('guideHomeBaseList', { agentNo: api.agentNo(), filter: f, offset })
+      if (mine !== token) return
+      more.disabled = false
+      if (!res?.success) { status.textContent = 'Couldn’t load the list just now.'; status.hidden = false; return }
+      if (!offset) chips.replaceChildren(chipsEl(res.counts, res.filter, (g) => paint(g)))
+      for (const r of res.rows || []) rows.appendChild(rowEl(r, api, res.filter))
+      status.hidden = rows.children.length > 0
+      if (!rows.children.length) status.textContent = 'Nobody here right now.'
+      more.hidden = res.nextOffset == null
+      more.onclick = () => load(res.nextOffset)
+    }
+    await load(0, preloaded)
   }
-  paint(filter)
+  paint(filter, first)
   return sheet
 }
-export function openHomeBaseList(hb, filter, api) { api.show(homeBaseListSheet(hb, filter, api)) }
+export function openHomeBaseList(filter, api) { api.show(homeBaseListSheet(filter, api)) }
 
 function goalsHtml(goals) {
   if (!goals?.length) return '<p class="hz-quiet">Every goal is done; Home Base restores on their next update.</p>'
   return goals.map((g) => {
     const unit = g.kind === 'album' ? 'passes' : 'streams'
     const tracks = g.kind === 'album' && g.tracks?.length
-      ? `<span class="hb-goal-sub">${g.tracks.map((t) => `${esc(t.label)} · ${t.left} left`).join(' / ')}</span>` : ''
+      ? `<span class="hb-goal-sub">${g.tracks.map((t) => `${esc(t.label)} · ${t.left} left`).join(' / ')}${g.moreTracks ? ` / +${g.moreTracks} more` : ''}</span>` : ''
     const what = g.kind === 'team' ? `${esc(g.label)} <small>(team song)</small>` : esc(g.label)
     return `<div class="hb-goal"><span>${what}${tracks}</span><span>${g.left} ${unit} left<small>${g.have} / ${g.target}</small></span></div>`
   }).join('')
@@ -244,7 +243,7 @@ export function homeBaseAgentSheet(r, api, detail = null) {
   if (r.teamPost) add('Open their team post', acts.children.length ? 'btn-ghost' : 'btn-primary', () => api.openPost({ kind: 'team', id: r.teamPost.postId }))
   add('Share a guide', 'btn-ghost', () => api.openGuideKit())
   sheet.appendChild(acts)
-  sheet.appendChild(el('p', 'hz-note', esc(QUALIFYING)))
+  sheet.appendChild(creditsEl())
   const back = el('button', 'btn btn-ghost hz-leave', 'Back')
   back.type = 'button'
   back.onclick = api.back
@@ -259,4 +258,3 @@ export async function openHomeBaseAgent(r, api) {
   api.show(homeBaseAgentSheet(r, api, res?.success ? res : { error: true }))
 }
 
-export { HB_ROWS_MAX }

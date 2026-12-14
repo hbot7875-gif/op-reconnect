@@ -1,18 +1,20 @@
 // HT Guide · Home Base support in the Helping Zone.
 //
-// guideHomeBase rides on getHelpingZone (one call when the Zone opens, no
-// polling) and is filled only for agents who pass the HT Guide rule. It
-// lists new agents still on Home Base who could use help, from data the
-// game already keeps: the Home Base attempt, the agent's own card snapshot
-// (card_live) for progress, open Home Base teams, open Backup Pass requests
-// and their own Bulletin posts. Agents on leave, retired, blocked either
-// way, and AGENT000 never appear. The pure rules (who, why, order, privacy)
-// are in guide-home-base-rules.js.
+// Who could use help is the same for every Guide, so it is worked out once
+// and kept in rc_cache for 90 s (the "pool": new agents still on Home Base,
+// from the attempt rows, their own card snapshot, open Home Base teams, open
+// Backup Pass requests and their own Bulletin posts; agents on leave,
+// retired, and AGENT000 left out). rc_cache is server-only (RLS, no
+// policies), so agent numbers in it never reach a client.
 //
-// guideHomeBaseAgent is the detail sheet: real streams left per goal, read
-// only when a Guide opens one agent, and only if that agent shows their
-// district on their card.
+// Per Guide, each request then costs: the Guide rule (2 reads), the pool
+// (1 cached read), their blocks (1) and usernames for the rows sent (1,
+// cached table). Nothing polls:
+//   guideHomeBase       rides on getHelpingZone: chip counts + the first 3
+//   guideHomeBaseList   See all / a chip: 30 rows at a time
+//   guideHomeBaseAgent  one agent's streams left, when a Guide opens them
 //
+// The pure rules (who, why, order, privacy) are in guide-home-base-rules.js.
 // The client gets card keys and codenames, never agent numbers.
 import type { GameContent, SupabaseDB } from './config.ts'
 import { restorationDays } from './config.ts'
@@ -20,14 +22,17 @@ import { districtDeadline, districtDeadlineExtraDays } from './districts.ts'
 import { identityMap } from './social-identity.ts'
 import { inviteActivity } from './reconnect-missions.ts'
 import { snapshotPercent } from './friends-rules.js'
+import { cachedJson } from './cache.ts'
 import { HOME_BASE, blockedWith, guideEligibilityOf } from './guide.ts'
 import { attemptProgress, reconnectInfo } from './district-lapse-store.ts'
 import { buildLapseSummary } from './district-lapse.js'
-import { buildHomeBaseSupport, remainingGoals } from './guide-home-base-rules.js'
+import { buildHomeBaseSupport, pageRows, remainingGoals, HB_FIRST_ROWS, HB_PAGE } from './guide-home-base-rules.js'
 
 const SAFE_NO = /^[A-Za-z0-9_-]{1,40}$/
 const fail = (error: string) => ({ success: false, error })
 const ADMIN_NO = 'AGENT000'
+const POOL_KEY = 'guide_hb_pool_v1'
+const POOL_MS = 90_000
 
 /** Agents on leave right now, of these. */
 async function onLeave(supabase: SupabaseDB, nos: string[]) {
@@ -59,25 +64,20 @@ async function homeBaseTeams(supabase: SupabaseDB, nos: string[]) {
   return { done, teams }
 }
 
-/** The Helping Zone part. Null unless the viewer passes the Guide rule. */
-export async function guideHomeBase(supabase: SupabaseDB, content: GameContent, me: string) {
-  if (!me || !SAFE_NO.test(me)) return null
-  const eligibility = await guideEligibilityOf(supabase, me)
-  if (!eligibility.ok) return null
-
+/** Everyone who might show, the same for every Guide. Private fields are
+ *  blanked here already for agents who hide their district. */
+async function computePool(supabase: SupabaseDB, content: GameContent) {
   const { data: pds } = await supabase.from('rc_player_districts')
     .select('agent_no, activated_at, deadline_extended, deadline_extension_hours')
     .eq('district_id', HOME_BASE).eq('status', 'active')
-  const all = ((pds || []) as any[]).filter((r) => r.agent_no !== me && r.agent_no !== ADMIN_NO && SAFE_NO.test(r.agent_no))
-  if (!all.length) return { counts: { all: 0 }, total: 0, rows: [] }
+  const all = ((pds || []) as any[]).filter((r) => r.agent_no !== ADMIN_NO && SAFE_NO.test(r.agent_no))
+  if (!all.length) return []
   const nos = all.map((r) => r.agent_no)
-
   const nowIso = new Date().toISOString()
-  const [players, retired, leave, blocked, teams, backups, posts, activity] = await Promise.all([
+  const [players, retired, leave, teams, backups, posts, activity] = await Promise.all([
     supabase.from('rc_players').select('agent_no, card_key, codename, card_live, card_show_district, appear_offline').in('agent_no', nos),
     supabase.from('rc_agents').select('agent_no').in('agent_no', nos).not('retired_at', 'is', null),
     onLeave(supabase, nos),
-    blockedWith(supabase, me, nos),
     homeBaseTeams(supabase, nos),
     supabase.from('rc_backup_requests').select('id, owner_agent_no, original_target, boosted_target, expires_at')
       .eq('district_id', HOME_BASE).eq('status', 'open').gt('expires_at', nowIso).in('owner_agent_no', nos),
@@ -86,8 +86,7 @@ export async function guideHomeBase(supabase: SupabaseDB, content: GameContent, 
       .order('created_at', { ascending: false }),
     inviteActivity(supabase, nos).catch(() => null),
   ])
-
-  const gone = new Set<string>([...(retired.data || []).map((r: any) => r.agent_no), ...leave, ...blocked])
+  const gone = new Set<string>([...(retired.data || []).map((r: any) => r.agent_no), ...leave])
   const byNo = new Map<string, any>(((players.data || []) as any[]).map((p) => [p.agent_no, p]))
   const backupOf = new Map<string, any>()
   for (const b of (backups.data || []) as any[]) if (!backupOf.has(b.owner_agent_no)) backupOf.set(b.owner_agent_no, b)
@@ -97,10 +96,8 @@ export async function guideHomeBase(supabase: SupabaseDB, content: GameContent, 
     if (p.kind === 'ask' && !askOf.has(p.agent_no)) askOf.set(p.agent_no, p)
     if (p.kind === 'team' && p.district_id === HOME_BASE && !teamPostOf.has(p.agent_no)) teamPostOf.set(p.agent_no, p)
   }
-
   const days = restorationDays(content)
-  const now = Date.now()
-  const agents = all.filter((r) => !gone.has(r.agent_no) && byNo.get(r.agent_no)?.card_key).map((r) => {
+  return all.filter((r) => !gone.has(r.agent_no) && byNo.get(r.agent_no)?.card_key).map((r) => {
     const p = byNo.get(r.agent_no)
     const shared = p.card_show_district !== false
     const team = teams.teams.get(r.agent_no) || null
@@ -113,7 +110,7 @@ export async function guideHomeBase(supabase: SupabaseDB, content: GameContent, 
       shared,
       pct: shared ? snapshotPercent(p.card_live, HOME_BASE) : null,
       activatedAt: shared ? r.activated_at : null,
-      deadlineMs: shared ? districtDeadline(r.activated_at, days, districtDeadlineExtraDays(r)).msLeft : null,
+      endsAt: shared ? districtDeadline(r.activated_at, days, districtDeadlineExtraDays(r)).expiresAt : null,
       team: shared ? team : null,
       teamDone: shared ? teams.done.has(r.agent_no) : false,
       // "Still playing" orders the list but is never shown; agents who
@@ -124,22 +121,61 @@ export async function guideHomeBase(supabase: SupabaseDB, content: GameContent, 
       teamPost: tp ? { postId: tp.id, createdAt: tp.created_at, seats: team && tp.mission_id === team.id ? { joined: team.joined, total: team.total } : null } : null,
     }
   })
-
-  const out = buildHomeBaseSupport(agents, now)
-  // Usernames only for the rows that are sent, from the cached identity map.
-  const sent = new Set(out.rows.map((r: any) => r.cardKey))
-  const sentNos = agents.filter((a) => sent.has(a.cardKey)).map((a) => a.no)
-  const names = await identityMap(supabase, sentNos, { content }).catch(() => new Map())
-  const socialByKey = new Map(agents.map((a) => [a.cardKey, names.get(a.no)?.social || null]))
-  for (const r of out.rows as any[]) {
-    const s = socialByKey.get(r.cardKey)
-    if (s) r.social = s
-  }
-  return out
 }
 
-/** One agent's detail: streams left per goal, only when they show their
- *  district. Same exclusions as the list. */
+/** The Guide's view: eligibility, the shared pool, minus self and blocks. */
+async function guideView(supabase: SupabaseDB, content: GameContent, me: string) {
+  if (!me || !SAFE_NO.test(me)) return null
+  const [eligibility, pool] = await Promise.all([
+    guideEligibilityOf(supabase, me),
+    cachedJson(supabase, POOL_KEY, POOL_MS, () => computePool(supabase, content)),
+  ])
+  if (!eligibility.ok) return null
+  const others = ((pool || []) as any[]).filter((a) => a.no !== me)
+  const blocked = others.length ? await blockedWith(supabase, me, others.map((a) => a.no)) : new Set<string>()
+  const now = Date.now()
+  const agents = others.filter((a) => !blocked.has(a.no)).map((a) => ({
+    ...a, deadlineMs: a.endsAt ? Date.parse(a.endsAt) - now : null,
+  }))
+  return { agents, support: buildHomeBaseSupport(agents, now) }
+}
+
+/** Usernames for the rows being sent, from the cached identity table. */
+async function withSocials(supabase: SupabaseDB, content: GameContent, agents: any[], rows: any[]) {
+  if (!rows.length) return rows
+  const noOf = new Map(agents.map((a) => [a.cardKey, a.no]))
+  const names = await identityMap(supabase, rows.map((r) => noOf.get(r.cardKey)).filter(Boolean) as string[], { content }).catch(() => new Map())
+  return rows.map((r) => {
+    const s = names.get(noOf.get(r.cardKey))?.social
+    return s ? { ...r, social: s } : r
+  })
+}
+
+/** For getHelpingZone: chip counts and the first 3. Null unless the viewer
+ *  passes the Guide rule. `shownRequestIds`: Backup Pass requests the Zone
+ *  already lists under Open calls. */
+export async function guideHomeBase(supabase: SupabaseDB, content: GameContent, me: string, shownRequestIds: string[] = []) {
+  const view = await guideView(supabase, content, me)
+  if (!view) return null
+  const { counts, total, rows } = view.support
+  const first = pageRows(rows, { limit: HB_FIRST_ROWS, skipBackupIds: new Set(shownRequestIds) })
+  return { counts, total, rows: await withSocials(supabase, content, view.agents, first.rows) }
+}
+
+/** See all / a chip: one page of 30. */
+export async function guideHomeBaseList(supabase: SupabaseDB, content: GameContent, params: any) {
+  const me = String(params?.agentNo || '').trim().toUpperCase()
+  const view = await guideView(supabase, content, me)
+  if (!view) return fail('not_guide')
+  const { counts, total, rows } = view.support
+  const page = pageRows(rows, { filter: String(params?.filter || 'all'), offset: Number(params?.offset) || 0, limit: HB_PAGE })
+  return { success: true, counts, total, filter: page.filter, nextOffset: page.nextOffset, rows: await withSocials(supabase, content, view.agents, page.rows) }
+}
+
+/** One agent's detail: streams left per goal (the same progress the game
+ *  computes for them: districtProgress with Backup Pass + Team Boost
+ *  overlays and leave days, and their team status), only when they show
+ *  their district. Same exclusions as the list. */
 export async function guideHomeBaseAgent(supabase: SupabaseDB, content: GameContent, params: any) {
   const me = String(params?.agentNo || '').trim().toUpperCase()
   const cardKey = String(params?.cardKey || '').trim()
