@@ -127,6 +127,26 @@ export function buildHomeBaseSupport(agents, now = Date.now()) {
   return { counts, total: listed.length, rows }
 }
 
+/** A cached pool entry + the agent's CURRENT settings (read on this
+ *  request) → what a Guide may see. Hidden district: no %, deadline, days,
+ *  team or team-done, whatever the pool holds. Appear offline: the same
+ *  neutral "not playing" as everyone inactive. */
+export function applyCurrentSettings(a, cur, now = Date.now()) {
+  const shared = cur.card_show_district !== false
+  return {
+    no: a.no, cardKey: cur.card_key, codename: cur.codename || 'Agent', shared,
+    pct: shared ? a.pct : null,
+    activatedAt: shared ? a.activatedAt : null,
+    deadlineMs: shared && a.endsAt ? Date.parse(a.endsAt) - now : null,
+    team: shared ? a.team : null,
+    teamDone: shared ? !!a.teamDone : false,
+    active: !cur.appear_offline && a.playing === true,
+    backup: a.backup || null, ask: a.ask || null,
+    // Seats only as their own public team post shows them.
+    teamPost: a.teamPost || null,
+  }
+}
+
 /** One page of rows for a chip. `skipBackupIds`: Backup Pass requests the
  *  Zone already lists under Open calls, so the first view doesn't show the
  *  same request twice (See all and the chips still include them). */

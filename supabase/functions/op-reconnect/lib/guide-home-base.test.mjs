@@ -3,7 +3,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { hbReasons, buildHomeBaseSupport, remainingGoals, pageRows, shownReason, HB_PAGE } from './guide-home-base-rules.js'
+import { hbReasons, buildHomeBaseSupport, remainingGoals, pageRows, shownReason, applyCurrentSettings, HB_PAGE } from './guide-home-base-rules.js'
 
 const NOW = Date.parse('2026-12-14T12:00:00Z')
 const H = 3600_000, D = 24 * H
@@ -115,8 +115,54 @@ test('server: eligible Guides only; leave, retired, blocked, AGENT000 and self l
   assert.match(src, /blockedWith\(supabase, me/)
   assert.match(src, /ADMIN_NO/)
   assert.match(src, /card_show_district === false\) return \{ success: true, hidden: true \}/)
-  assert.match(src, /!p\.appear_offline && activity/)
   assert.doesNotMatch(src, /setInterval|setTimeout/)
   const zone = readFileSync(new URL('./helping-zone.ts', import.meta.url), 'utf8')
   assert.match(zone, /guideHomeBase\(supabase, content, agentNo, live\.map/)
+})
+
+const SRC = (f) => readFileSync(new URL(f, import.meta.url), 'utf8')
+const WRITE = /\.(update|insert|upsert|delete|rpc)\(/
+/** One function's body, from its declaration to the next top-level '}'. */
+function body(src, name) {
+  const i = src.search(new RegExp(`function ${name}\\(`))
+  assert.ok(i >= 0, `${name} not found`)
+  const end = src.indexOf('\n}', i)
+  return src.slice(i, end)
+}
+
+test('opening an agent is strictly read-only: no writes anywhere on the path', () => {
+  const code = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
+  const home = code(SRC('./guide-home-base.ts')), prog = code(SRC('./guide-home-base-progress.ts'))
+  assert.doesNotMatch(home, WRITE)
+  assert.doesNotMatch(prog, WRITE)
+  // None of the game's settling paths are used.
+  for (const s of [home, prog]) assert.doesNotMatch(s, /refreshMission|getMissionStatus|resolveReconnectStatus|getBackupOverlay|refreshBackupRequest|attemptProgress/)
+  // Every helper the read-only path calls is itself write-free.
+  const rm = SRC('./reconnect-missions.ts'), bp = SRC('./backup-pass.ts'), lv = SRC('./leave.ts')
+  for (const n of ['contributionSince', 'contributionTotals', 'currentQuestWaiver', 'findMyCompletedMission', 'findMyMission', 'getTeamBoostOverlay', 'teamContributionExcluding', 'myActivePd', 'inviteActivity']) assert.doesNotMatch(body(rm, n), WRITE, n)
+  for (const n of ['findFrozenGoal', 'ownerRawProgress', 'myActivePd']) assert.doesNotMatch(body(bp, n), WRITE, n)
+  assert.doesNotMatch(body(lv, 'frozenDistrictDates'), WRITE)
+  assert.match(SRC('./guide-home-base.ts'), /readOnlyProgress\(supabase, content, no, pd\)/)
+})
+
+test('cache holds nothing per Guide; every request re-checks rule, blocks, settings, leave, retirement', () => {
+  const src = SRC('./guide-home-base.ts')
+  assert.match(src, /const POOL_KEY = 'guide_hb_pool_v\d+'/)            // one constant key
+  assert.match(src, /async function computePool\(supabase: SupabaseDB, content: GameContent\)/) // no viewer input
+  assert.doesNotMatch(body(src, 'computePool'), /\bme\b|blockedWith|guide_optin/)
+  const view = body(src, 'guideView')
+  for (const re of [/guideEligibilityOf\(supabase, me\)/, /blockedWith\(supabase, me, nos\)/, /card_show_district, appear_offline, rc_agents\(retired_at\)/, /onLeave\(supabase, nos\)/, /applyCurrentSettings/]) assert.match(view, re)
+  // The detail route never reads the cache.
+  assert.doesNotMatch(body(src, 'guideHomeBaseAgent'), /cachedJson|POOL_KEY/)
+})
+
+test('current settings win over the cached pool', () => {
+  const cached = { no: 'AGENT555', pct: 91, activatedAt: iso(NOW - 6 * D), endsAt: iso(NOW + 5 * H), team: { joined: 1, total: 2 }, teamDone: false, playing: true, backup: null, ask: null, teamPost: null }
+  const hidden = applyCurrentSettings(cached, { card_key: 'kx', codename: 'X', card_show_district: false, appear_offline: true }, NOW)
+  assert.equal(hidden.pct, null); assert.equal(hidden.deadlineMs, null); assert.equal(hidden.activatedAt, null)
+  assert.equal(hidden.team, null); assert.equal(hidden.active, false)
+  assert.deepEqual(buildHomeBaseSupport([hidden], NOW).rows, [])
+  const shown = applyCurrentSettings(cached, { card_key: 'kx', codename: 'X', card_show_district: true, appear_offline: false }, NOW)
+  assert.equal(shown.pct, 91); assert.equal(shown.active, true)
+  assert.equal(buildHomeBaseSupport([shown], NOW).rows[0].reasons[0], 'urgent')
 })

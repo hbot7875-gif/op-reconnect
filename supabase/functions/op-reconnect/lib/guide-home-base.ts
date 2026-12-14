@@ -1,15 +1,20 @@
 // HT Guide · Home Base support in the Helping Zone.
 //
-// Who could use help is the same for every Guide, so it is worked out once
-// and kept in rc_cache for 90 s (the "pool": new agents still on Home Base,
-// from the attempt rows, their own card snapshot, open Home Base teams, open
-// Backup Pass requests and their own Bulletin posts; agents on leave,
-// retired, and AGENT000 left out). rc_cache is server-only (RLS, no
-// policies), so agent numbers in it never reach a client.
+// The heavy part is the same for every Guide, so it is worked out once and
+// kept in rc_cache for 90 s (the "pool": new agents still on Home Base, from
+// the attempt rows, their card snapshot, open Home Base teams, open Backup
+// Pass requests and their own Bulletin posts). The pool holds nothing about
+// any viewer: computePool takes no Guide, and the cache key is one constant.
+// rc_cache is server-only (RLS on, no policies), so agent numbers and the
+// raw progress in it never reach a client.
 //
-// Per Guide, each request then costs: the Guide rule (2 reads), the pool
-// (1 cached read), their blocks (1) and usernames for the rows sent (1,
-// cached table). Nothing polls:
+// What can change a Guide's view is applied fresh on EVERY request, never
+// from the cache: the Guide rule, the Guide's own blocks, each agent's
+// current "show my district" and "appear offline" settings, leave and
+// retirement. An agent who hides their district is blanked here before the
+// rules run, whatever the pool says. Per request: Guide rule (2), pool (1),
+// blocks (1), current settings + retirement (1), leave (1), usernames for
+// the rows sent (1). Nothing polls:
 //   guideHomeBase       rides on getHelpingZone: chip counts + the first 3
 //   guideHomeBaseList   See all / a chip: 30 rows at a time
 //   guideHomeBaseAgent  one agent's streams left, when a Guide opens them
@@ -24,14 +29,15 @@ import { inviteActivity } from './reconnect-missions.ts'
 import { snapshotPercent } from './friends-rules.js'
 import { cachedJson } from './cache.ts'
 import { HOME_BASE, blockedWith, guideEligibilityOf } from './guide.ts'
-import { attemptProgress, reconnectInfo } from './district-lapse-store.ts'
+import { reconnectInfo } from './district-lapse-store.ts'
+import { readOnlyProgress } from './guide-home-base-progress.ts'
 import { buildLapseSummary } from './district-lapse.js'
-import { buildHomeBaseSupport, pageRows, remainingGoals, HB_FIRST_ROWS, HB_PAGE } from './guide-home-base-rules.js'
+import { applyCurrentSettings, buildHomeBaseSupport, pageRows, remainingGoals, HB_FIRST_ROWS, HB_PAGE } from './guide-home-base-rules.js'
 
 const SAFE_NO = /^[A-Za-z0-9_-]{1,40}$/
 const fail = (error: string) => ({ success: false, error })
 const ADMIN_NO = 'AGENT000'
-const POOL_KEY = 'guide_hb_pool_v1'
+const POOL_KEY = 'guide_hb_pool_v2'
 const POOL_MS = 90_000
 
 /** Agents on leave right now, of these. */
@@ -64,8 +70,9 @@ async function homeBaseTeams(supabase: SupabaseDB, nos: string[]) {
   return { done, teams }
 }
 
-/** Everyone who might show, the same for every Guide. Private fields are
- *  blanked here already for agents who hide their district. */
+/** Everyone who might show, the same for every Guide (no viewer input).
+ *  Keeps the raw district fields; guideView decides per request, from the
+ *  agent's current settings, what a Guide may see. */
 async function computePool(supabase: SupabaseDB, content: GameContent) {
   const { data: pds } = await supabase.from('rc_player_districts')
     .select('agent_no, activated_at, deadline_extended, deadline_extension_hours')
@@ -75,7 +82,7 @@ async function computePool(supabase: SupabaseDB, content: GameContent) {
   const nos = all.map((r) => r.agent_no)
   const nowIso = new Date().toISOString()
   const [players, retired, leave, teams, backups, posts, activity] = await Promise.all([
-    supabase.from('rc_players').select('agent_no, card_key, codename, card_live, card_show_district, appear_offline').in('agent_no', nos),
+    supabase.from('rc_players').select('agent_no, card_key, card_live').in('agent_no', nos),
     supabase.from('rc_agents').select('agent_no').in('agent_no', nos).not('retired_at', 'is', null),
     onLeave(supabase, nos),
     homeBaseTeams(supabase, nos),
@@ -99,23 +106,18 @@ async function computePool(supabase: SupabaseDB, content: GameContent) {
   const days = restorationDays(content)
   return all.filter((r) => !gone.has(r.agent_no) && byNo.get(r.agent_no)?.card_key).map((r) => {
     const p = byNo.get(r.agent_no)
-    const shared = p.card_show_district !== false
     const team = teams.teams.get(r.agent_no) || null
     const b = backupOf.get(r.agent_no)
     const ask = askOf.get(r.agent_no)
     const tp = teamPostOf.get(r.agent_no)
     return {
       no: r.agent_no,
-      cardKey: p.card_key, codename: p.codename || 'Agent',
-      shared,
-      pct: shared ? snapshotPercent(p.card_live, HOME_BASE) : null,
-      activatedAt: shared ? r.activated_at : null,
-      endsAt: shared ? districtDeadline(r.activated_at, days, districtDeadlineExtraDays(r)).expiresAt : null,
-      team: shared ? team : null,
-      teamDone: shared ? teams.done.has(r.agent_no) : false,
-      // "Still playing" orders the list but is never shown; agents who
-      // appear offline get the same neutral value as everyone inactive.
-      active: !p.appear_offline && activity?.get(r.agent_no)?.active === true,
+      pct: snapshotPercent(p.card_live, HOME_BASE),
+      activatedAt: r.activated_at,
+      endsAt: districtDeadline(r.activated_at, days, districtDeadlineExtraDays(r)).expiresAt,
+      team,
+      teamDone: teams.done.has(r.agent_no),
+      playing: activity?.get(r.agent_no)?.active === true,
       backup: b ? { requestId: b.id, from: b.original_target, to: b.boosted_target, expiresAt: b.expires_at } : null,
       ask: ask ? { postId: ask.id, topic: ask.topic, body: String(ask.body || '').slice(0, 140), replies: ask.reply_count, createdAt: ask.created_at } : null,
       teamPost: tp ? { postId: tp.id, createdAt: tp.created_at, seats: team && tp.mission_id === team.id ? { joined: team.joined, total: team.total } : null } : null,
@@ -123,7 +125,8 @@ async function computePool(supabase: SupabaseDB, content: GameContent) {
   })
 }
 
-/** The Guide's view: eligibility, the shared pool, minus self and blocks. */
+/** The Guide's view, checked fresh on every request: the Guide rule, their
+ *  blocks, and each agent's current settings, leave and retirement. */
 async function guideView(supabase: SupabaseDB, content: GameContent, me: string) {
   if (!me || !SAFE_NO.test(me)) return null
   const [eligibility, pool] = await Promise.all([
@@ -131,12 +134,21 @@ async function guideView(supabase: SupabaseDB, content: GameContent, me: string)
     cachedJson(supabase, POOL_KEY, POOL_MS, () => computePool(supabase, content)),
   ])
   if (!eligibility.ok) return null
-  const others = ((pool || []) as any[]).filter((a) => a.no !== me)
-  const blocked = others.length ? await blockedWith(supabase, me, others.map((a) => a.no)) : new Set<string>()
+  const others = ((pool || []) as any[]).filter((a) => a.no !== me && a.no !== ADMIN_NO)
+  if (!others.length) return { agents: [], support: buildHomeBaseSupport([]) }
+  const nos = others.map((a) => a.no)
+  const [blocked, current, leave] = await Promise.all([
+    blockedWith(supabase, me, nos),
+    supabase.from('rc_players').select('agent_no, card_key, codename, card_show_district, appear_offline, rc_agents(retired_at)').in('agent_no', nos),
+    onLeave(supabase, nos),
+  ])
+  if (current.error) throw new Error(`guide view settings: ${current.error.message}`)
+  const curOf = new Map<string, any>(((current.data || []) as any[]).map((p) => [p.agent_no, p]))
   const now = Date.now()
-  const agents = others.filter((a) => !blocked.has(a.no)).map((a) => ({
-    ...a, deadlineMs: a.endsAt ? Date.parse(a.endsAt) - now : null,
-  }))
+  const agents = others.filter((a) => {
+    const c = curOf.get(a.no)
+    return c?.card_key && !c.rc_agents?.retired_at && !blocked.has(a.no) && !leave.has(a.no)
+  }).map((a) => applyCurrentSettings(a, curOf.get(a.no), now))
   return { agents, support: buildHomeBaseSupport(agents, now) }
 }
 
@@ -165,17 +177,20 @@ export async function guideHomeBase(supabase: SupabaseDB, content: GameContent, 
 /** See all / a chip: one page of 30. */
 export async function guideHomeBaseList(supabase: SupabaseDB, content: GameContent, params: any) {
   const me = String(params?.agentNo || '').trim().toUpperCase()
-  const view = await guideView(supabase, content, me)
+  // Fails closed: if the current settings can't be read, show nothing.
+  const view = await guideView(supabase, content, me).catch((e) => { console.error('guideHomeBaseList failed:', e instanceof Error ? e.message : e); return undefined })
+  if (view === undefined) return fail('unavailable')
   if (!view) return fail('not_guide')
   const { counts, total, rows } = view.support
   const page = pageRows(rows, { filter: String(params?.filter || 'all'), offset: Number(params?.offset) || 0, limit: HB_PAGE })
   return { success: true, counts, total, filter: page.filter, nextOffset: page.nextOffset, rows: await withSocials(supabase, content, view.agents, page.rows) }
 }
 
-/** One agent's detail: streams left per goal (the same progress the game
- *  computes for them: districtProgress with Backup Pass + Team Boost
- *  overlays and leave days, and their team status), only when they show
- *  their district. Same exclusions as the list. */
+/** One agent's detail: streams left per goal, only when they show their
+ *  district. Strictly read-only (guide-home-base-progress.ts): the same
+ *  numbers the game computes for them, without the settling writes the
+ *  game's own path makes. Never cached: eligibility, settings, leave,
+ *  retirement and blocks are read on this request. */
 export async function guideHomeBaseAgent(supabase: SupabaseDB, content: GameContent, params: any) {
   const me = String(params?.agentNo || '').trim().toUpperCase()
   const cardKey = String(params?.cardKey || '').trim()
@@ -192,7 +207,7 @@ export async function guideHomeBaseAgent(supabase: SupabaseDB, content: GameCont
   ])
   if (!pd || agent?.retired_at || leave.has(no) || blocked.has(no)) return fail('not_found')
   if (p.card_show_district === false) return { success: true, hidden: true }
-  const { progress, reconnect } = await attemptProgress(supabase, content, no, pd)
+  const { progress, reconnect } = await readOnlyProgress(supabase, content, no, pd)
   const summary = buildLapseSummary(progress, reconnect, reconnectInfo(content, pd))
   const deadline = districtDeadline(pd.activated_at, restorationDays(content), districtDeadlineExtraDays(pd))
   return { success: true, hidden: false, percent: summary.percent, endsAt: deadline.expired ? null : deadline.expiresAt, goals: remainingGoals(summary) }
