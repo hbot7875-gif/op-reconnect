@@ -210,6 +210,13 @@ begin
     if public.rc_guide_help_blocked(h.newcomer, h.guide) or not exists (select 1 from public.rc_agents where agent_no = h.guide and retired_at is null) then
       return jsonb_build_object('ok', false, 'error', 'not_available');
     end if;
+    -- The Guide switched Happy to help off since offering: the offer is over.
+    if not exists (select 1 from public.rc_players where agent_no = h.guide and guide_optin is true) then
+      update public.rc_guide_help set status = 'ended', closed_at = now() where id = p_id;
+      perform public.rc_guide_signal_refresh(h.newcomer);
+      perform public.rc_guide_signal_refresh(h.guide);
+      return jsonb_build_object('ok', false, 'error', 'not_available');
+    end if;
     update public.rc_guide_help set status = 'active', accepted_at = now(), n_read_at = now(), expires_at = now() + interval '3 days' where id = p_id;
   elsif g and p_op = 'extend' and h.status = 'outside' and not h.extended then
     update public.rc_guide_help set extended = true, expires_at = h.expires_at + interval '24 hours' where id = p_id;
