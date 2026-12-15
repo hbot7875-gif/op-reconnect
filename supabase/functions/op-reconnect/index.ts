@@ -78,7 +78,7 @@ import { getVmaStatus, logVmaVote, adminListVmaPending, adminReviewVmaVote } fro
 import { getBackupStatus, listOpenBackupRequests, openBackupRequest, joinBackupRequest, leaveBackupHelper, closeMyBackupRequest } from './lib/backup-pass.ts'
 import { getHelpingZone } from './lib/helping-zone.ts'
 import { guideHomeBaseAgent, guideHomeBaseList } from './lib/guide-home-base.ts'
-import { guideHelpStart, guideHelpRequest, guideHelpAct, guideHelpChat, guideHelpSend, guideHelpReport } from './lib/guide-help.ts'
+import { guideHelpStart, guideHelpRequest, guideHelpAct, guideHelpChat, guideHelpSend, guideHelpPass, guideHelpReport } from './lib/guide-help.ts'
 import { getChestStatus, openChest } from './lib/supply-chest.ts'
 import { getCommunityChestStatus, openCommunityChest } from './lib/vma-community-chest.ts'
 import { createShareSnapshot, getPublicShareSnapshot, shareImageResponse, attachShareImage, getBadgeShareStory } from './lib/share-snapshots.ts'
@@ -505,6 +505,7 @@ const ROUTES: Record<string, Route> = {
   guideHelpAct: { auth: 'agent', handler: (sb, p) => guideHelpAct(sb, p) },
   guideHelpChat: { auth: 'agent', handler: (sb, p) => guideHelpChat(sb, p) },
   guideHelpSend: { auth: 'agent', handler: (sb, p) => guideHelpSend(sb, p) },
+  guideHelpPass: { auth: 'agent', handler: (sb, p) => guideHelpPass(sb, p) },
   guideHelpReport: { auth: 'agent', handler: (sb, p) => guideHelpReport(sb, p) },
   listOpenBackupRequests: { auth: 'agent', handler: async (sb, p) => listOpenBackupRequests(sb, await loadContent(sb), p) },
   openBackupRequest: { auth: 'agent', handler: async (sb, p) => openBackupRequest(sb, await loadContent(sb), p) },

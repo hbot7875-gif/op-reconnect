@@ -31,7 +31,7 @@ import { openBackupPassFlow, markBackupHelpSeen, openAskFriends } from './backup
 import { homeBaseBlock, myAgentsBlock } from './guide-home-base.js'
 import { homeBaseHelpCard, openHelpChat } from './guide-help.js'
 
-const JOIN_ERRORS = {
+export const JOIN_ERRORS = {
   not_found: 'That request is no longer available.',
   not_open: 'Someone else got there first.',
   expired: 'That request just expired.',

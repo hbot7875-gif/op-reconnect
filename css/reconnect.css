@@ -10399,6 +10399,21 @@ button.gh-av { width: 44px; height: 44px; cursor: pointer; }
 .gh-form { display: flex; gap: 8px; align-items: flex-end; } .gh-form textarea { flex: 1; min-height: 46px; max-height: 120px; field-sizing: content; }
 .gh-form .btn { flex: none; width: auto; min-height: 46px; padding: 0 16px; margin: 0; }
 .gh-closed { margin: 12px 0; font-size: 12.5px; color: var(--muted); text-align: center; }
+/* Backup Pass in the chat */
+.gh-chips button { white-space: nowrap; } .gh-chips button[hidden], .gh-helpnow[hidden] { display: none; }
+.gh-chips .is-pass { border-color: rgba(245,200,107,.45); color: var(--gold); }
+.gh-chips:has(.is-pass:not([hidden])) { flex-wrap: nowrap; gap: 6px; } .gh-chips:has(.is-pass:not([hidden])) button { padding: 0 10px; font-size: 12px; gap: 5px; } .gh-chips:has(.is-pass:not([hidden])) button:not(.is-pass) .rl-i { display: none; }
+@media (max-width: 420px) { .gh-chips [data-pass="tip"] .rl-i { display: none; } } @media (max-width: 375px) { .gh-chips .is-pass .rl-i { display: none; } }
+@media (max-width: 345px) { .gh-chips:has(.is-pass:not([hidden])) button { padding: 0 6px; font-size: 11px; } .gh-chips:has(.is-pass:not([hidden])) { gap: 4px; } }
+.gh-chat.is-asking .gh-chips, .gh-chat.is-asking .gh-form, .gh-chat.is-asking .gh-helpnow { display: none; } .gh-chat.is-asking .gh-list { max-height: min(32vh, 300px); }
+.gh-pass, .gh-helpnow { display: flex; gap: 10px; padding: 11px 13px; border: 1px solid rgba(245,200,107,.38); border-radius: 15px; background: #1d1a31; color: var(--muted); font: 400 12.5px/1.45 var(--body); overflow-wrap: anywhere; }
+.gh-helpnow { align-items: center; margin: 0 0 9px; padding: 8px 8px 8px 12px; } .gh-chat:has(.gh-helpnow:not([hidden])) .gh-list { max-height: min(34vh, 340px); }
+.gh-pass > div, .gh-helpnow > div { flex: 1; min-width: 0; } .gh-pass b, .gh-helpnow b { display: block; margin-bottom: 2px; color: #fff; font-size: 13px; }
+.gh-passico { flex: none; color: var(--gold); } .gh-passico .rl-i, .gh-pass em .rl-i { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.gh-pass .btn { display: block; width: auto; min-height: 44px; margin: 9px 0 0; padding: 0 15px; font-size: 12.5px; } .gh-helpnow .btn { flex: none; width: auto; min-height: 44px; margin: 0; padding: 0 16px; font-size: 12.5px; }
+.gh-pass em { display: flex; align-items: center; gap: 6px; margin-top: 8px; color: #8fe0d2; font-style: normal; font-weight: 600; } .gh-pass em .rl-i { width: 15px; height: 15px; }
+.gh-passask { padding: 12px 14px 14px; } .gh-menu .gh-passask p, .gh-passask p { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--muted); } .gh-passask p b { display: block; margin-bottom: 2px; font-size: 13.5px; color: #fff; }
+.gh-passask .bj-two { margin-top: 11px; } .gh-passask .bj-two button { min-height: 44px; border: 1px solid var(--line); border-radius: 12px; text-align: center; padding: 0 12px; } .gh-passask .bj-two .btn-primary { border-color: transparent; background: var(--purple); color: #fff; }
 .invite-actions.is-stack { display: grid; }
 .help-gcs { margin: 9px 2px 0; font-size: 12.5px; color: var(--muted); } .help-gcs a { display: inline-block; padding: 6px 0; color: var(--purple-lt); font-weight: 600; }
 

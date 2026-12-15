@@ -92,3 +92,18 @@ test('the Guide symbol follows the switch on every public surface', () => {
   assert.match(guide, /eq\('guide_optin', true\)/)
   assert.match(guide, /dropLeaderboardCache\(supabase\)/)
 })
+
+test('gifting a pass: only through its own action, and every refusal has plain words', () => {
+  for (const k of ['pass-gift', 'pass-tip']) assert.equal(isKitId(k), false)
+  const sql = SRC('../../../migrations/20261223120000_rc_guide_pass_gift.sql')
+  const codes = [...sql.matchAll(/then '([a-z_]+)'/g), ...sql.matchAll(/'error', '([a-z_]+)'/g)].map((m) => m[1]).filter((c) => !['resolved', 'expired', 'trackGoals', 'g'].includes(c))
+  assert.ok(codes.includes('gifted_today') && codes.includes('closed'))
+  for (const c of codes) assert.ok(HELP_ERRORS[c], c)
+  assert.equal(changesState('guideHelpPass'), true)
+})
+
+test('a chat refresh sends back what it knows, so the pass is not worked out again', () => {
+  const ui = SRC('../../../../js/guide-help.js')
+  assert.match(ui, /after: last, pr: c\.pr/)
+  assert.equal((ui.match(/setTimeout\(check/g) || []).length, 1)
+})

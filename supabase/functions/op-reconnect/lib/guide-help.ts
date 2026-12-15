@@ -80,12 +80,15 @@ export async function guideHelpAct(supabase: SupabaseDB, params: any) {
   return run(supabase, me, 'rc_guide_help_act', { p_me: me, p_id: id, p_op: op })
 }
 
-/** The chat: last 50 messages, or only those after `after`. */
+/** The chat: last 50 messages, or only those after `after`. Opening it also
+ *  works out the Backup Pass part; a refresh sends back the `pr` it has, and
+ *  the pass part comes again only when that changed (in SQL, one read). */
 export async function guideHelpChat(supabase: SupabaseDB, params: any) {
   const me = agentOf(params)
   const id = idOf(params)
   if (!me || !id) return fail('bad_request')
-  const { data, error } = await supabase.rpc('rc_guide_help_chat', { p_me: me, p_id: id, p_after: Math.max(0, Math.floor(Number(params?.after) || 0)) })
+  const { data, error } = await supabase.rpc('rc_guide_help_chat', { p_me: me, p_id: id, p_after: Math.max(0, Math.floor(Number(params?.after) || 0)),
+    p_pass: params?.after === undefined || params?.pr !== undefined, p_known: params?.pr ? String(params.pr).slice(0, 60) : null })
   if (error) { console.error('guideHelpChat failed:', error.message); return fail('unavailable') }
   if (!data?.ok) return fail(data?.error || 'unavailable')
   const { ok: _ok, ...chat } = data
@@ -109,6 +112,18 @@ export async function guideHelpSend(supabase: SupabaseDB, params: any) {
   return data?.ok ? { success: true, id: data.id, text: body, kit } : fail(data?.error || 'unavailable')
 }
 
+/** Gift one Backup Pass to the agent this Guide is helping, or suggest they
+ *  open the one they have. Every rule is checked in the locked SQL function. */
+export async function guideHelpPass(supabase: SupabaseDB, params: any) {
+  const me = agentOf(params)
+  const id = idOf(params)
+  const op = String(params?.op || '')
+  if (!me || !id || (op !== 'gift' && op !== 'tip')) return fail('bad_request')
+  const { data, error } = await supabase.rpc('rc_guide_help_pass', { p_me: me, p_id: id, p_op: op })
+  if (error) { console.error('guideHelpPass failed:', error.message); return fail('unavailable') }
+  return data?.ok ? { success: true, id: data.id, kit: `pass-${op}`, ...(data.item ? { item: data.item } : {}) } : fail(data?.error || 'unavailable')
+}
+
 /** Report a chat: one Help Desk ticket from the reporter (the admin already
  *  works that inbox), with the last messages as they both saw them. */
 export async function guideHelpReport(supabase: SupabaseDB, params: any) {
@@ -125,7 +140,7 @@ export async function guideHelpReport(supabase: SupabaseDB, params: any) {
   if (!mine?.length) return fail('already_reported')
   const other = chat.other?.codename || 'Agent'
   const head = `HT Guide chat report: ${(REPORT_REASONS as any)[reason]}. Chat with ${other} (${chat.role === 'n' ? 'the Guide' : 'the new agent'}).`
-  const lines = (chat.messages || []).map((m: any) => `${m.s === chat.role ? 'Me' : other}: ${m.b || '[shared a guide]'}`)
+  const lines = (chat.messages || []).map((m: any) => `${m.s === chat.role ? 'Me' : other}: ${m.b || (m.k === 'pass-gift' ? '[gifted a Backup Pass]' : m.k === 'pass-tip' ? '[suggested opening a Backup Pass]' : '[shared a guide]')}`)
   let text = ''
   for (const l of lines.reverse()) { if (head.length + text.length + l.length + 3 > 990) break; text = `\n${l}${text}` }
   const { error } = await supabase.from('rc_help_requests')

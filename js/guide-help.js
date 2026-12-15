@@ -49,7 +49,7 @@ export function helpBellItems(state) {
 }
 export const helpBellCount = (state) => { const b = helpBellItems(state); return (b.offer ? 1 : 0) + b.chats.length }
 
-export const chatLine = (m) => (m.n ? `${m.n} new message${m.n === 1 ? '' : 's'}` : m.r === 'g' ? 'You can chat now.' : 'Here to help you with Home Base.')
+export const chatLine = (m) => (m.g ? 'Gifted you a Backup Pass 💜' : m.n ? `${m.n} new message${m.n === 1 ? '' : 's'}` : m.r === 'g' ? 'You can chat now.' : 'Here to help you with Home Base.')
 
 /** Bell blocks: the offer with Accept / Not now, and one line per chat. */
 export function helpBellBlocks(state) {
@@ -173,7 +173,32 @@ export function homeBaseHelpCard(state, { onlyChat = false } = {}) {
 
 /* ── the chat ──────────────────────────────────────────────────────────── */
 
-function kitHtml(kit) {
+/** A gifted pass, or a Guide's suggestion to open one. The button is only
+ *  for the agent whose pass it is, and only on the newest of these. */
+function passCardHtml(kind, role, name) {
+  const gift = kind === 'gift'
+  const mine = role === 'n'
+  const head = gift ? (mine ? `${esc(name)} gifted you a Backup Pass 💜` : 'You gifted a Backup Pass') : (mine ? 'You have a Backup Pass' : 'You suggested opening a pass')
+  const text = !mine ? (gift ? 'It’s in their Pack. Only they can open it.' : 'Only they can open it.')
+    : gift ? 'Pick one goal, and another agent’s streams count towards it too.' : 'Open it on one goal, and another agent’s streams count towards it too.'
+  return `<div class="gh-pass"><span class="gh-passico">${rcIcon('ticket')}</span><div><b>${head}</b>${text}${mine ? '<span data-passfoot></span>' : ''}</div></div>`
+}
+function passFootHtml(pass) {
+  if (pass?.s === 'ready') return '<button type="button" class="btn btn-primary btn-sm" data-openpass>Open Backup Pass</button>'
+  return pass?.s === 'open' ? `<em>${rcIcon('check')}Open · waiting for a helper</em>` : pass?.s === 'joined' ? `<em>${rcIcon('check')}Open · someone is helping</em>` : ''
+}
+const PASS_CHIP = { gift: 'Gift a Backup Pass', tip: 'Suggest opening a pass' }
+export function passAskHtml(pass, name) {
+  if (pass.s === 'gift' && pass.later) return '<p><b>You’ve gifted a pass today</b>You can gift another one tomorrow.</p>'
+  const gift = pass.s === 'gift'
+  return `${gift
+    ? `<p><b>Gift 1 Backup Pass to ${esc(name)}?</b>They choose a goal and open it themselves. You have ${Number(pass.mine) || 1}, so you’ll have ${Math.max(0, Number(pass.mine) - 1) || 0} left. You can’t take it back.</p>`
+    : `<p><b>${esc(name)} already has a Backup Pass</b>Send a reminder with a button to open it?</p>`}
+    <div class="bj-two"><button type="button" class="btn btn-ghost" data-no>Not now</button><button type="button" class="btn btn-primary" data-do>${gift ? 'Gift pass' : 'Send'}</button></div>`
+}
+
+function kitHtml(kit, role, name) {
+  if (kit === 'pass-gift' || kit === 'pass-tip') return passCardHtml(kit.slice(5), role, name)
   const [kind, id] = String(kit || '').split('-')
   if (kind === 'guide') {
     const g = guideById(id)
@@ -182,7 +207,7 @@ function kitHtml(kit) {
   const q = kind === 'qa' ? BEGINNER_QA.find((x) => x.id === id) : null
   return q ? `<div class="gh-qa"><b>${esc(q.q)}</b>${esc(q.a)}</div>` : '<div class="gh-qa">A guide that isn’t available any more.</div>'
 }
-export const messageHtml = (m, role) => `<li class="gh-msg${m.s === role ? ' is-me' : ''}" data-m="${Number(m.i) || 0}">${m.k ? kitHtml(m.k) : `<p>${esc(m.b)}</p>`}</li>`
+export const messageHtml = (m, role, name = '') => `<li class="gh-msg${m.s === role ? ' is-me' : ''}" data-m="${Number(m.i) || 0}">${m.k ? kitHtml(m.k, role, name) : `<p>${esc(m.b)}</p>`}</li>`
 
 const END_TEXT = { resolved: 'Help resolved', ended: 'Conversation ended', expired: 'Closed after a few quiet days' }
 export function chatSheetHtml(c) {
@@ -197,9 +222,9 @@ export function chatSheetHtml(c) {
       <button type="button" class="is-danger" data-report>Report</button><button type="button" class="is-danger" data-block>Block</button></div>
     ${c.topic ? `<p class="gh-topic">${esc(HELP_TOPIC_SHORT[c.topic])}${c.note ? ` · “${esc(c.note)}”` : ''}</p>` : ''}
     ${c.live && c.restored ? `<p class="gh-topic is-done">Home Base is restored 💜 This chat stays open ${esc(timeLeft(c.expiresAt) || 'a little')} more.</p>` : ''}
-    <ul class="gh-list" aria-live="polite">${c.messages.map((m) => messageHtml(m, c.role)).join('')}</ul>
+    <ul class="gh-list" aria-live="polite">${c.messages.map((m) => messageHtml(m, c.role, c.other?.codename || 'Your Guide')).join('')}</ul>
     <p class="gh-empty"${c.messages.length ? ' hidden' : ''}>${guide ? 'Say hi and ask how Home Base is going.' : 'Say hi and tell them where you’re stuck.'}</p>
-    ${c.live ? `${guide ? `<div class="gh-chips"><button type="button" data-share="guide">${rcIcon('book')}Share a guide</button><button type="button" data-share="qa">${rcIcon('chat')}Quick answers</button></div><div class="gh-pick" hidden></div>` : ''}
+    ${c.live ? `${guide ? `<div class="gh-helpnow" hidden></div><div class="gh-chips"><button type="button" data-share="guide">${rcIcon('book')}Guides</button><button type="button" data-share="qa">${rcIcon('chat')}Answers</button><button type="button" class="is-pass" data-pass hidden></button></div><div class="gh-pick" hidden></div>` : ''}
       <form class="gh-form"><textarea rows="1" maxlength="${HELP_TEXT_MAX}" placeholder="Write a message…" aria-label="Write a message"></textarea><button type="submit" class="btn btn-primary">Send</button></form>
       <p class="gh-err" role="alert" hidden></p>`
     : `<p class="gh-closed">This chat is closed. You can read it for ${keepDays} more day${keepDays === 1 ? '' : 's'}, then it’s deleted.</p>`}`
@@ -242,16 +267,81 @@ function mountChat(c, back) {
       // it still has to come with the next check.
       if (!mine && m.i > last) last = m.i
       if (list.querySelector(`[data-m="${m.i}"]`)) continue
-      const html = messageHtml(m, c.role)
+      const html = messageHtml(m, c.role, c.other?.codename || 'Your Guide')
       const after = [...list.children].find((x) => Number(x.dataset.m) > m.i)
       if (after) after.insertAdjacentHTML('beforebegin', html)
       else list.insertAdjacentHTML('beforeend', html)
       fresh++
     }
-    if (fresh) { $('.gh-empty').hidden = true; wireKits(); list.scrollTop = list.scrollHeight }
+    if (fresh) { $('.gh-empty').hidden = true; wireKits(); paintPass(); list.scrollTop = list.scrollHeight }
     return fresh
   }
   const stop = () => { clearTimeout(timer); timer = null }
+
+  // Backup Pass: everything here comes with the chat read itself. A refresh
+  // sends back `c.pr` and gets `pass` again only when that changed.
+  const name = c.other?.codename || 'Agent'
+  const closeAsk = () => { const p = $('.gh-pick'); if (p?.dataset.kind === 'pass') p.hidden = true; sheet.classList.remove('is-asking') }
+  const paintPass = () => {
+    const feet = [...list.querySelectorAll('[data-passfoot]')]
+    feet.forEach((f, i) => { f.innerHTML = c.live && i === feet.length - 1 ? passFootHtml(c.pass) : '' })
+    const open = list.querySelector('[data-openpass]')
+    if (open) open.onclick = () => { gone(); import('./backup-pass.js').then((m) => m.openBackupPassFlow({ id: c.pass.item, itemId: 'backup-pass' })) }
+    const chip = $('[data-pass]')
+    if (!chip) return
+    const label = PASS_CHIP[c.pass?.s]
+    chip.hidden = !label; chip.dataset.pass = label ? c.pass.s : ''
+    chip.innerHTML = label ? `${rcIcon('ticket')}${label}` : ''
+    const now = $('.gh-helpnow')
+    const help = c.pass?.s === 'help' ? c.pass : null
+    now.hidden = !help
+    now.innerHTML = help ? `<span class="gh-passico">${rcIcon('ticket')}</span><div><b>${esc(name)}’s pass is open</b>${help.goal ? `Goal: ${esc(help.goal)}` : 'Your streams count for both of you.'}</div><button type="button" class="btn btn-primary btn-sm">Help</button>` : ''
+    if (help) now.querySelector('button').onclick = (e) => joinPass(help, e.currentTarget)
+  }
+  const setPass = (res) => {
+    if (res.pr) c.pr = res.pr
+    if ('pass' in res) { c.pass = res.pass; closeAsk(); paintPass(); if (c.pass?.s === 'help') list.scrollTop = list.scrollHeight }
+  }
+  // The same Help as the Helping Zone's.
+  async function joinPass(help, btn) {
+    btn.disabled = true
+    const res = await api('joinBackupRequest', { requestId: help.requestId })
+    if (!sheet.isConnected) return
+    if (!res?.success) {
+      const { JOIN_ERRORS } = await import('./helping-zone.js')
+      btn.disabled = false
+      say(JOIN_ERRORS[res?.error] || 'Couldn’t join that one.')
+      return
+    }
+    say('')
+    c.pass = null
+    paintPass()
+    toast(`You’re backing up ${name}.`)
+  }
+  async function sendPass(btn) {
+    const op = c.pass.s
+    btn.disabled = true
+    const res = await api('guideHelpPass', { id: c.id, op })
+    if (res?.success && res.item) {
+      // It left this Guide's Pack: say so now, not at the next load.
+      const s = getState()
+      if (s?.items) setState({ ...s, items: s.items.filter((x) => x.id !== res.item) })
+    }
+    if (!sheet.isConnected) return
+    if (!res) { btn.disabled = false; say('That didn’t send. Check your connection.'); return }
+    closeAsk()
+    c.pass = null
+    paintPass()
+    if (!res.success) {
+      say(helpError(res.error))
+      c.pr = '' // something changed: the next refresh brings the new answer
+      return
+    }
+    say('')
+    add([{ i: res.id, s: 'g', k: res.kit }], { mine: true })
+    lastNews = Date.now()
+    plan()
+  }
   const gone = () => { stop(); document.removeEventListener('visibilitychange', onVis) }
   // One timer at a time, only while this sheet is on screen and the tab visible.
   const plan = () => {
@@ -265,10 +355,11 @@ function mountChat(c, back) {
     if (busy) return
     if (!sheet.isConnected || document.hidden) { plan(); return }
     busy = true
-    const res = await api('guideHelpChat', { id: c.id, after: last })
+    const res = await api('guideHelpChat', { id: c.id, after: last, pr: c.pr })
     busy = false
     if (!sheet.isConnected) { gone(); return }
     if (res?.success) {
+      setPass(res)
       if (add(res.messages)) { lastNews = Date.now(); readAt.set(c.id, Date.now() + 5_000) }
       // Closed or restored meanwhile: redraw, unless they're mid-message.
       if ((!res.live || res.restored !== c.restored) && !$('.gh-form textarea')?.value) { reopen(); return }
@@ -352,9 +443,26 @@ function mountChat(c, back) {
       const items = b.dataset.share === 'guide' ? GUIDES.map((g) => [`guide-${g.id}`, g.title]) : BEGINNER_QA.map((q) => [`qa-${q.id}`, q.q])
       const same = !pick.hidden && pick.dataset.kind === b.dataset.share
       pick.hidden = same
+      sheet.classList.remove('is-asking')
       pick.dataset.kind = b.dataset.share
       pick.innerHTML = items.map(([k, t]) => `<button type="button" data-kit="${k}">${esc(t)}</button>`).join('')
       for (const x of pick.querySelectorAll('[data-kit]')) x.onclick = () => { pick.hidden = true; send({ kit: x.dataset.kit }, () => {}) }
+    }
+  }
+  if ($('[data-pass]')) {
+    $('[data-pass]').onclick = () => {
+      if (!PASS_CHIP[c.pass?.s]) return
+      if (!pick.hidden && pick.dataset.kind === 'pass') { closeAsk(); return }
+      say('')
+      pick.hidden = false
+      pick.dataset.kind = 'pass'
+      pick.innerHTML = `<div class="gh-passask">${passAskHtml(c.pass, name)}</div>`
+      const go = pick.querySelector('[data-do]')
+      if (!go) return
+      // The question takes the message bar's place until it's answered.
+      sheet.classList.add('is-asking')
+      pick.querySelector('[data-no]').onclick = closeAsk
+      go.onclick = () => sendPass(go)
     }
   }
   if (back) {
@@ -365,6 +473,7 @@ function mountChat(c, back) {
   }
   showOverlay(sheet)
   wireKits()
+  paintPass()
   list.scrollTop = list.scrollHeight
   document.addEventListener('visibilitychange', onVis)
   plan()
