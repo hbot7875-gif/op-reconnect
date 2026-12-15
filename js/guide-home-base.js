@@ -18,7 +18,7 @@ import { GUIDE_INTRO, HELP_MAX_AGENTS, HELP_TOPIC_SHORT, helpError } from '../su
 import { ASK_TOPICS } from '../supabase/functions/op-reconnect/lib/bulletin-rules.js'
 import { HB_FILTERS, shownReason } from '../supabase/functions/op-reconnect/lib/guide-home-base-rules.js'
 
-const FILTER_LABEL = { all: 'Most urgent', soon: 'Ending soon', team: 'Need a teammate', almost: 'Almost there', stuck: 'Stuck', asked: 'Asked for help' }
+const FILTER_LABEL = { all: 'Most urgent', assigned: 'Assigned', soon: 'Ending soon', team: 'Need a teammate', almost: 'Almost there', stuck: 'Stuck', asked: 'Asked for help' }
 const QUALIFYING = 'Only qualifying help counts toward your Guide stars: a Backup Pass you complete for them, streaming together in their Home Base team, or a reply they mark helpful — and only if they restore Home Base within 14 days.'
 /** The credit rule, folded behind a small link. */
 const creditsEl = () => el('details', 'hb-credits', `<summary>How Guide credits work</summary><p>${esc(QUALIFYING)}</p>`)
@@ -50,9 +50,9 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
 
 /** Where my own help stands. */
 function statusHtml(status, expiresAt, now = Date.now()) {
-  if (status === 'offered') return `<span class="hb-t-gold">Waiting for response</span>${left(expiresAt, now) ? ` · ends in ${esc(left(expiresAt, now))}` : ''}`
+  if (status === 'offered') return `<span class="hb-t-peach">Offer sent</span>${left(expiresAt, now) ? ` · ends in ${esc(left(expiresAt, now))}` : ''}`
   if (status === 'outside') return `<span class="hb-t-teal">Helping outside HT</span>${left(expiresAt, now) ? ` · ${esc(left(expiresAt, now))} left` : ''}`
-  if (status === 'active') return '<span class="hb-t-teal">Currently helping</span>'
+  if (status === 'active') return '<span class="hb-t-teal">Helping</span>'
   return '<span class="hb-t-dim">Finished</span>'
 }
 
@@ -84,14 +84,29 @@ export function reasonHtml(r, now = Date.now(), filter = 'all') {
   return ''
 }
 
-/** The small mono line: day + % when shared, a quiet note when not. */
-function metaHtml(r, k) {
-  if (!r.shared) return '<span class="hb-meta">Progress private</span>'
-  const bits = r.day ? [`DAY ${r.day}`] : []
-  if (Number.isFinite(r.pct) && !['urgent', 'soon', 'almost'].includes(k)) bits.push(`${r.pct}%`)
-  const tone = deadlineTone(r.endsAt)
-  if (tone && !['urgent', 'soon'].includes(k)) bits.push(`<span class="hb-t-${tone}">ENDS IN ${esc(left(r.endsAt).toUpperCase())}</span>`)
-  return `<span class="hb-meta">${bits.join(' · ')}</span>`
+/** The card's top-right label: the same reason reasonHtml() shows, shorter. */
+function tagOf(r, filter, now = Date.now()) {
+  const k = shownReason(r.reasons, filter)
+  const tone = deadlineTone(r.endsAt, now)
+  const ends = tone ? { t: `Ends in ${left(r.endsAt, now)}`, c: tone === 'red' ? 'now' : 'soon', deadline: true } : null
+  if (r.assigned) return ends
+  if (k === 'urgent' || k === 'soon') return ends
+  if (k === 'guideAsk') return { t: 'Asked a Guide', c: 'teal' }
+  if (k === 'backup') return { t: 'Backup Pass', c: 'soon' }
+  if (k === 'unanswered' || k === 'asked') return { t: 'Question', c: 'teal' }
+  if (k === 'teamPost' || k === 'waiting') return { t: `Needs ${Math.max(1, r.team ? r.team.total - r.team.joined : 1)} more`, c: 'lav' }
+  if (k === 'noTeam') return { t: 'No team yet', c: 'lav' }
+  if (k === 'almost') return { t: 'Almost there', c: 'teal' }
+  if (k === 'stuck') return { t: 'Little progress', c: 'lav' }
+  return null
+}
+
+/** Who is helping, in two short lines. */
+function helperOf(a) {
+  if (!a.mine) return { icon: a.waiting ? 'mail' : 'heartHandshake', c: a.waiting ? 'offer' : 'help', t: a.waiting ? 'Offer sent' : 'Helping', by: a.by || 'A Guide' }
+  if (a.status === 'offered') return { icon: 'mail', c: 'offer', t: 'Offer sent', by: 'You' }
+  if (a.status === 'outside') return { icon: 'external', c: 'out', t: 'Helping outside HT', by: 'You' }
+  return { icon: 'chat', c: 'help', t: 'Helping', by: 'You · Open chat' }
 }
 
 /** Which existing feature the row's button uses. */
@@ -142,61 +157,76 @@ function runAction(act, r, api, btn) {
   return openHomeBaseAgent(r, api)
 }
 
-function rowEl(r, api, filter = 'all') {
-  const row = el('div', 'hb-row')
-  const initial = esc((r.codename || 'A').trim().charAt(0).toUpperCase())
-  row.innerHTML = `<button type="button" class="hb-av" data-card aria-label="${esc(r.codename)}’s Agent Card">${initial}</button>
-    <div class="hb-main" role="button" tabindex="0" data-open>
-      <button type="button" class="hb-who" data-card>${esc(r.codename)}</button>
-      ${socialLineHtml(r.social, { codename: r.codename })}
-      <span class="hb-why">${reasonHtml(r, Date.now(), filter)}</span>
-      ${Number.isFinite(r.pct) ? `<span class="hb-bar"><i style="width:${Math.max(2, Math.min(100, r.pct))}%"></i></span>` : ''}
-      ${metaHtml(r, shownReason(r.reasons, filter))}
-    </div>`
-  for (const b of row.querySelectorAll('[data-card]')) b.onclick = (e) => { e.stopPropagation(); api.openCard(r.cardKey) }
-  const main = row.querySelector('[data-open]')
-  main.onclick = (e) => { if (!e.target.closest('a')) openHomeBaseAgent(r, api) }
-  main.onkeydown = (e) => { if (e.key === 'Enter') openHomeBaseAgent(r, api) }
+const initialOf = (name) => esc((name || 'A').trim().charAt(0).toUpperCase())
+const barHtml = (pct) => `<span class="hb-bar"><i style="width:${Math.max(2, Math.min(100, pct))}%"></i></span>`
+
+/** One new agent. Tap the card for everything else (usernames, days, goals). */
+function cardEl(r, api, filter = 'all') {
+  const h = r.assigned ? helperOf(r.assigned) : null
+  const tag = tagOf(r, filter)
+  const tone = deadlineTone(r.endsAt)
+  const card = el('div', `hb-card${h ? ` is-${h.c}` : ''}`)
+  card.innerHTML = `<div class="hb-top"><button type="button" class="hb-av" data-card aria-label="${esc(r.codename)}’s Agent Card">${initialOf(r.codename)}</button>${tag ? `<span class="hb-tag is-${tag.c}">${esc(tag.t)}</span>` : h ? `<i class="hb-ico">${rcIcon(h.icon)}</i>` : ''}</div>
+    <button type="button" class="hb-who" data-open>${esc(r.codename)}</button>
+    <div class="hb-prog">${Number.isFinite(r.pct) ? `${barHtml(r.pct)}<b>${r.pct}%</b>` : '<span>Progress private</span>'}${tone && !tag?.deadline ? `<em class="is-${tone === 'red' ? 'now' : 'soon'}">${esc(left(r.endsAt))} left</em>` : ''}</div>`
+  card.querySelector('[data-card]').onclick = (e) => { e.stopPropagation(); api.openCard(r.cardKey) }
+  card.onclick = () => openHomeBaseAgent(r, api)
   const act = actionFor(r, { helping: api.helping, filter })
-  const b = el('button', 'btn-mini hz-help', esc(act.label))
+  const b = h
+    ? el('button', 'hb-by', `<span><b>${h.t}</b><small>${esc(h.by)}</small></span>`)
+    : el('button', `hb-go${act.kind === 'help' ? ' is-help' : ''}`, `${act.kind === 'help' ? rcIcon('heartHandshake') : ''}${esc(act.label.replace(' ↗', ''))}`)
   b.type = 'button'
-  b.onclick = () => runAction(act, r, api, b)
-  row.appendChild(b)
-  return row
+  b.onclick = (e) => { e.stopPropagation(); runAction(act, r, api, b) }
+  card.appendChild(b)
+  return card
 }
 
 function chipsEl(counts, filter, onPick) {
   const box = el('div', 'hb-chips')
-  for (const f of HB_FILTERS) {
+  for (const f of ['all', 'assigned', ...HB_FILTERS.slice(1)]) {
     const n = counts?.[f] || 0
-    if (f !== 'all' && !n) continue
-    const b = el('button', `hb-chip${f === filter ? ' on' : ''}`, `${esc(FILTER_LABEL[f])}${f === 'all' ? '' : `<b>${n}</b>`}`)
+    if (f !== 'all' && f !== 'assigned' && !n) continue
+    const b = el('button', `hb-chip${f === filter ? ' on' : ''}`, `${esc(FILTER_LABEL[f])}${n && f !== 'all' ? `<b>${n}</b>` : ''}`)
     b.type = 'button'
     b.setAttribute('aria-pressed', String(f === filter))
     b.onclick = () => onPick(f)
     box.appendChild(b)
   }
-  return box
+  // More filters sit off to the right: fade that edge and offer an arrow.
+  const wrap = el('div', 'hb-chipbar')
+  const next = el('button', 'hb-chipnext', rcIcon('arrowRight'))
+  next.type = 'button'
+  next.setAttribute('aria-label', 'More filters')
+  next.onclick = () => box.scrollBy({ left: box.clientWidth * 0.7, behavior: 'smooth' })
+  const sync = () => wrap.classList.toggle('has-more', box.scrollWidth - box.clientWidth - box.scrollLeft > 4)
+  box.onscroll = sync
+  wrap.append(box, next)
+  requestAnimationFrame(() => {
+    const on = box.querySelector('.on')
+    if (on) box.scrollLeft = on.offsetLeft - box.offsetLeft - 40
+    sync()
+  })
+  return wrap
 }
 
 /** The Zone block: chip counts and the 3 most urgent (sent with the Zone).
  *  A chip or See all opens the full list, loaded only then. */
 export function homeBaseBlock(hb, api) {
   const box = el('div', 'hz-block hb-block')
-  box.appendChild(el('div', 'hz-sec', `<span>Home Base support</span>${hb.total ? `<b>${esc(plural(hb.total, 'needs help', 'need help'))}</b>` : ''}`))
+  box.appendChild(el('div', 'hb-sec', `<span>Home Base support</span>${hb.total ? `<b>${esc(plural(hb.total, 'needs help', 'need help'))}</b>` : ''}`))
   if (!hb.total) {
     box.appendChild(el('div', 'hz-quiet', 'Every new agent on Home Base is doing fine right now. Thanks for checking.'))
     return box
   }
-  box.appendChild(chipsEl(hb.counts, 'all', (f) => openHomeBaseList(f, api)))
-  const rows = el('div', 'hb-rows')
-  for (const r of hb.rows || []) rows.appendChild(rowEl(r, api))
+  box.appendChild(chipsEl(hb.counts, 'all', (f) => openHomeBaseList(f, api, hb.counts?.all)))
+  const rows = el('div', 'hb-grid')
+  for (const r of hb.rows || []) rows.appendChild(cardEl(r, api))
   box.appendChild(rows)
   if (hb.total > (hb.rows || []).length) {
-    const all = el('button', 'hb-all', `See all ${hb.total} ›`)
+    const all = el('button', 'hb-allcard', `See all ${hb.total}${rcIcon('arrowRight')}`)
     all.type = 'button'
-    all.onclick = () => openHomeBaseList('all', api)
-    box.appendChild(all)
+    all.onclick = () => openHomeBaseList('all', api, hb.counts?.all)
+    rows.appendChild(all)
   }
   return box
 }
@@ -205,13 +235,14 @@ export function homeBaseBlock(hb, api) {
 function myRowEl(r, api) {
   const done = r.status === 'done'
   const why = done ? `<span class="hb-t-${r.restored ? 'teal' : 'dim'}">${r.restored ? 'Home Base restored ✓' : 'Finished'}</span>`
-    : statusHtml(r.status, r.expiresAt) + (r.restored ? ' · <span class="hb-t-teal">Home Base restored ✓</span>' : '')
-  const row = el('div', `hb-row${done ? ' is-done' : ''}`, `<button type="button" class="hb-av" data-card aria-label="${esc(r.codename)}’s Agent Card">${esc((r.codename || 'A').trim().charAt(0).toUpperCase())}</button>
-    <div class="hb-main"><button type="button" class="hb-who" data-card>${esc(r.codename)}</button><span class="hb-why">${why}</span>
-      ${Number.isFinite(r.pct) ? `<span class="hb-bar"><i style="width:${Math.max(2, Math.min(100, r.pct))}%"></i></span><span class="hb-meta">${r.pct}%</span>` : !done && !r.shared ? '<span class="hb-meta">Progress private</span>' : ''}</div>`)
+    : statusHtml(r.status, r.expiresAt).replace(/ · (?:ends in )?(.+? (?:h|d|min))(?: left)?$/, ' · $1') + (r.restored ? ' · <span class="hb-t-teal">Home Base restored ✓</span>' : '')
+  const row = el('div', `hb-my is-${done ? 'done' : helperOf({ mine: true, status: r.status }).c}`, `<button type="button" class="hb-av" data-card aria-label="${esc(r.codename)}’s Agent Card">${initialOf(r.codename)}</button>
+    <div class="hb-main"><span class="hb-who">${esc(r.codename)}</span><span class="hb-why">${why}</span></div>
+    ${Number.isFinite(r.pct) && !done ? `<span class="hb-mini"><b>${r.pct}%</b>${barHtml(r.pct)}</span>` : ''}`)
   for (const b of row.querySelectorAll('[data-card]')) b.onclick = () => api.openCard(r.cardKey)
   const chat = done || r.status === 'active'
-  const b = el('button', 'btn-mini hz-help', done ? 'Read chat' : chat ? 'Open chat' : 'View')
+  const b = el('button', `hb-go${r.status === 'active' ? ' is-chat' : ''}`, done ? 'Read' : chat ? 'Chat' : 'View')
+  b.setAttribute('aria-label', `${done ? 'Read chat with' : chat ? 'Open chat with' : 'View'} ${r.codename}`)
   b.type = 'button'
   b.onclick = () => (chat ? api.openChat(r.id) : openHomeBaseAgent({
     cardKey: r.cardKey, codename: r.codename, shared: r.shared, pct: r.pct, reasons: [],
@@ -225,8 +256,8 @@ const MY_ROWS = 3
 /** My Agents: the first few, and See all (already loaded, no new read). */
 export function myAgentsBlock(my, api) {
   const box = el('div', 'hz-block hb-mine')
-  box.appendChild(el('div', 'hz-sec', `<span>My agents</span><b>${my.live} of ${HELP_MAX_AGENTS}</b>`))
-  const rows = el('div', 'hb-rows')
+  box.appendChild(el('div', 'hb-sec', `<span>My agents</span><b>${my.live} of ${HELP_MAX_AGENTS}</b>`))
+  const rows = el('div', 'hb-mylist')
   for (const r of my.rows.slice(0, MY_ROWS)) rows.appendChild(myRowEl(r, api))
   box.appendChild(rows)
   if (my.rows.length > MY_ROWS) {
@@ -241,7 +272,7 @@ export function myAgentsSheet(my, api) {
   const sheet = el('div', 'sheet hz-sheet hb-list')
   sheet.append(el('div', 'eyebrow', 'HELPING ZONE'), el('h3', 'hz-title', 'My agents'),
     el('p', 'hz-line', `You can help ${HELP_MAX_AGENTS} agents at a time. Finished chats stay readable for 14 days.`))
-  const rows = el('div', 'hb-rows')
+  const rows = el('div', 'hb-mylist')
   for (const r of my.rows) rows.appendChild(myRowEl(r, api))
   sheet.appendChild(rows)
   const back = el('button', 'btn btn-ghost hz-leave', 'Back to the Zone')
@@ -251,8 +282,9 @@ export function myAgentsSheet(my, api) {
   return sheet
 }
 
+const LIST_PAGE = 30
 /** Everyone, 30 at a time, per chip. Pages come from guideHomeBaseList. */
-export function homeBaseListSheet(filter, api, first = null) {
+export function homeBaseListSheet(filter, api, first = null, total = 0) {
   const sheet = el('div', 'sheet hz-sheet hb-list')
   let token = 0
   const paint = async (f, preloaded = null) => {
@@ -261,7 +293,7 @@ export function homeBaseListSheet(filter, api, first = null) {
     sheet.append(el('div', 'eyebrow', 'HELPING ZONE'), el('h3', 'hz-title', 'Home Base support'),
       el('p', 'hz-line', 'New agents still restoring Home Base, most urgent first.'))
     const chips = el('div', 'hb-chips-slot')
-    const rows = el('div', 'hb-rows')
+    const rows = el('div', 'hb-grid')
     const more = el('button', 'hb-all', 'Show more ›')
     more.type = 'button'
     more.hidden = true
@@ -273,23 +305,28 @@ export function homeBaseListSheet(filter, api, first = null) {
     sheet.appendChild(back)
     const load = async (offset, pre = null) => {
       more.disabled = true
-      const res = pre || await api.call('guideHomeBaseList', { agentNo: api.agentNo(), filter: f, offset })
+      const res = pre || await api.call('guideHomeBaseList', { agentNo: api.agentNo(), filter: f === 'assigned' ? 'all' : f, offset })
       if (mine !== token) return
       more.disabled = false
       if (!res?.success) { status.textContent = 'Couldn’t load the list just now.'; status.hidden = false; return }
-      if (!offset) chips.replaceChildren(chipsEl(res.counts, res.filter, (g) => paint(g)))
-      for (const r of res.rows || []) rows.appendChild(rowEl(r, api, res.filter))
+      total = res.counts?.all || total
+      if (!chips.children.length) chips.replaceChildren(chipsEl(res.counts, f, (g) => paint(g)))
+      const got = f === 'assigned' ? (res.rows || []).filter((r) => r.assigned) : res.rows || []
+      for (const r of got) rows.appendChild(cardEl(r, api, res.filter))
       status.hidden = rows.children.length > 0
-      if (!rows.children.length) status.textContent = 'Nobody here right now.'
-      more.hidden = res.nextOffset == null
-      more.onclick = () => load(res.nextOffset)
+      if (!rows.children.length) status.textContent = f === 'assigned' ? 'No one has a Guide yet. You could be the first.' : 'Nobody here right now.'
+      // Agents with a Guide are sorted last, so Assigned reads the last page
+      // first, and goes back a page only while that page was all assigned.
+      const next = f === 'assigned' ? (offset && got.length === (res.rows || []).length ? Math.max(0, offset - LIST_PAGE) : null) : res.nextOffset
+      more.hidden = next == null
+      more.onclick = () => load(next)
     }
-    await load(0, preloaded)
+    await load(f === 'assigned' ? Math.max(0, total - LIST_PAGE) : 0, preloaded)
   }
   paint(filter, first)
   return sheet
 }
-export function openHomeBaseList(filter, api) { api.show(homeBaseListSheet(filter, api)) }
+export function openHomeBaseList(filter, api, total = 0) { api.show(homeBaseListSheet(filter, api, null, total)) }
 
 function goalsHtml(goals) {
   if (!goals?.length) return '<p class="hz-quiet">Every goal is done; Home Base restores on their next update.</p>'
@@ -305,7 +342,7 @@ function goalsHtml(goals) {
 /** Contact outside HT (only accounts they chose to show), a guide, the
  *  ready-made hello, and how a Backup Pass starts. */
 function otherWaysEl(r, api) {
-  const box = el('div', 'hb-ways', '<div class="hz-sec"><span>Other ways to help</span></div>')
+  const box = el('div', 'hb-ways', '<div class="hb-sec"><span>Other ways to help</span></div>')
   const items = socialItems(r.social)
   for (const it of items) box.insertAdjacentHTML('beforeend', `<a class="hb-way" href="${esc(it.url)}" target="_blank" rel="noopener noreferrer">${socialIcon(it.k)}<span><b>Contact on ${it.net}</b><small>@${esc(it.h)}</small></span>${rcIcon('external')}</a>`)
   const way = (icon, title, sub, end, fn) => {
@@ -329,8 +366,8 @@ export function homeBaseAgentSheet(r, api, detail = null) {
   const sheet = el('div', 'sheet hz-detail hb-detail')
   sheet.innerHTML = `<div class="eyebrow">HOME BASE SUPPORT</div>
     <h3 class="hz-detail-who"><button type="button" class="hb-who-lg" data-card>${esc(r.codename)}</button></h3>
+    <div class="hb-facts">${r.day ? `<span>Day ${r.day} on Home Base</span>` : ''}<button type="button" data-card>Agent Card ›</button></div>
     ${socialLineHtml(r.social, { codename: r.codename })}
-    <div><button type="button" class="hb-cardbtn" data-card>View Agent Card ›</button></div>
     <div class="hb-progress" data-progress></div>`
   for (const b of sheet.querySelectorAll('[data-card]')) b.onclick = () => api.openCard(r.cardKey)
   const prog = sheet.querySelector('[data-progress]')
@@ -342,22 +379,22 @@ export function homeBaseAgentSheet(r, api, detail = null) {
     prog.innerHTML = '<p class="hz-quiet">Couldn’t load their goals just now.</p>'
   } else {
     const tone = deadlineTone(detail.endsAt)
-    prog.innerHTML = `<div class="hz-nums"><b>${detail.percent}%</b><span${tone ? ` class="hb-t-${tone}"` : ''}>${detail.endsAt ? `ENDS IN ${esc(left(detail.endsAt).toUpperCase())}` : 'HOME BASE'}</span></div>
+    prog.innerHTML = `<div class="hz-nums"><b>${detail.percent}%</b><span${tone ? ` class="hb-t-${tone}"` : ''}>${detail.endsAt ? `Ends in ${esc(left(detail.endsAt))}` : 'Home Base'}</span></div>
       <span class="hb-bar hb-bar-lg"><i style="width:${Math.max(2, Math.min(100, detail.percent))}%"></i></span>
-      <div class="hb-goals"><div class="hz-play-head">WHAT'S LEFT</div>${goalsHtml(detail.goals)}</div>`
+      <div class="hb-goals"><div class="hz-play-head">What’s left</div>${goalsHtml(detail.goals)}</div>`
   }
   if (r.backup) {
-    sheet.appendChild(el('div', 'hb-q', `<b>BACKUP PASS · ${esc(left(r.backup.expiresAt) || 'ending')} LEFT</b>They asked for backup: ${esc(r.backup.from)} → ${esc(r.backup.to)} streams.`))
+    sheet.appendChild(el('div', 'hb-q', `<b>Backup Pass · ${esc(left(r.backup.expiresAt) || 'ending')} left</b>They asked for backup: ${esc(r.backup.from)} → ${esc(r.backup.to)} streams.`))
   }
   if (r.ask) {
     const topic = ASK_TOPICS[r.ask.topic] || 'Question'
-    sheet.appendChild(el('div', 'hb-q', `<b>${esc(topic.toUpperCase())} · ${esc(plural(r.ask.replies, 'REPLY', 'REPLIES'))}</b>${r.ask.body ? `“${esc(r.ask.body)}”` : 'They asked a question on the Bulletin.'}`))
+    sheet.appendChild(el('div', 'hb-q', `<b>${esc(topic)} · ${esc(plural(r.ask.replies, 'reply', 'replies'))}</b>${r.ask.body ? `“${esc(r.ask.body)}”` : 'They asked a question on the Bulletin.'}`))
   }
-  if (r.teamPost) sheet.appendChild(el('div', 'hb-q', '<b>FIND TEAMMATES</b>They posted on the Bulletin. The post shows whether you can join their team.'))
+  if (r.teamPost) sheet.appendChild(el('div', 'hb-q', '<b>Find teammates</b>They posted on the Bulletin. The post shows whether you can join their team.'))
 
-  if (r.guideAsk) sheet.appendChild(el('div', 'hb-q', `<b>ASKED A GUIDE · ${esc((ago(r.guideAsk.at) || 'now').toUpperCase())} AGO</b>${esc(HELP_TOPIC_SHORT[r.guideAsk.topic] || 'Question')}${r.guideAsk.note ? `<br>“${esc(r.guideAsk.note)}”` : ''}`))
+  if (r.guideAsk) sheet.appendChild(el('div', 'hb-q', `<b>Asked a Guide · ${esc(ago(r.guideAsk.at) || 'just now')} ago</b>${esc(HELP_TOPIC_SHORT[r.guideAsk.topic] || 'Question')}${r.guideAsk.note ? `<br>“${esc(r.guideAsk.note)}”` : ''}`))
   const a = r.assigned
-  if (a) sheet.appendChild(el('div', 'hb-q hb-state', reasonHtml(r)))
+  if (a) sheet.appendChild(el('div', `hb-q hb-state is-${helperOf(a).c}`, `${rcIcon(helperOf(a).icon)}<span><b>${helperOf(a).t}</b><small>${a.mine ? `You${left(a.expiresAt) && a.status !== 'active' ? ` · ends in ${esc(left(a.expiresAt))}` : ''}` : esc(a.by || 'A Guide')}</small></span>`))
 
   const acts = el('div', 'hb-acts')
   const add = (label, cls, fn) => { const b = el('button', `btn ${cls}`, esc(label)); b.type = 'button'; b.onclick = fn; acts.appendChild(b); return b }
