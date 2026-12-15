@@ -12,7 +12,7 @@
 // direction hide an invitee from the inviter's list.
 import type { SupabaseDB } from './config.ts'
 import {
-  cleanAnyCode, cleanCardTags, newRefCode, refLink, referralState, ownConnector, ownGuide, ownAmbassador, tagsFromRow, chosenTags, LIB_CODE_RE,
+  cleanAnyCode, cleanCardTags, newRefCode, refLink, referralState, ownConnector, ownGuide, ownAmbassador, tagsFromRow, chosenTags, LIB_CODE_RE, CARD_TAGS_MAX,
 } from './community-tags-rules.js'
 import { creatorHidden } from './creator-tags-rules.js'
 
@@ -137,6 +137,13 @@ export async function setCardTags(supabase: SupabaseDB, params: any) {
   if (!me) return fail('Agent number required')
   const tags = params?.tags === null ? null : cleanCardTags(params?.tags)
   if (params?.tags !== null && !tags) return fail('bad_tags')
+  // The Guide tag isn't offered while Happy to help is off. If it was chosen
+  // before, keep that choice so it comes back with the switch.
+  if (tags && !tags.includes('guide') && tags.length < CARD_TAGS_MAX) {
+    const { data: cur } = await supabase.from('rc_players').select('card_tags, guide_optin').eq('agent_no', me).maybeSingle()
+    const at = Array.isArray(cur?.card_tags) ? cur.card_tags.indexOf('guide') : -1
+    if (cur?.guide_optin !== true && at >= 0) tags.splice(Math.min(at, tags.length), 0, 'guide')
+  }
   const { error } = await supabase.from('rc_players').update({ card_tags: tags }).eq('agent_no', me)
   if (error) return fail('save_failed')
   return { success: true, tags }
@@ -149,9 +156,9 @@ export async function getMyTags(supabase: SupabaseDB, params: any) {
   if (!me || creatorHidden(me)) return { success: true, tags: {}, shown: [], connector: null }
   const [row, pl] = await Promise.all([
     tagRow(supabase, me),
-    supabase.from('rc_players').select('card_tags').eq('agent_no', me).maybeSingle(),
+    supabase.from('rc_players').select('card_tags, guide_optin').eq('agent_no', me).maybeSingle(),
   ])
-  const tags = tagsFromRow(row, me)
+  const tags = tagsFromRow(row, me, { guideOn: pl.data?.guide_optin === true })
   return { success: true, tags, shown: chosenTags(tags, pl.data?.card_tags ?? null), cardTags: pl.data?.card_tags ?? null, connector: ownConnector(row), guide: ownGuide(row), ambassador: ownAmbassador(row) }
 }
 

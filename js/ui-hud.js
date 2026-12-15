@@ -43,6 +43,8 @@ import { ambassadorNewsUnseen, markAmbassadorNewsSeen } from './ambassador-news.
 import { ambassadorSignalsUnseen, markAmbassadorSignalSeen } from './ambassador-signal.js'
 import { guideInviteUnseen, markGuideInviteSeen } from './guide-invite.js'
 import { signalText } from './ambassador-signal-rules.js'
+import { helpBellBlocks, helpBellCount } from './guide-help.js'
+import { beginnerBellBlocks, beginnerBellCount } from './beginner-bell.js'
 import { newsLine, agoText } from './ambassador-news-rules.js'
 import { tagPinSvg } from './community-pins.js'
 import { rcIcon } from './reconnect-icons.js'
@@ -269,7 +271,9 @@ export function renderHud(container, state) {
   const ambSigBell = ambassadorSignalsUnseen(state).length
   // HT Guide invite: eligible, Happy to help off, not dismissed here.
   const guideBell = guideInviteUnseen(state) ? 1 : 0
-  const signalCount = guideBell + invites.length + reconnectAlerts.length + unreadTotal + backupSignal + chestSignal + (teamChat?.unread || 0) + libTeamGc + helpSignal + connectSignal + friendsBell + bulletinBell + ambNewsBell + ambSigBell + (state.savedInviteAlert ? 1 : 0)
+  // HT Guide help: an offer, and chats with something new (one each).
+  const guideHelpBell = helpBellCount(state) + beginnerBellCount(state)
+  const signalCount = guideHelpBell + guideBell + invites.length + reconnectAlerts.length + unreadTotal + backupSignal + chestSignal + (teamChat?.unread || 0) + libTeamGc + helpSignal + connectSignal + friendsBell + bulletinBell + ambNewsBell + ambSigBell + (state.savedInviteAlert ? 1 : 0)
   // The sticky ReConnect banner was removed everywhere (2026-11-08): the
   // quest card carries the status, and unread Team Chat messages count on
   // the bell (reconnectTeamChat) as well as the card's Team Chat button.
@@ -501,6 +505,9 @@ function invitesSheet(state) {
   const ambNews = ambassadorNewsUnseen(state)
   const ambSigs = ambassadorSignalsUnseen(state)
   const guideAsk = guideInviteUnseen(state)
+  const beginnerNews = beginnerBellBlocks(state)
+  const guideHelp = helpBellBlocks(state)
+  for (const block of guideHelp) sheet.appendChild(block)
   // A saved invite whose team (or another team there) has a spot now.
   const savedAlert = state.savedInviteAlert || null
   if (savedAlert) {
@@ -528,7 +535,7 @@ function invitesSheet(state) {
     block.appendChild(actions)
     sheet.appendChild(block)
   }
-  if (!savedAlert && !invites.length && !alerts.length && !unreadSignals.length && !backupNew && !chestsNew && !teamChat && !libTeamGc && !helpReplies && !helpOpen && !connectNew.length && !connectJoined.length && !connectRemindNow && !friendReqs && !friendAccepts.length && !friendCards.length && !friendInvites.length && !bulletinNew.length && !ambNews.length && !ambSigs.length && !guideAsk) {
+  if (!savedAlert && !invites.length && !alerts.length && !unreadSignals.length && !backupNew && !chestsNew && !teamChat && !libTeamGc && !helpReplies && !helpOpen && !connectNew.length && !connectJoined.length && !connectRemindNow && !friendReqs && !friendAccepts.length && !friendCards.length && !friendInvites.length && !bulletinNew.length && !ambNews.length && !ambSigs.length && !guideAsk && !guideHelp.length && !beginnerNews.length) {
     sheet.appendChild(el('p', 'muted', "No messages, invites or partner alerts. If another agent signals you, it shows up here."))
   }
 
@@ -725,6 +732,8 @@ function invitesSheet(state) {
     block.appendChild(actions)
     sheet.appendChild(block)
   }
+
+  for (const block of beginnerNews) sheet.appendChild(block)
 
   for (const sig of ambSigs) {
     const t = signalText(sig)

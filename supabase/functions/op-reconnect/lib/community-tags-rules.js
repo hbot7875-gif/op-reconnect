@@ -40,10 +40,14 @@ export function tagUnitText(kind, n) {
   return `${n} ${n === 1 ? one : many}`
 }
 
-/** Earned tags from a rc_community_tags row: { kind: { stars, count, gold } }. */
-export function tagsFromRow(row, agentNo = '') {
+/** Earned tags from a rc_community_tags row: { kind: { stars, count, gold } }.
+ *  `guideOn`: is "I'm happy to help" on? The HT Guide tag shows to others only
+ *  then, so every public surface passes the agent's CURRENT switch. Leaving it
+ *  out hides the tag (a surface that forgets can't leak it); the counts, stars
+ *  and XP in the database are untouched either way. */
+export function tagsFromRow(row, agentNo = '', { guideOn = false } = {}) {
   if (!row || creatorHidden(agentNo || row.agent_no)) return {}
-  const counts = { badge: row.badge_n, playlist: row.playlist_n, connector: row.connector_q, guide: row.guide_n, ambassador: row.ambassador_n }
+  const counts = { badge: row.badge_n, playlist: row.playlist_n, connector: row.connector_q, guide: guideOn ? row.guide_n : 0, ambassador: row.ambassador_n }
   const out = {}
   for (const kind of LIVE_TAGS) {
     const n = Math.max(0, Math.floor(Number(counts[kind]) || 0))

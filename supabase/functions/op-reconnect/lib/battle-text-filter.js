@@ -110,10 +110,10 @@ const CHAT_IMPERSONATION = IMPERSONATION.slice(2)
 const AGENT_NUMBER = /\bagent\s*[-#_]?\s*\d{2,}\b/i
 
 /** → { ok: true, value } with the cleaned one-line message, or { ok: false, reason }. */
-export function checkChatText(raw) {
+export function checkChatText(raw, max = CHAT_MAX) {
   const value = cleanLyric(raw)
   if (!value) return { ok: false, reason: 'empty' }
-  if ([...value].length > CHAT_MAX) return { ok: false, reason: 'too_long' }
+  if ([...value].length > max) return { ok: false, reason: 'too_long' }
   if (AGENT_NUMBER.test(value)) return { ok: false, reason: 'agent_number' }
   const reason = screen(value, CHAT_IMPERSONATION)
   return reason ? { ok: false, reason } : { ok: true, value }

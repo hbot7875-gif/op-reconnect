@@ -11,6 +11,7 @@
 import type { SupabaseDB } from './config.ts'
 import { guideEligibility, ownGuide } from './community-tags-rules.js'
 import { tagRow } from './referrals.ts'
+import { dropLeaderboardCache } from './leaderboard.ts'
 
 const fail = (error: string) => ({ success: false, error })
 const agentOf = (p: any) => String(p?.agentNo || '').trim().toUpperCase()
@@ -72,7 +73,10 @@ export async function setGuideOptin(supabase: SupabaseDB, params: any) {
   if (!me) return fail('Agent number required')
   const on = params?.on === true
   const { error } = await supabase.from('rc_players').update({ guide_optin: on }).eq('agent_no', me)
-  return error ? fail('save_failed') : { success: true, optin: on }
+  if (error) return fail('save_failed')
+  // Rankings is shared and cached: rebuild it so the symbol follows at once.
+  await dropLeaderboardCache(supabase)
+  return { success: true, optin: on }
 }
 
 /** Helping Zone additions, read only when the Zone opens:
@@ -115,14 +119,17 @@ export async function helpingZoneGuide(supabase: SupabaseDB, agentNo: string, op
 }
 
 /** Bulletin threads: Guide stars per reply author, and whether the asker is
- *  a new agent (no Home Base yet). Two small reads when a thread opens. */
+ *  a new agent (no Home Base yet). Three small reads when a thread opens. */
 export async function threadGuideMarks(supabase: SupabaseDB, askerNo: string | null, replierNos: string[]) {
   const nos = [...new Set(replierNos.filter((n) => n && SAFE_NO.test(n)))]
-  const [tags, hb] = await Promise.all([
+  const [tags, on, hb] = await Promise.all([
     nos.length ? supabase.from('rc_community_tags').select('agent_no, guide_n').in('agent_no', nos).gte('guide_n', 1) : Promise.resolve({ data: [] as any[] }),
+    // The Guide mark shows only while Happy to help is on.
+    nos.length ? supabase.from('rc_players').select('agent_no').in('agent_no', nos).eq('guide_optin', true) : Promise.resolve({ data: [] as any[] }),
     askerNo ? supabase.from('rc_player_districts').select('status').eq('agent_no', askerNo).eq('district_id', HOME_BASE).eq('status', 'restored').maybeSingle() : Promise.resolve({ data: true }),
   ])
-  const guides = new Set<string>((tags.data || []).filter((r: any) => r.agent_no !== 'AGENT000').map((r: any) => r.agent_no))
+  const optedIn = new Set((on.data || []).map((r: any) => r.agent_no))
+  const guides = new Set<string>((tags.data || []).filter((r: any) => r.agent_no !== 'AGENT000' && optedIn.has(r.agent_no)).map((r: any) => r.agent_no))
   return { guides, newAgent: !!askerNo && !hb.data }
 }
 

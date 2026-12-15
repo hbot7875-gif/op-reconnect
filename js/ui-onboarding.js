@@ -6,10 +6,8 @@
 // straight on the voting screen. See onboarding-path.js.
 
 import { call } from './api.js'
-import { el, esc, toast, setState, showOverlay } from './state.js'
-import { agentManualSheet } from './agent-manual.js'
+import { el, esc, toast, setState } from './state.js'
 import { openStreamSource, uplinkBroken } from './settings-streams.js'
-import { wardDisplayName, districtDisplayName } from './ward-tiles.js'
 import { fromVotingLink, suggestCodename } from './onboarding-path.js'
 import { readInvite } from './battle-invite.js'
 import { markNewAgent } from './gc-invite-rules.js'
@@ -139,15 +137,13 @@ function showFirstRun(container, agentNo, joinedState, onJoined) {
     if (joinedState) setState(joinedState)
     onJoined()
   }
-  const showFirstMove = () => renderFirstMove(step4, joinedState, enter)
-
   call('getAccount', { agentNo }).then((res) => {
     if (res.success && uplinkBroken(res.account)) {
-      renderUplinkPrompt(step4, res.account, showFirstMove)
+      renderUplinkPrompt(step4, res.account, enter)
     } else {
-      showFirstMove()
+      enter()
     }
-  }).catch(showFirstMove) // best-effort — never block joining over this check failing
+  }).catch(enter) // best-effort — never block joining over this check failing
 }
 
 function renderUplinkPrompt(mount, account, onContinue) {
@@ -163,40 +159,4 @@ function renderUplinkPrompt(mount, account, onContinue) {
   const skip = el('button', 'auth-link', "I'll do this later")
   skip.onclick = onContinue
   mount.appendChild(skip)
-}
-
-function renderFirstMove(mount, joinedState, proceed) {
-  mount.innerHTML = ''
-  const wards = joinedState?.map?.wards || []
-  const districts = joinedState?.map?.districts || []
-  const activeDistrict = districts.find((d) => d.status === 'active')
-  const ward = wards.find((w) => w.id === activeDistrict?.wardId)
-  const districtName = activeDistrict ? districtDisplayName(activeDistrict) : ''
-  const wardName = ward ? wardDisplayName(ward) : ''
-
-  mount.append(
-    el('div', 'eyebrow', "YOU'RE UP"),
-    el('h1', 'title-sm', "Here's the move"),
-    el('p', 'muted', activeDistrict
-      // Home Base's district and ward share the same display name — skip
-      // the redundant "in X" clause whenever they'd repeat.
-      ? `${esc(districtName)}${wardName && wardName !== districtName ? ` in ${esc(wardName)}` : ''} is already open. Enter it to see your assigned Track, Album, and ReConnect goals. Only assigned goal streams earn regular XP.`
-      : 'One district is already open on the map. Enter it to see your assigned Track, Album, and ReConnect goals. Only assigned goal streams earn regular XP.'),
-    el('p', 'dim', 'Keep your ARMY Bomb charged: every 20 counted Album Goal streams earns a Charge Cell, and one Cell adds 2 hours.'),
-  )
-  mount.appendChild(el('div', 'ob-charge-loop', `
-    <span>STREAM</span><i>→</i><span>EARN ⚡</span><i>→</i><span>CHARGE</span><i>→</i><span>KEEP THE CITY LIT</span>
-  `))
-  const btn = el('button', 'btn btn-primary', 'Show me my first district')
-  btn.onclick = proceed
-  mount.appendChild(btn)
-
-  // The manual was only ever reachable from Settings, which is the one screen
-  // a brand-new agent has no reason to open — so the rules it explains (how
-  // teaming up works, what happens when a timer runs out) were effectively
-  // undiscoverable at exactly the moment they matter most. Offered here as a
-  // second, quieter option so it never competes with the real call to action.
-  const manual = el('button', 'btn btn-ghost ob-manual-link', '📖 Read the Agent Manual first')
-  manual.onclick = () => showOverlay(agentManualSheet())
-  mount.appendChild(manual)
 }

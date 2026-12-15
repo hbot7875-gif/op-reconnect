@@ -4301,18 +4301,6 @@ body.overlay-open { overflow: hidden; }
 
 /* ── onboarding / misc ── */
 .ob-wrap { width: 100%; max-width: 520px; margin: auto; padding: 48px 20px; }
-/* Secondary to the real call to action above it — reading the manual is an
-   option here, never the expected next tap. */
-.ob-manual-link { margin-top: 10px; font-size: 13px; }
-.ob-charge-loop { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 7px;
-  margin: 18px 0 22px; color: var(--purple-lt); font-family: var(--mono); font-size: 10px;
-  font-weight: 700; letter-spacing: .7px; text-align: center; }
-.ob-charge-loop span { opacity: .36; animation: obLoopStep 4s ease-in-out infinite; }
-.ob-charge-loop span:nth-of-type(2) { animation-delay: .65s; }
-.ob-charge-loop span:nth-of-type(3) { animation-delay: 1.3s; }
-.ob-charge-loop span:nth-of-type(4) { animation-delay: 1.95s; color: var(--gold); }
-.ob-charge-loop i { color: var(--dim); font-style: normal; }
-@keyframes obLoopStep { 0%, 18%, 100% { opacity: .36; text-shadow: none; } 7% { opacity: 1; text-shadow: 0 0 12px currentColor; } }
 
 @media (max-width: 520px) {
   .pack-cell-progress { align-items: center; flex-wrap: wrap; }
@@ -10026,7 +10014,7 @@ select.rc-multi-native {
 .sweep-announce-covers .side-track-art { width: 40px; height: 40px; margin: 0; font-size: 16px;
   box-shadow: 0 0 0 2px var(--v-gold), 0 0 10px rgba(242,197,108,.3); }
 .sweep-announce-covers .side-track-art img { opacity: 1; }
-.sweep-announce h3:focus { outline: none; }
+.sweep-announce h3:focus { outline: none; box-shadow: none; }
 .sweep-announce h3 { margin: 0 0 6px; font-family: var(--body); font-size: 18px; font-weight: 700; letter-spacing: .06em; color: var(--v-ink-1); }
 .sweep-announce p { margin: 0 0 8px; font-size: 13.5px; line-height: 1.4; color: var(--v-ink-2); }
 .sweep-announce p b { color: var(--v-ink-1); }
@@ -10176,22 +10164,6 @@ details.hb-credits > summary::before { content: 'ⓘ '; }
 details.hb-credits > p { margin: 6px 0 0; line-height: 1.5; }
 .hb-chips-slot:empty { min-height: 36px; }
 .hb-progress .hz-nums span.hb-t-red { color: #ff8095; } .hb-progress .hz-nums span.hb-t-gold { color: var(--gold); }
-.hbg-card { padding: 13px 14px; }
-.hbg-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
-.hbg-head b { font: 600 14px var(--body); }
-.hbg-hide { border: 0; background: none; color: var(--dim); font: 500 12px var(--body); cursor: pointer; padding: 6px; }
-.hbg-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.hbg-step { display: flex; align-items: center; gap: 10px; }
-.hbg-dot { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 1px solid rgba(255,255,255,.18); font: 600 11.5px var(--body); color: var(--muted); }
-.hbg-dot .rl-i { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 2.4; }
-.hbg-step.is-done .hbg-dot { background: rgba(111,211,193,.16); border-color: rgba(111,211,193,.45); color: #8fe0d2; }
-.hbg-step.is-done .hbg-txt b { color: var(--muted); font-weight: 500; }
-.hbg-step.is-now .hbg-dot { border-color: rgba(167,139,250,.7); color: #fff; }
-.hbg-txt { display: grid; gap: 2px; flex: 1; min-width: 0; }
-.hbg-txt b { font-size: 13px; }
-.hbg-txt small { font-size: 11.5px; color: var(--muted); line-height: 1.4; }
-.btn-mini.hbg-ask { flex: none; display: inline-flex; align-items: center; gap: 5px; min-height: 34px; padding: 6px 11px; border-radius: var(--r); border: 1px solid rgba(111,211,193,.5); background: rgba(111,211,193,.08); color: #bff0e6; font: 600 12px var(--body); cursor: pointer; }
-.btn-mini.hbg-ask .rl-i { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 2; }
 
 /* HT Ambassador sheets + star ladder (Community Tags Phase 3) */
 .amb-ladder { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 4px; }
@@ -10339,3 +10311,98 @@ details.hb-credits > p { margin: 6px 0 0; line-height: 1.5; }
 .amb-bio .cn-btn { display: inline-flex; align-items: center; gap: 6px; width: auto; padding: 0 12px; }
 /* The HT team's Instagram message keeps its line breaks (bell + accounts). */
 .amb-sig .invite-body, .amb-acc small { white-space: pre-line; }
+
+/* ── New agents: the beginner card (City) and goals card (Home Base) ── */
+.bj-card, .gh-card { margin: 0 0 12px; padding: 14px 15px; border-radius: 18px; border: 1px solid var(--v-violet-line, rgba(167,139,250,.35)); background: var(--v-surface-1, #16132a); color: var(--v-ink-1, #fff); }
+.bj-card.is-hidden { padding: 0; border-color: var(--line); background: none; }
+.bj-show { display: flex; justify-content: space-between; width: 100%; min-height: 44px; align-items: center; padding: 0 14px; border: 0; background: none; color: var(--muted); font: 500 13px var(--body); cursor: pointer; }
+.bj-show b { color: var(--purple-lt); }
+.bj-eye { font: 400 10.5px var(--mono); letter-spacing: 1.8px; text-transform: uppercase; color: var(--purple-lt); }
+.bj-title { margin: 6px 0 4px; font: 800 17px/1.25 var(--disp); }
+.bj-body { margin: 0; font-size: 13px; line-height: 1.45; color: var(--v-ink-2, #cfc9e2); }
+.bj-seg { display: flex; gap: 4px; margin: 12px 0; }
+.bj-seg i { flex: 1; height: 5px; border-radius: 9px; background: rgba(255,255,255,.1); }
+.bj-seg .is-done { background: #6fd3c1; } .bj-seg .is-now { background: var(--purple-lt); }
+.bj-card .btn { width: 100%; margin: 0; }
+.bj-help { display: flex; align-items: center; justify-content: center; gap: 7px; width: 100%; min-height: 42px; margin-top: 4px; border: 0; background: none; color: #8fe0d2; font: 600 13px var(--body); cursor: pointer; }
+.bj-help .rl-i, .gh-ico .rl-i, .gh-chips .rl-i, .gh-ib .rl-i, .hb-way > svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.bj-steps { list-style: none; margin: 6px 0 0; padding: 6px 0 0; border-top: 1px solid var(--line); }
+.bj-steps button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 0; border: 0; background: none; color: var(--muted); font: 500 13px var(--body); text-align: left; cursor: pointer; }
+.bj-steps button:disabled { cursor: default; }
+.bj-steps i { display: grid; place-items: center; width: 22px; height: 22px; flex: none; border-radius: 50%; border: 1px solid rgba(255,255,255,.2); font: 600 11px var(--body); }
+.bj-steps .is-done i { color: #8fe0d2; border-color: rgba(111,211,193,.45); background: rgba(111,211,193,.14); }
+.bj-steps .is-now { color: var(--v-ink-1, #fff); font-weight: 700; } .bj-steps .is-now i { border-color: var(--purple-lt); }
+.bj-foot { display: flex; justify-content: space-between; margin: 4px 0 -8px; }
+.bj-foot button { min-height: 40px; padding: 0 2px; border: 0; background: none; color: var(--muted); font: 500 12.5px var(--body); cursor: pointer; }
+.bj-goals { list-style: none; margin: 8px 0 0; padding: 0; }
+.bj-goals li { padding: 9px 0; border-top: 1px solid var(--line); font-size: 12.5px; line-height: 1.4; color: var(--v-ink-2, #cfc9e2); }
+.bj-goals li:first-child { border-top: 0; }
+.bj-goals b { display: block; font-size: 13.5px; color: var(--v-ink-1, #fff); }
+.bj-note { margin: 4px 0 12px; padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,.04); font-size: 12.5px; line-height: 1.45; color: var(--v-ink-2, #cfc9e2); }
+.bj-note b { color: var(--v-ink-1, #fff); }
+.bj-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.bj-two .btn, .gh-card .btn { margin: 0; }
+
+/* ── HT Guide help: status card, bell entries, ask sheet, chat ── */
+.gh-card { border-color: rgba(111,211,193,.38); }
+.gh-card b { font-size: 14px; } .gh-card p { margin: 2px 0 0; font-size: 12.5px; line-height: 1.4; color: var(--v-ink-2, #cfc9e2); }
+.gh-card > .btn, .gh-card > .bj-two { width: 100%; margin-top: 11px; }
+.gh-who { display: flex; align-items: center; gap: 11px; }
+.gh-who > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.gh-who .btn, .gh-row .btn { flex: none; width: auto; min-height: 38px; padding: 0 13px; font-size: 12.5px; margin: 0; }
+.gh-row { padding: 8px 0; } .gh-row p { margin: 2px 0 0; font-size: 12.5px; }
+.gh-av { flex: none; display: grid; place-items: center; width: 38px; height: 38px; padding: 0; border-radius: 11px; border: 1px solid rgba(167,139,250,.35); background: rgba(167,139,250,.14); color: #fff; font: 700 15px var(--body); }
+button.gh-av { width: 44px; height: 44px; cursor: pointer; }
+.gh-ico { color: #8fe0d2; } .gh-ico .rl-i { width: 22px; height: 22px; }
+.gh-card .gh-gold { color: var(--gold); } .gh-card .gh-teal { color: #8fe0d2; font-weight: 600; }
+.gh-small { margin: 9px 0 0; font-size: 12px; line-height: 1.4; color: var(--muted); text-align: center; }
+.gh-sub { margin: 2px 0 12px; font-size: 13.5px; color: var(--muted); }
+.gh-err { margin: 8px 0; font-size: 12.5px; color: #ff8095; }
+.gh-topics { display: grid; gap: 7px; }
+.gh-topics button { min-height: 44px; padding: 8px 14px; border-radius: 12px; border: 1px solid var(--line); background: none; color: var(--text); font: 500 13.5px var(--body); text-align: left; cursor: pointer; }
+.gh-topics [aria-checked="true"] { border-color: var(--purple-lt); background: rgba(167,139,250,.16); font-weight: 700; }
+.gh-note, .gh-form textarea { width: 100%; box-sizing: border-box; padding: 11px 12px; border-radius: 12px; border: 1px solid var(--line); background: #100e17; color: var(--text); font: 400 16px/1.35 var(--body); resize: none; }
+.gh-note { margin: 12px 0 10px; }
+.gh-head { display: flex; align-items: center; gap: 10px; padding: 0 40px 12px 0; border-bottom: 1px solid var(--line); }
+.gh-head > div { flex: 1; min-width: 0; } .gh-head h3 { margin: 0; font-size: 16px; overflow-wrap: anywhere; } .gh-head small { font-size: 12px; color: var(--muted); }
+.gh-ib { flex: none; display: grid; place-items: center; width: 40px; height: 44px; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; }
+.gh-ib .rl-i { width: 19px; height: 19px; }
+.gh-menu, .gh-pick { margin-top: 10px; border: 1px solid var(--line); border-radius: 14px; background: #1d1a31; overflow: hidden; }
+.gh-menu[hidden], .gh-pick[hidden] { display: none; }
+.gh-menu button, .gh-pick button { display: block; width: 100%; min-height: 44px; padding: 10px 14px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--text); font: 500 13.5px var(--body); text-align: left; cursor: pointer; }
+.gh-menu > :first-child, .gh-pick > :first-child { border-top: 0; }
+.gh-menu .is-danger { color: #ff8095; } .gh-menu p { margin: 0; padding: 11px 14px; font-size: 12.5px; line-height: 1.4; color: var(--muted); }
+.gh-pick { max-height: 220px; overflow-y: auto; margin: 0 0 9px; }
+.gh-topic { margin: 10px 0 0; padding: 8px 11px; border-radius: 11px; background: rgba(255,255,255,.04); font-size: 12.5px; line-height: 1.4; color: var(--muted); overflow-wrap: anywhere; }
+.gh-topic.is-done { color: #8fe0d2; }
+.gh-list { list-style: none; margin: 12px 0; padding: 0; max-height: min(46vh, 420px); overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 8px; }
+.gh-list:empty { display: none; }
+.gh-msg { max-width: 82%; align-self: flex-start; } .gh-msg.is-me { align-self: flex-end; }
+.gh-msg > p { margin: 0; padding: 9px 12px; border-radius: 15px 15px 15px 5px; background: #29253d; color: #fff; font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
+.gh-msg.is-me > p { border-radius: 15px 15px 5px 15px; background: #5b3cb0; }
+.gh-kit, .gh-qa { border: 1px solid rgba(167,139,250,.35); border-radius: 15px; background: #1d1a31; color: var(--muted); font: 400 12.5px/1.45 var(--body); overflow: hidden; }
+.gh-kit { display: block; width: 230px; max-width: 100%; padding: 0; text-align: left; cursor: pointer; }
+.gh-kit img { display: block; width: 100%; height: 118px; object-fit: cover; object-position: 50% 50%; }
+.gh-kit span { display: block; padding: 9px 12px; } .gh-kit b, .gh-qa b { display: block; margin-bottom: 2px; color: #fff; font-size: 13px; }
+.gh-qa { padding: 10px 12px; }
+.gh-empty { margin: 22px 0; font-size: 13px; text-align: center; color: var(--muted); } .gh-empty[hidden], .gh-err[hidden] { display: none; }
+.gh-chips { display: flex; flex-wrap: wrap; gap: 7px; margin: 0 0 9px; }
+.gh-chips button { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 13px; border-radius: 99px; border: 1px solid var(--line); background: none; color: var(--text); font: 500 12.5px var(--body); cursor: pointer; }
+.gh-form { display: flex; gap: 8px; align-items: flex-end; } .gh-form textarea { flex: 1; min-height: 46px; max-height: 120px; field-sizing: content; }
+.gh-form .btn { flex: none; width: auto; min-height: 46px; padding: 0 16px; margin: 0; }
+.gh-closed { margin: 12px 0; font-size: 12.5px; color: var(--muted); text-align: center; }
+.invite-actions.is-stack { display: grid; }
+.help-gcs { margin: 9px 2px 0; font-size: 12.5px; color: var(--muted); } .help-gcs a { display: inline-block; padding: 6px 0; color: var(--purple-lt); font-weight: 600; }
+
+/* ── Helping Zone: my agents, and other ways to help ── */
+.hb-row.is-done { opacity: .72; }
+.hb-state { font-size: 13px; }
+.hb-small { margin: 0 0 4px; font-size: 12px; text-align: center; color: var(--muted); }
+.hb-ways { margin-top: 18px; }
+.hb-way { display: grid; grid-template-columns: 20px 1fr 16px; gap: 11px; align-items: center; width: 100%; min-height: 52px; padding: 10px 0; border: 0; border-top: 1px solid var(--line); background: none; color: var(--text); font: 400 13px var(--body); text-align: left; text-decoration: none; cursor: pointer; }
+.hz-sec + .hb-way { border-top: 0; }
+.hb-way > svg:first-child { width: 18px; height: 18px; color: var(--purple-lt); } .hb-way > svg:last-child { width: 15px; height: 15px; color: var(--dim); }
+.hb-way b { display: block; font-size: 13.5px; } .hb-way small { display: block; margin-top: 1px; font-size: 12px; line-height: 1.4; color: var(--muted); overflow-wrap: anywhere; }
+.hb-note { margin: 8px 0 0; padding: 11px 12px; border-radius: 12px; background: rgba(255,255,255,.04); font-size: 12.5px; line-height: 1.45; color: var(--muted); } .hb-note b { color: var(--text); }
+.gh-ask h3:focus, .gh-chat h3:focus { outline: none; box-shadow: none; }
+.gh-ask > .btn, .hb-acts .btn { width: 100%; margin: 0; }

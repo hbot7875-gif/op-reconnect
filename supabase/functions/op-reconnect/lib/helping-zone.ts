@@ -17,6 +17,7 @@ import { identityMap, type Identity } from './social-identity.ts'
 import { findFrozenGoal, goalTrackNames, myActivePd, ownerRawProgress } from './backup-pass.ts'
 import { helpingZoneGuide } from './guide.ts'
 import { guideHomeBase } from './guide-home-base.ts'
+import { myHelpAgents } from './guide-help.ts'
 
 /** Codenames + chosen Instagram / X for a set of agents, in one query. */
 async function codenames(supabase: SupabaseDB, agentNos: string[], content: GameContent): Promise<Map<string, Identity>> {
@@ -100,14 +101,18 @@ export async function getHelpingZone(supabase: SupabaseDB, content: GameContent,
   // The first view skips Backup Pass requests already listed under Open calls.
   const homeBaseP = guideHomeBase(supabase, content, agentNo, live.map((r: any) => r.id))
     .catch((e) => { console.error('guideHomeBase failed:', e instanceof Error ? e.message : e); return null })
-  const [guideBits, homeBase] = await Promise.all([
+  // My Agents shows whether or not Happy to help is on, so a Guide who
+  // turned it off can still finish or release.
+  const [guideBits, homeBase, myAgents] = await Promise.all([
     helpingZoneGuide(supabase, agentNo, { skipList: homeBaseP.then((h) => !!h) }).catch(() => ({ askGuide: false, guide: null })),
     homeBaseP,
+    myHelpAgents(supabase, agentNo).catch((e) => { console.error('myHelpAgents failed:', e instanceof Error ? e.message : e); return null }),
   ])
   return {
     success: true,
     ...guideBits,
     homeBase,
+    myAgents: myAgents?.rows.length ? myAgents : null,
     backupPasses: passCount || 0,
     asOwner: ownerRow ? await ownerView(supabase, ownerRow, names, places) : null,
     asHelper: helperRow ? await helperView(supabase, agentNo, helperRow, names, places) : null,

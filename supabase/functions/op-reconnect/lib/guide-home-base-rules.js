@@ -24,8 +24,8 @@ export const HB_FILTERS = Object.freeze(['all', 'soon', 'team', 'almost', 'stuck
 
 // Tiers: smaller = more urgent. Each agent is listed once, under their most
 // urgent reason; the other reasons still count toward the chips.
-const TIER = { urgent: 0, backup: 1, unanswered: 2, soon: 3, waiting: 4, teamPost: 4, almost: 5, stuck: 6, asked: 7, noTeam: 8 }
-const FILTER_OF = { urgent: 'soon', soon: 'soon', backup: 'asked', unanswered: 'asked', asked: 'asked', waiting: 'team', teamPost: 'team', noTeam: 'team', almost: 'almost', stuck: 'stuck' }
+const TIER = { guideAsk: -1, urgent: 0, backup: 1, unanswered: 2, soon: 3, waiting: 4, teamPost: 4, almost: 5, stuck: 6, asked: 7, noTeam: 8 }
+const FILTER_OF = { guideAsk: 'asked', urgent: 'soon', soon: 'soon', backup: 'asked', unanswered: 'asked', asked: 'asked', waiting: 'team', teamPost: 'team', noTeam: 'team', almost: 'almost', stuck: 'stuck' }
 
 const t = (iso) => { const n = Date.parse(iso || ''); return Number.isFinite(n) ? n : null }
 const DAY = 86_400_000
@@ -41,9 +41,11 @@ const DAY = 86_400_000
  *   backup       { expiresAt, ... } open Home Base Backup Pass request, or null
  *   ask          { replies, createdAt, ... } open Bulletin question, or null
  *   teamPost     { createdAt, ... } open Home Base "Find teammates" post, or null
+ *   guideAsk     { topic, note, at } asked an HT Guide for help here, or null
  */
 export function hbReasons(a, now = Date.now()) {
   const out = []
+  if (a.guideAsk) out.push({ k: 'guideAsk', key: t(a.guideAsk.at) ?? now })
   if (a.backup && (t(a.backup.expiresAt) ?? 0) > now) out.push({ k: 'backup', key: t(a.backup.expiresAt) })
   if (a.ask) out.push({ k: (Number(a.ask.replies) || 0) === 0 ? 'unanswered' : 'asked', key: t(a.ask.createdAt) ?? now })
   if (a.teamPost) out.push({ k: 'teamPost', key: t(a.teamPost.createdAt) ?? now })
@@ -79,7 +81,8 @@ export const hbFilters = (reasons) => [...new Set(reasons.map((r) => FILTER_OF[r
  *  agents who appear offline (the server passes false for them). */
 export function hbCompare(a, b) {
   const ra = a.reasons[0], rb = b.reasons[0]
-  return TIER[ra.k] - TIER[rb.k] || Number(!!b.active) - Number(!!a.active) || (ra.key ?? 0) - (rb.key ?? 0)
+  // Someone is already helping them: still listed, after everyone waiting.
+  return Number(!!a.assigned) - Number(!!b.assigned) || TIER[ra.k] - TIER[rb.k] || Number(!!b.active) - Number(!!a.active) || (ra.key ?? 0) - (rb.key ?? 0)
 }
 
 /**
@@ -93,7 +96,7 @@ export function buildHomeBaseSupport(agents, now = Date.now()) {
     if (!a?.cardKey) continue
     const reasons = hbReasons(a, now)
     if (!reasons.length) continue
-    listed.push({ a, reasons, active: !!a.active })
+    listed.push({ a, reasons, active: !!a.active, assigned: !!a.assigned })
   }
   listed.sort(hbCompare)
   const counts = Object.fromEntries(HB_FILTERS.map((f) => [f, 0]))
@@ -107,6 +110,9 @@ export function buildHomeBaseSupport(agents, now = Date.now()) {
       reasons: reasons.map((r) => r.k), filters: hbFilters(reasons),
     }
     if (a.social) row.social = a.social
+    if (a.guideAsk) row.guideAsk = { topic: a.guideAsk.topic, note: a.guideAsk.note || null, at: a.guideAsk.at }
+    // { mine, id?, status?, by?, waiting? }: who is helping. A codename, never a number.
+    if (a.assigned) row.assigned = a.assigned
     if (a.backup) row.backup = { requestId: a.backup.requestId, label: a.backup.label || null, from: a.backup.from, to: a.backup.to, expiresAt: a.backup.expiresAt }
     if (a.ask) row.ask = { postId: a.ask.postId, topic: a.ask.topic || null, body: a.ask.body || null, replies: Number(a.ask.replies) || 0, createdAt: a.ask.createdAt }
     if (a.teamPost) row.teamPost = { postId: a.teamPost.postId, createdAt: a.teamPost.createdAt, seats: a.teamPost.seats || null }
@@ -114,7 +120,7 @@ export function buildHomeBaseSupport(agents, now = Date.now()) {
       row.shared = true
       if (Number.isFinite(a.pct)) row.pct = a.pct
       if (Number.isFinite(a.deadlineMs) && a.deadlineMs > 0) row.endsAt = new Date(now + a.deadlineMs).toISOString()
-      row.day = Math.max(1, Math.floor((now - (t(a.activatedAt) ?? now)) / DAY) + 1)
+      if (t(a.activatedAt) != null) row.day = Math.max(1, Math.floor((now - (t(a.activatedAt) ?? now)) / DAY) + 1)
       if (a.team) row.team = { joined: a.team.joined, total: a.team.total, since: a.team.since }
       else if (!a.teamDone) row.team = null
       if (a.teamDone) row.teamDone = true
@@ -188,7 +194,7 @@ export const HB_FRESH_LIMIT = 8
 /** Pool → newest public asks [{ at, a }], newest first. */
 export function helpFreshEntries(pool = [], limit = HB_FRESH_LIMIT) {
   const ms = (v) => { const x = Date.parse(v || ''); return Number.isFinite(x) ? x : 0 }
-  return pool.map((a) => ({ a: a.no, at: Math.max(ms(a.ask?.createdAt), ms(a.teamPost?.createdAt), ms(a.backup?.openedAt)) }))
+  return pool.map((a) => ({ a: a.no, at: Math.max(ms(a.ask?.createdAt), ms(a.teamPost?.createdAt), ms(a.backup?.openedAt), ms(a.guideAsk?.at)) }))
     .filter((e) => e.at > 0).sort((x, y) => y.at - x.at).slice(0, limit)
     .map((e) => ({ a: e.a, at: new Date(e.at).toISOString() }))
 }

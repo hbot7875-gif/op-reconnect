@@ -15,9 +15,12 @@ test('Guide stars at 1 / 3 / 7 / 15 / 30 assists', () => {
 test('Guide is a live tag read from guide_n; AGENT000 stays hidden', () => {
   assert.ok(LIVE_TAGS.includes('guide'))
   assert.equal(PIN_CODE.guide, 'g')
-  assert.deepEqual(tagsFromRow({ guide_n: 12, connector_q: 1 }, 'AGENT123').guide, { stars: 3, count: 12, gold: false })
-  assert.equal(tagsFromRow({ guide_n: 0 }, 'AGENT123').guide, undefined)
-  assert.deepEqual(tagsFromRow({ guide_n: 50 }, 'AGENT000'), {})
+  assert.deepEqual(tagsFromRow({ guide_n: 12, connector_q: 1 }, 'AGENT123', { guideOn: true }).guide, { stars: 3, count: 12, gold: false })
+  // Happy to help off (or a surface that forgets to say): no Guide tag, others stay.
+  assert.equal(tagsFromRow({ guide_n: 12, connector_q: 1 }, 'AGENT123').guide, undefined)
+  assert.ok(tagsFromRow({ guide_n: 12, connector_q: 1 }, 'AGENT123').connector)
+  assert.equal(tagsFromRow({ guide_n: 0 }, 'AGENT123', { guideOn: true }).guide, undefined)
+  assert.deepEqual(tagsFromRow({ guide_n: 50 }, 'AGENT000', { guideOn: true }), {})
 })
 
 test('earning needs 5 restored districts and 30 days', () => {

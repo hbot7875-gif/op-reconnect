@@ -2,6 +2,7 @@
 // replied). AGENT000: Settings → Help inbox. The server (lib/help.ts)
 // attaches the agent's stream details itself and decides who may answer.
 
+import { GC_LINKS } from './gc-invite-rules.js'
 import { el, esc, showOverlay, hideOverlay, toast, getState, setState } from './state.js'
 import { call } from './api.js'
 import { getAgentNo } from './session.js'
@@ -74,6 +75,7 @@ export function openHelp({ tab = 'new' } = {}) {
     </div>
     <section class="help-pane" data-pane="new">
       <button type="button" class="gk-open help-guides" data-guides>${rcIcon('book')}<span><b>New to ReConnect?</b><small>See the visual guides: Home Base, missions, partners and the ARMY Bomb</small></span>${rcIcon('arrowRight')}</button>
+      <p class="help-gcs">Ask other ARMYs on Instagram: <a href="${GC_LINKS.discussion}" target="_blank" rel="noopener">Discussion GC</a> · <a href="${GC_LINKS.updates}" target="_blank" rel="noopener">Main GC (updates)</a></p>
       <p class="help-lede">Something not working? Have a question? Tell us here and we'll get back to you! 💜</p>
       <form class="help-form">
         <fieldset class="help-topics"><legend>What do you need help with?</legend>

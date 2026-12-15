@@ -17,6 +17,7 @@ import { renderWorld, renderGoldenCorner, renderSerendipityRoom, checkForBirthda
 import { checkForRunAmiLaunch } from './run-army.js'
 import { checkForWarUnlock } from './war-unlock.js'
 import { checkForHelpIntro } from './help-intro.js'
+import { gcOnBell, isBeginner, settleBeginnerAnnouncements } from './beginner-rules.js'
 import { checkForCollectionXpIntro } from './collection-xp-announce.js'
 import { checkForSweepAnnounce } from './sweep-announce.js'
 import { checkForCommunityTagsAnnounce } from './community-tags-announce.js'
@@ -280,27 +281,38 @@ subscribe((state) => {
   // next refresh (90 s), so nothing stacks and none gets in front of it.
   // Archived: the thank-you letter (once) takes the place of the event popups.
   if (!(LIB_ARCHIVED ? checkForLibThanks(state) : checkForLibLetter(state))) {
+    // Still learning Home Base: announcements meant for agents who already
+    // know the game don't pop up (beginner-rules.js). Some are on the bell.
+    const beginner = isBeginner(state)
+    if (beginner) settleBeginnerAnnouncements(localStorage, getAgentNo())
     checkForBadgeUnlocks(state)
-    // Signal Sweep missed-day deduction: announced before it starts.
-    checkForSweepAnnounce(state)
-    checkForExamModeAnnounce(state)
-    checkForBirthdayEraPopup(state)
-    checkForRunAmiLaunch(state)
+    if (!beginner) {
+      // Signal Sweep missed-day deduction: announced before it starts.
+      checkForSweepAnnounce(state)
+      checkForExamModeAnnounce(state)
+      checkForBirthdayEraPopup(state)
+      checkForRunAmiLaunch(state)
+    }
     checkForWarUnlock(state)
-    checkForHelpIntro(state)
-    checkForCollectionXpIntro(state)
+    if (!beginner) {
+      checkForHelpIntro(state)
+      checkForCollectionXpIntro(state)
+    }
     // Makers only, once: their Creator Tags on the Agent Card.
     checkForCommunityTagsAnnounce(state)
     checkForTagRewards(state)
     // The Bomb warning goes first: missing it can cost the whole agent file.
     checkForBombNudge(state)
-    checkForMamaTeamPopup(state)
-    checkForMamaLivePopup(state)
+    if (!beginner) {
+      checkForMamaTeamPopup(state)
+      checkForMamaLivePopup(state)
+    }
     // Before usernames switch on (and until confirmed): the account notice.
     // Social identity first, then the Team GC announcement (lib-team-gc-popup.js).
     checkForSocialNotice(state, { onClosed: () => { if (!LIB_ARCHIVED) checkForTeamGcAnnounce(getState()) } })
     if (!LIB_ARCHIVED) checkForTeamGcAnnounce(state)
-    checkForGcInvite(state)
+    // Group chats: on the bell for agents who started with the beginner steps.
+    if (!gcOnBell(localStorage, getAgentNo())) checkForGcInvite(state)
     if (!LIB_ARCHIVED) checkForLibPopup(state)
   }
   checkForVotingAlerts(state.voting?.alerts)

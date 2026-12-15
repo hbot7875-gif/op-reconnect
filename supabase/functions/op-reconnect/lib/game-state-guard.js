@@ -53,7 +53,7 @@ export const BUSY = Object.freeze({ success: false, error: 'busy', retryable: tr
 // an agent does clears it.
 const READ_ONLY = /^(get|ping|lookup|check|list|search|preview|validate)/i
 const NOT_STATE = new Set([
-  'trackEngagement', 'albumState', 'amIPlaylistMaker',
+  'trackEngagement', 'albumState', 'amIPlaylistMaker', 'guideHelpChat', 'guideHelpSend',
   'sendLibChat', 'reactLibChat', 'reportLibChat', 'sendLibTeamChat', 'reactLibTeamChat', 'reportLibTeamChat',
   'libPickWord', 'libFriendSearch', 'libFriendMark',
   'sendBattleChat', 'reactBattleChat', 'reportBattleChat',

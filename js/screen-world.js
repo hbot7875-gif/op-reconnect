@@ -27,6 +27,8 @@ import { districtFraction } from './ui-district.js'
 import { districtGoalsLeft, districtPercent } from './district-progress.js'
 import { renderWardTiles, glanceStrip, wardDisplayName, districtDisplayName, HOME_BASE_WARD } from './ward-tiles.js'
 import { renderCityMap } from './city-map.js'
+import { beginnerCard } from './beginner-journey.js'
+import { homeBaseHelpCard } from './guide-help.js'
 import { armyBombInnerHtml } from './army-bomb.js'
 import { districtIcon } from './landmarks.js'
 import { openFinder } from './search.js'
@@ -103,6 +105,11 @@ export function renderWorld(container, state) {
     wrap.appendChild(entry)
     startCityClock()
   }
+  // New agents: the next beginner step, and an open HT Guide chat.
+  const begin = beginnerCard(state)
+  if (begin) wrap.appendChild(begin)
+  const helpChat = homeBaseHelpCard(state, { onlyChat: true })
+  if (helpChat) wrap.appendChild(helpChat)
   // Rap Line to 1B: informational Spotify totals, high enough to be seen
   // without scrolling past the City map. Not part of any mission or reward.
   wrap.appendChild(raplineTrackerCard())

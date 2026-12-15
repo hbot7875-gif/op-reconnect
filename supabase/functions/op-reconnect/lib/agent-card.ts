@@ -35,7 +35,7 @@ import {
 import { tagsFromRow, chosenTags, ownConnector, ownGuide, ownAmbassador } from './community-tags-rules.js'
 import { tagRow } from './referrals.ts'
 
-const CARD_COLS = 'agent_no, codename, mode, card_key, card_bio, card_fav_badge, card_skin, card_show_district, card_share_charge, card_bio_hidden_at, card_bio_locked_until, card_live, avatar_crop, card_tags'
+const CARD_COLS = 'agent_no, codename, mode, card_key, card_bio, card_fav_badge, card_skin, card_show_district, card_share_charge, card_bio_hidden_at, card_bio_locked_until, card_live, avatar_crop, card_tags, guide_optin'
 const agentOf = (p: any) => String(p?.agentNo || '').trim().toUpperCase()
 const fail = (error: string) => ({ success: false, error })
 
@@ -209,7 +209,7 @@ export async function getAgentCard(supabase: SupabaseDB, content: GameContent, p
   const invite = isSelf ? null : inviteOption(content, viewerQuest, districtId, player.card_show_district !== false)
 
   const xp = Number(board.row?.xp) || 0
-  const tags = tagsFromRow(creatorN.row, target)
+  const tags = tagsFromRow(creatorN.row, target, { guideOn: player.guide_optin === true })
   const card: any = (publicCardView as (o: any) => any)({
     player,
     board: board.row,

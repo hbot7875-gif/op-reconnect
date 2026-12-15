@@ -560,60 +560,6 @@ function compose(k, c) {
   }
 }
 
-/* Ask a Guide (HT Guide, Community Tags Phase 2): an Ask ARMY post with a
- * Home Base starter. The server marks it "New agent" while the asker hasn't
- * restored Home Base, so opted-in Guides see it in their Helping Zone. */
-const GUIDE_TOPICS = [
-  ['streams', 'Setting up streams', 'streaming', 'How do I connect my streams so my plays count?'],
-  ['team', 'ReConnect team', 'missions', 'How do I find a ReConnect team for Home Base?'],
-  ['plays', 'Plays not counting', 'streaming', 'My plays aren’t counting on Home Base. What should I check?'],
-  ['next', 'What to do next', 'basics', 'I’m on Home Base. What should I do next?'],
-]
-export async function openAskGuide({ step = null } = {}) {
-  const s = sheet('<h2>Ask a Guide</h2><div class="blt-loading" role="status">One moment…</div>')
-  const c = await api('getBulletinCompose')
-  if (!s.isConnected) return
-  if (!c?.success) { s.innerHTML = `<h2>Ask a Guide</h2><p class="blt-sub">${esc(errorText(c?.error))}</p>`; return }
-  if (c.open.includes('ask') || c.postsToday >= 4) {
-    s.innerHTML = `<h2>Ask a Guide</h2><div class="blt-locked">${rcIcon('chat')}<b>${c.open.includes('ask') ? 'You already have a question open' : 'You’ve posted 4 times today'}</b>
-      <p>${c.open.includes('ask') ? 'Guides can see it on the City Bulletin. You can edit it there.' : 'Try again tomorrow.'}</p></div>
-      <div class="blt-actions"><button class="btn btn-ghost" type="button" data-cancel>Close</button><button class="btn btn-primary" type="button" data-board>Open Bulletin</button></div>`
-    s.querySelector('[data-cancel]').onclick = hideOverlay
-    s.querySelector('[data-board]').onclick = () => { hideOverlay(); goBulletin(null, 'ask') }
-    return
-  }
-  let pick = GUIDE_TOPICS.find((t) => t[0] === step) || null
-  s.innerHTML = `<h2>Ask a Guide</h2><p class="blt-sub">Guides are agents who’ve been around a while and offered to help new agents with Home Base.</p>
-    <div class="blt-h">What do you need help with?</div>
-    <div class="blt-chips gd-topics">${GUIDE_TOPICS.map((t) => `<button type="button" data-v="${t[0]}" class="${pick?.[0] === t[0] ? 'is-on' : ''}">${esc(t[1])}</button>`).join('')}</div>
-    ${field('Your question', BODY_MAX.ask, pick ? pick[3] : '', 'Tell them where you’re stuck')}
-    <ul class="blt-rules"><li>${rcIcon('users')}<span>Posted on the City Bulletin, marked New agent, so Guides can find it. Anyone can reply.</span></li>
-      <li>${rcIcon('check')}Mark the reply that helped as the Helpful answer.</li>
-      <li>${rcIcon('lock')}Don’t share agent numbers, links or contact details.</li></ul>${errBox}
-    <div class="blt-actions"><button class="btn btn-ghost" type="button" data-cancel>Cancel</button><button class="btn btn-primary" type="button" data-post>Ask</button></div>`
-  wireCount(s)
-  const ta = s.querySelector('textarea')
-  chips(s, (v) => {
-    const was = pick
-    pick = GUIDE_TOPICS.find((t) => t[0] === v)
-    if (!cleanText(ta.value) || (was && cleanText(ta.value) === cleanText(was[3]))) { ta.value = pick[3]; ta.oninput?.() }
-  })
-  s.querySelector('[data-cancel]').onclick = hideOverlay
-  s.querySelector('[data-post]').onclick = async (e) => {
-    const text = cleanText(ta.value)
-    if (!pick) return showErr(s, 'Pick what you need help with.')
-    if (!text) return showErr(s, errorText('empty'))
-    const bad = textProblem(text, BODY_MAX.ask)
-    if (bad) return showErr(s, errorText(bad))
-    e.target.disabled = true
-    const res = await api('postBulletin', { kind: 'ask', body: text, topic: pick[2] })
-    if (!res?.success) { e.target.disabled = false; return showErr(s, errorText(res?.error)) }
-    hideOverlay()
-    toast('Asked! Guides will see your question.')
-    goBulletin(null, 'ask', res.id || null)
-  }
-}
-
 /* Your own post */
 function openManage(m) {
   const team = m.kind === 'team' || m.kind === 'plan'

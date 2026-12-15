@@ -13,8 +13,8 @@
 // current "show my district" and "appear offline" settings, leave and
 // retirement. An agent who hides their district is blanked here before the
 // rules run, whatever the pool says. Per request: Guide rule + Happy to help (3), pool (1),
-// blocks (1), current settings + retirement (1), leave (1), usernames for
-// the rows sent (1). Nothing polls:
+// blocks (1), live help cases (1), current settings + retirement (1), leave
+// (1), usernames for the rows sent (1). Nothing polls:
 //   guideHomeBase       rides on getHelpingZone: chip counts + the first 3
 //   guideHomeBaseList   See all / a chip: 30 rows at a time
 //   guideHomeBaseAgent  one agent's streams left, when a Guide opens them
@@ -47,6 +47,24 @@ import { applyCurrentSettings, buildHomeBaseSupport, helpFreshEntries, newestHel
 const SAFE_NO = /^[A-Za-z0-9_-]{1,40}$/
 const fail = (error: string) => ({ success: false, error })
 const ADMIN_NO = 'AGENT000'
+
+/** Every live help case (expired ones are ignored here, so an assignment is
+ *  free again the moment it runs out), as agent → case. Small: at most one
+ *  per new agent. */
+async function liveHelp(supabase: SupabaseDB) {
+  const { data, error } = await supabase.from('rc_guide_help')
+    .select('id, newcomer, guide, status, extended, expires_at, topic, note, created_at, g:rc_players!rc_guide_help_guide_fkey(codename)')
+    .is('closed_at', null).gt('expires_at', new Date().toISOString()).limit(500)
+  if (error) throw new Error(`live help: ${error.message}`)
+  return new Map<string, any>(((data || []) as any[]).map((h) => [h.newcomer, h]))
+}
+
+/** Everyone blocked with this agent, either way. */
+async function myBlocks(supabase: SupabaseDB, me: string) {
+  const { data, error } = await supabase.from('rc_social_blocks').select('agent_no, blocked_no').or(`agent_no.eq.${me},blocked_no.eq.${me}`)
+  if (error) throw new Error(`blocks: ${error.message}`)
+  return new Set<string>((data || []).map((r: any) => (r.agent_no === me ? r.blocked_no : r.agent_no)))
+}
 const POOL_KEY = 'guide_hb_pool_v3'
 const POOL_MS = 90_000
 
@@ -139,16 +157,22 @@ async function computePool(supabase: SupabaseDB, content: GameContent) {
  *  blocks, and each agent's current settings, leave and retirement. */
 async function guideView(supabase: SupabaseDB, content: GameContent, me: string) {
   if (!me || !SAFE_NO.test(me)) return null
-  const [isGuide, pool] = await Promise.all([
+  const [isGuide, pool, help, blocked] = await Promise.all([
     activeGuide(supabase, me),
     cachedJson(supabase, POOL_KEY, POOL_MS, () => computePool(supabase, content)),
+    liveHelp(supabase),
+    myBlocks(supabase, me),
   ])
   if (!isGuide) return null
   const others = ((pool || []) as any[]).filter((a) => a.no !== me && a.no !== ADMIN_NO)
+  // Someone who asked a moment ago may not be in the shared pool yet.
+  const inPool = new Set(others.map((a) => a.no))
+  for (const h of help.values()) {
+    if (h.status === 'open' && !inPool.has(h.newcomer) && h.newcomer !== me) others.push({ no: h.newcomer, pct: null, activatedAt: null, endsAt: null, team: null, teamDone: true, playing: false })
+  }
   if (!others.length) return { agents: [], support: buildHomeBaseSupport([]) }
   const nos = others.map((a) => a.no)
-  const [blocked, current, leave] = await Promise.all([
-    blockedWith(supabase, me, nos),
+  const [current, leave] = await Promise.all([
     supabase.from('rc_players').select('agent_no, card_key, codename, card_show_district, appear_offline, rc_agents(retired_at)').in('agent_no', nos),
     onLeave(supabase, nos),
   ])
@@ -158,7 +182,15 @@ async function guideView(supabase: SupabaseDB, content: GameContent, me: string)
   const agents = others.filter((a) => {
     const c = curOf.get(a.no)
     return c?.card_key && !c.rc_agents?.retired_at && !blocked.has(a.no) && !leave.has(a.no)
-  }).map((a) => applyCurrentSettings(a, curOf.get(a.no), now))
+  }).map((a) => {
+    const row: any = applyCurrentSettings(a, curOf.get(a.no), now)
+    const h = help.get(a.no)
+    if (h?.status === 'open') row.guideAsk = { topic: h.topic, note: h.note, at: h.created_at }
+    else if (h?.guide === me) row.assigned = { mine: true, id: h.id, status: h.status, expiresAt: h.expires_at, canExtend: h.status === 'outside' && !h.extended }
+    // The Guide's codename, unless the two of them are blocked.
+    else if (h) row.assigned = { mine: false, by: blocked.has(h.guide) ? null : h.g?.codename || null, waiting: h.status === 'offered' }
+    return row
+  })
   return { agents, support: buildHomeBaseSupport(agents, now) }
 }
 
@@ -234,7 +266,8 @@ let freshMemo: { at: number; v: any[] } | null = null
 
 async function computeFresh(supabase: SupabaseDB, content: GameContent) {
   const pool = await cachedJson(supabase, POOL_KEY, POOL_MS, () => computePool(supabase, content))
-  const entries = helpFreshEntries((pool || []) as any[])
+  const asked = [...(await liveHelp(supabase)).values()].filter((h) => h.status === 'open').map((h) => ({ no: h.newcomer, guideAsk: { at: h.created_at } }))
+  const entries = helpFreshEntries([...asked, ...((pool || []) as any[])])
   const authors = [...new Set(entries.map((e: any) => e.a))].filter((n) => SAFE_NO.test(n))
   let blocks: any[] = []
   if (authors.length) {

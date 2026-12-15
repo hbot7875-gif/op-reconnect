@@ -11,8 +11,10 @@
 // "Help", the Bulletin post (its own Ask-to-join / reply rules apply there),
 // the Agent Card viewer and the Guide Kit.
 
-import { socialLineHtml } from './social-line.js'
-import { el, esc } from './state.js'
+import { socialIcon, socialItems, socialLineHtml } from './social-line.js'
+import { el, esc, toast } from './state.js'
+import { rcIcon } from './reconnect-icons.js'
+import { GUIDE_INTRO, HELP_MAX_AGENTS, HELP_TOPIC_SHORT, helpError } from '../supabase/functions/op-reconnect/lib/guide-help-rules.js'
 import { ASK_TOPICS } from '../supabase/functions/op-reconnect/lib/bulletin-rules.js'
 import { HB_FILTERS, shownReason } from '../supabase/functions/op-reconnect/lib/guide-home-base-rules.js'
 
@@ -46,10 +48,24 @@ const seatsHtml = (team) => (team?.total
   ? `<span class="hb-seats" aria-label="${team.joined} of ${team.total} seats">${Array.from({ length: team.total }, (_, i) => `<i class="${i < team.joined ? '' : 'o'}"></i>`).join('')}</span>` : '')
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
 
+/** Where my own help stands. */
+function statusHtml(status, expiresAt, now = Date.now()) {
+  if (status === 'offered') return `<span class="hb-t-gold">Waiting for response</span>${left(expiresAt, now) ? ` · ends in ${esc(left(expiresAt, now))}` : ''}`
+  if (status === 'outside') return `<span class="hb-t-teal">Helping outside HT</span>${left(expiresAt, now) ? ` · ${esc(left(expiresAt, now))} left` : ''}`
+  if (status === 'active') return '<span class="hb-t-teal">Currently helping</span>'
+  return '<span class="hb-t-dim">Finished</span>'
+}
+
 /** The coloured line under a name: the agent's most urgent reason, or
  *  under a chip, their most urgent reason for that chip. */
 export function reasonHtml(r, now = Date.now(), filter = 'all') {
   const k = shownReason(r.reasons, filter)
+  if (r.assigned) {
+    const a = r.assigned
+    if (!a.mine) return `<span class="hb-t-dim">Guide assigned</span> · ${a.by ? `${esc(a.by)} ${a.waiting ? 'offered to help' : 'is helping'}` : 'someone is helping'}`
+    return statusHtml(a.status, a.expiresAt, now)
+  }
+  if (k === 'guideAsk') return `<span class="hb-t-teal">Asked a Guide</span> · ${esc(HELP_TOPIC_SHORT[r.guideAsk?.topic] || 'Question')}`
   if (k === 'urgent' || k === 'soon') return `<span class="hb-t-${deadlineTone(r.endsAt, now) || 'gold'}">Ends in ${esc(left(r.endsAt, now) || 'soon')}</span>${Number.isFinite(r.pct) ? ` · ${r.pct}%` : ''}`
   if (k === 'backup') return `<span class="hb-t-gold">Backup Pass open</span> · ${esc(r.backup.from)} → ${esc(r.backup.to)}${left(r.backup.expiresAt, now) ? ` · ${esc(left(r.backup.expiresAt, now))} left` : ''}`
   if (k === 'unanswered') return `<span class="hb-t-teal">Asked a question</span> · no replies yet`
@@ -71,7 +87,7 @@ export function reasonHtml(r, now = Date.now(), filter = 'all') {
 /** The small mono line: day + % when shared, a quiet note when not. */
 function metaHtml(r, k) {
   if (!r.shared) return '<span class="hb-meta">Progress private</span>'
-  const bits = [`DAY ${r.day}`]
+  const bits = r.day ? [`DAY ${r.day}`] : []
   if (Number.isFinite(r.pct) && !['urgent', 'soon', 'almost'].includes(k)) bits.push(`${r.pct}%`)
   const tone = deadlineTone(r.endsAt)
   if (tone && !['urgent', 'soon'].includes(k)) bits.push(`<span class="hb-t-${tone}">ENDS IN ${esc(left(r.endsAt).toUpperCase())}</span>`)
@@ -81,14 +97,45 @@ function metaHtml(r, k) {
 /** Which existing feature the row's button uses. */
 export function actionFor(r, { helping = false, filter = 'all' } = {}) {
   const k = shownReason(r.reasons, filter)
+  if (r.assigned) return r.assigned.mine && r.assigned.status === 'active' ? { kind: 'chat', label: 'Open chat' } : { kind: 'open', label: 'View' }
+  if (k === 'guideAsk') return { kind: 'help', label: 'I’ll help' }
   if (k === 'backup' && r.backup && !helping) return { kind: 'backup', label: 'Help ↗' }
   if ((k === 'unanswered' || k === 'asked') && r.ask) return { kind: 'ask', label: 'Reply ↗' }
   if (k === 'teamPost' && r.teamPost) return { kind: 'team', label: 'Team post ↗' }
   if (r.ask && !r.backup) return { kind: 'ask', label: 'Reply ↗' }
-  return { kind: 'open', label: 'Open' }
+  return { kind: 'help', label: 'I’ll help' }
 }
 
-function runAction(act, r, api) {
+/** "I'll help": one tap reserves the agent and sends one offer (or, when
+ *  they asked, opens the chat). The server decides who was first. */
+async function startHelp(r, api, btn, { outside = false } = {}) {
+  btn.disabled = true
+  const res = await api.call('guideHelpStart', { agentNo: api.agentNo(), cardKey: r.cardKey, ...(outside ? { outside: true } : {}) }).catch(() => null)
+  if (!res?.success) {
+    btn.disabled = false
+    toast(helpError(res?.error))
+    if (res?.error === 'taken') { r.assigned = { mine: false, by: null }; api.changed = true }
+    return
+  }
+  api.changed = true
+  r.assigned = { mine: true, id: res.id, status: res.status }
+  if (res.status === 'active') { api.openChat(res.id); return }
+  toast(outside ? 'Other Guides can see you’re helping them. This ends after 24 hours.' : `Offer sent. You’ll see it on your bell if ${r.codename} accepts.`)
+  api.back()
+}
+
+async function endHelp(id, op, api, btn) {
+  btn.disabled = true
+  const res = await api.call('guideHelpAct', { agentNo: api.agentNo(), id, op }).catch(() => null)
+  if (!res?.success) { btn.disabled = false; toast(helpError(res?.error)); return }
+  api.changed = true
+  toast(op === 'extend' ? 'Okay, 24 more hours.' : 'Done. Other Guides can help them now.')
+  api.back()
+}
+
+function runAction(act, r, api, btn) {
+  if (act.kind === 'help') return startHelp(r, api, btn)
+  if (act.kind === 'chat') return api.openChat(r.assigned.id)
   if (act.kind === 'backup') return api.helpBackup(r.backup.requestId, r.codename)
   if (act.kind === 'ask') return api.openPost({ kind: 'ask', id: r.ask.postId })
   if (act.kind === 'team') return api.openPost({ kind: 'team', id: r.teamPost.postId })
@@ -113,7 +160,7 @@ function rowEl(r, api, filter = 'all') {
   const act = actionFor(r, { helping: api.helping, filter })
   const b = el('button', 'btn-mini hz-help', esc(act.label))
   b.type = 'button'
-  b.onclick = () => runAction(act, r, api)
+  b.onclick = () => runAction(act, r, api, b)
   row.appendChild(b)
   return row
 }
@@ -152,6 +199,56 @@ export function homeBaseBlock(hb, api) {
     box.appendChild(all)
   }
   return box
+}
+
+/** One of my agents: where it stands and the one thing to do next. */
+function myRowEl(r, api) {
+  const done = r.status === 'done'
+  const why = done ? `<span class="hb-t-${r.restored ? 'teal' : 'dim'}">${r.restored ? 'Home Base restored ✓' : 'Finished'}</span>`
+    : statusHtml(r.status, r.expiresAt) + (r.restored ? ' · <span class="hb-t-teal">Home Base restored ✓</span>' : '')
+  const row = el('div', `hb-row${done ? ' is-done' : ''}`, `<button type="button" class="hb-av" data-card aria-label="${esc(r.codename)}’s Agent Card">${esc((r.codename || 'A').trim().charAt(0).toUpperCase())}</button>
+    <div class="hb-main"><button type="button" class="hb-who" data-card>${esc(r.codename)}</button><span class="hb-why">${why}</span>
+      ${Number.isFinite(r.pct) ? `<span class="hb-bar"><i style="width:${Math.max(2, Math.min(100, r.pct))}%"></i></span><span class="hb-meta">${r.pct}%</span>` : !done && !r.shared ? '<span class="hb-meta">Progress private</span>' : ''}</div>`)
+  for (const b of row.querySelectorAll('[data-card]')) b.onclick = () => api.openCard(r.cardKey)
+  const chat = done || r.status === 'active'
+  const b = el('button', 'btn-mini hz-help', done ? 'Read chat' : chat ? 'Open chat' : 'View')
+  b.type = 'button'
+  b.onclick = () => (chat ? api.openChat(r.id) : openHomeBaseAgent({
+    cardKey: r.cardKey, codename: r.codename, shared: r.shared, pct: r.pct, reasons: [],
+    assigned: { mine: true, id: r.id, status: r.status, expiresAt: r.expiresAt, canExtend: r.canExtend },
+  }, api))
+  row.appendChild(b)
+  return row
+}
+
+const MY_ROWS = 3
+/** My Agents: the first few, and See all (already loaded, no new read). */
+export function myAgentsBlock(my, api) {
+  const box = el('div', 'hz-block hb-mine')
+  box.appendChild(el('div', 'hz-sec', `<span>My agents</span><b>${my.live} of ${HELP_MAX_AGENTS}</b>`))
+  const rows = el('div', 'hb-rows')
+  for (const r of my.rows.slice(0, MY_ROWS)) rows.appendChild(myRowEl(r, api))
+  box.appendChild(rows)
+  if (my.rows.length > MY_ROWS) {
+    const all = el('button', 'hb-all', `See all ${my.rows.length} ›`)
+    all.type = 'button'
+    all.onclick = () => api.show(myAgentsSheet(my, api))
+    box.appendChild(all)
+  }
+  return box
+}
+export function myAgentsSheet(my, api) {
+  const sheet = el('div', 'sheet hz-sheet hb-list')
+  sheet.append(el('div', 'eyebrow', 'HELPING ZONE'), el('h3', 'hz-title', 'My agents'),
+    el('p', 'hz-line', `You can help ${HELP_MAX_AGENTS} agents at a time. Finished chats stay readable for 14 days.`))
+  const rows = el('div', 'hb-rows')
+  for (const r of my.rows) rows.appendChild(myRowEl(r, api))
+  sheet.appendChild(rows)
+  const back = el('button', 'btn btn-ghost hz-leave', 'Back to the Zone')
+  back.type = 'button'
+  back.onclick = api.back
+  sheet.appendChild(back)
+  return sheet
 }
 
 /** Everyone, 30 at a time, per chip. Pages come from guideHomeBaseList. */
@@ -197,12 +294,34 @@ export function openHomeBaseList(filter, api) { api.show(homeBaseListSheet(filte
 function goalsHtml(goals) {
   if (!goals?.length) return '<p class="hz-quiet">Every goal is done; Home Base restores on their next update.</p>'
   return goals.map((g) => {
-    const unit = g.kind === 'album' ? 'passes' : 'streams'
+    const unit = g.kind === 'album' ? (g.left === 1 ? 'pass' : 'passes') : g.left === 1 ? 'stream' : 'streams'
     const tracks = g.kind === 'album' && g.tracks?.length
       ? `<span class="hb-goal-sub">${g.tracks.map((t) => `${esc(t.label)} · ${t.left} left`).join(' / ')}${g.moreTracks ? ` / +${g.moreTracks} more` : ''}</span>` : ''
     const what = g.kind === 'team' ? `${esc(g.label)} <small>(team song)</small>` : esc(g.label)
     return `<div class="hb-goal"><span>${what}${tracks}</span><span>${g.left} ${unit} left<small>${g.have} / ${g.target}</small></span></div>`
   }).join('')
+}
+
+/** Contact outside HT (only accounts they chose to show), a guide, the
+ *  ready-made hello, and how a Backup Pass starts. */
+function otherWaysEl(r, api) {
+  const box = el('div', 'hb-ways', '<div class="hz-sec"><span>Other ways to help</span></div>')
+  const items = socialItems(r.social)
+  for (const it of items) box.insertAdjacentHTML('beforeend', `<a class="hb-way" href="${esc(it.url)}" target="_blank" rel="noopener noreferrer">${socialIcon(it.k)}<span><b>Contact on ${it.net}</b><small>@${esc(it.h)}</small></span>${rcIcon('external')}</a>`)
+  const way = (icon, title, sub, end, fn) => {
+    const b = el('button', 'hb-way', `${rcIcon(icon)}<span><b>${esc(title)}</b><small>${esc(sub)}</small></span>${rcIcon(end)}`)
+    b.type = 'button'
+    b.onclick = () => fn(b)
+    box.appendChild(b)
+  }
+  // Never on an agent who asked for help on HT: the chat is what they want.
+  if (items.length && !r.assigned && !r.guideAsk) way('hand', `I’m helping them on ${items.map((i) => i.net).join(' or ')}`, 'Lets other Guides know for 24 hours. The agent sees it too.', 'check', (b) => startHelp(r, api, b, { outside: true }))
+  way('book', 'Share a guide', 'Walkthroughs and quick answers', 'arrowRight', () => api.openGuideKit())
+  way('copy', 'Copy introduction', GUIDE_INTRO, 'copy', async () => {
+    try { await navigator.clipboard.writeText(GUIDE_INTRO); toast('Introduction copied') } catch { toast('Couldn’t copy it here.') }
+  })
+  if (!r.backup) box.insertAdjacentHTML('beforeend', '<p class="hb-note"><b>Want to stream for them?</b> They need to open a Backup Pass first. Only they can do that, in their Helping Zone. Once it’s open, a Help button shows here.</p>')
+  return box
 }
 
 /** One agent: what's left (if they share it), what they asked, actions. */
@@ -236,13 +355,27 @@ export function homeBaseAgentSheet(r, api, detail = null) {
   }
   if (r.teamPost) sheet.appendChild(el('div', 'hb-q', '<b>FIND TEAMMATES</b>They posted on the Bulletin. The post shows whether you can join their team.'))
 
+  if (r.guideAsk) sheet.appendChild(el('div', 'hb-q', `<b>ASKED A GUIDE · ${esc((ago(r.guideAsk.at) || 'now').toUpperCase())} AGO</b>${esc(HELP_TOPIC_SHORT[r.guideAsk.topic] || 'Question')}${r.guideAsk.note ? `<br>“${esc(r.guideAsk.note)}”` : ''}`))
+  const a = r.assigned
+  if (a) sheet.appendChild(el('div', 'hb-q hb-state', reasonHtml(r)))
+
   const acts = el('div', 'hb-acts')
   const add = (label, cls, fn) => { const b = el('button', `btn ${cls}`, esc(label)); b.type = 'button'; b.onclick = fn; acts.appendChild(b); return b }
-  if (r.backup && !api.helping) add('Help with their Backup Pass', 'btn-primary', () => api.helpBackup(r.backup.requestId, r.codename))
-  if (r.ask) add('Reply on the Bulletin', r.backup && !api.helping ? 'btn-ghost' : 'btn-primary', () => api.openPost({ kind: 'ask', id: r.ask.postId }))
-  if (r.teamPost) add('Open their team post', acts.children.length ? 'btn-ghost' : 'btn-primary', () => api.openPost({ kind: 'team', id: r.teamPost.postId }))
-  add('Share a guide', 'btn-ghost', () => api.openGuideKit())
+  const started = !!a
+  if (!a) {
+    const go = add('I’ll help this agent', 'btn-primary', () => startHelp(r, api, go))
+    acts.appendChild(el('p', 'hb-small', r.guideAsk ? 'Opens a private chat with them.' : 'Sends one offer. You can chat here once they accept.'))
+  } else if (a.mine && a.status === 'active') add('Open chat', 'btn-primary', () => api.openChat(a.id))
+  else if (a.mine && a.status === 'offered') { const b = add('Take back my offer', 'btn-ghost', () => endHelp(a.id, 'release', api, b)) }
+  else if (a.mine && a.status === 'outside') {
+    if (a.canExtend) { const b = add('Still helping (24 more hours)', 'btn-ghost', () => endHelp(a.id, 'extend', api, b)) }
+    const b = add('I’m not helping them anymore', 'btn-ghost', () => endHelp(a.id, 'release', api, b))
+  }
+  if (r.backup && !api.helping) add('Help with their Backup Pass', started ? 'btn-primary' : 'btn-ghost', () => api.helpBackup(r.backup.requestId, r.codename))
+  if (r.ask) add('Reply on the Bulletin', 'btn-ghost', () => api.openPost({ kind: 'ask', id: r.ask.postId }))
+  if (r.teamPost) add('Open their team post', 'btn-ghost', () => api.openPost({ kind: 'team', id: r.teamPost.postId }))
   sheet.appendChild(acts)
+  sheet.appendChild(otherWaysEl(r, api))
   sheet.appendChild(creditsEl())
   const back = el('button', 'btn btn-ghost hz-leave', 'Back')
   back.type = 'button'

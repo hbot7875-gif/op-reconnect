@@ -28,7 +28,8 @@ import { rcIcon } from './reconnect-icons.js'
 import { goDistrict, goBulletin } from './router.js'
 import { ASK_TOPICS } from '../supabase/functions/op-reconnect/lib/bulletin-rules.js'
 import { openBackupPassFlow, markBackupHelpSeen, openAskFriends } from './backup-pass.js'
-import { homeBaseBlock } from './guide-home-base.js'
+import { homeBaseBlock, myAgentsBlock } from './guide-home-base.js'
+import { homeBaseHelpCard, openHelpChat } from './guide-help.js'
 
 const JOIN_ERRORS = {
   not_found: 'That request is no longer available.',
@@ -346,17 +347,6 @@ function requestsBlock(requests, busy, api) {
 
 /* ── HT Guide ──────────────────────────────────────────────────────────── */
 
-/** Agents still on Home Base: a way to ask a Guide (a Bulletin question). */
-function askGuideBlock(api) {
-  const box = el('div', 'hz-block hz-guide-ask')
-  box.innerHTML = `<div class="hz-ga-txt"><b>Need help with Home Base?</b><small>Ask a Guide. They’ve restored districts before and offered to help.</small></div>`
-  const b = el('button', 'btn-mini hz-help', 'Ask a Guide')
-  b.type = 'button'
-  b.onclick = () => api.askGuide()
-  box.appendChild(b)
-  return box
-}
-
 /** The shared visual guides: the Guide Kit for agents who can help, the
  *  walkthroughs for new agents still on Home Base. */
 function guidesBlock(newAgent, api) {
@@ -415,8 +405,11 @@ export function helpingZoneSheet(data, api) {
   // "New agents asking" list, so that list shows only without it. The job
   // you're on stays first.
   const hb = data.homeBase && api.openPost ? data.homeBase : null
-  if (data.askGuide && api.askGuide) body.appendChild(askGuideBlock(api))
+  // New agents: ask an HT Guide, or see who is helping.
+  const helpCard = data.askGuide ? homeBaseHelpCard(api.state?.()) : null
+  if (helpCard) body.appendChild(helpCard)
   if (hb && data.asHelper) body.appendChild(helpingBlock(data.asHelper, api))
+  if (data.myAgents && api.openChat) body.appendChild(myAgentsBlock(data.myAgents, { ...api, helping: !!data.asHelper }))
   if (hb) body.appendChild(homeBaseBlock(hb, { ...api, helping: !!data.asHelper }))
   else if (data.guide?.optin && api.openPost) body.appendChild(guideListBlock(data.guide, api))
   if (api.openGuides && api.openGuideKit) body.appendChild(guidesBlock(!!data.askGuide, api))
@@ -438,12 +431,13 @@ export async function openHelpingZone() {
   const api = {
     call, toast, hide: hideOverlay, show: showOverlay, state: getState, goDistrict,
     agentNo: getAgentNo, openPass: openBackupPassFlow, reload: openHelpingZone,
-    askGuide: () => import('./screen-bulletin.js').then((m) => m.openAskGuide()),
     openPost: (a) => { hideOverlay(); goBulletin(null, a.kind === 'team' ? 'team' : 'ask', a.id) },
     openGuides: () => import('./visual-guides.js').then((m) => m.openGuides({ back: openHelpingZone })),
     openGuideKit: () => import('./guide-kit.js').then((m) => m.openGuideKit({ back: openHelpingZone, assists: data?.guide?.assists })),
     // Home Base support: back to the Zone without asking the server again.
-    back: () => showOverlay(helpingZoneSheet(data, api)),
+    // After a help action the lists changed: read the Zone once more.
+    back: () => (api.changed ? openHelpingZone() : showOverlay(helpingZoneSheet(data, api))),
+    openChat: (id) => openHelpChat(id, { back: openHelpingZone }),
     openCard: (cardKey) => import('./agent-card.js').then((m) => m.openAgentCard(cardKey)),
     helpBackup: (requestId, codename) => joinRequest(api, requestId, codename),
   }
@@ -478,7 +472,7 @@ export function helpingZonePreview(data, api = {}) {
   return helpingZoneSheet(data, {
     call: async () => ({ success: false }), toast: noop, hide: noop, show: noop,
     state: () => ({}), goDistrict: noop, agentNo: () => 'AGENT000',
-    openPass: noop, reload: noop, askGuide: noop, openPost: noop,
+    openPass: noop, reload: noop, openChat: noop, openPost: noop,
     back: noop, openCard: noop, helpBackup: noop, ...api,
   })
 }

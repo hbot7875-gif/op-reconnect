@@ -36,16 +36,17 @@ export const PROMO_SLIDES = [
  *  against the game: 7-day district attempt (handlers.ts), 20 album-goal
  *  streams per Charge Cell (charge-economy.ts), +2h per Cell and +10h per
  *  Era Card, 7 days dark → active district reset, 14 days → account deleted
- *  (agent-charge.ts, rc_delete_inactive_agents_scheduled). */
+ *  (agent-charge.ts, rc_delete_inactive_agents_scheduled). `id` is what a
+ *  Guide's chat message stores (qa-<id>): never rename one. */
 export const BEGINNER_QA = [
-  { q: 'What is HopeTrackers?', a: 'HopeTrackers (HT) is a game made by ARMYs for ARMYs. In OP: ReConnect we restore all places on the map by streaming BTS. 💜' },
-  { q: 'What do I do first?', a: 'Open Home Base: tap the centre of the map on the home page. Scroll down and you will see your Track, Album and ReConnect quests.' },
-  { q: 'Are the goals daily?', a: 'No! All the goals you see are for 7 days, not for a single day. You get 7 days for each place.' },
-  { q: 'What if I don’t finish in 7 days?', a: 'The district resets and you need to start it again. If you finish everything in time, it’s restored and you move on to the next place on the map.' },
-  { q: 'How do I find a ReConnect partner?', a: 'In your ReConnect quest, tap Invite teammates or the open spot. Invite an ARMY from the list, or share the quest team invite link with a friend.' },
-  { q: 'How do I get Charge Cells?', a: 'Stream the albums in your Album goals, in whatever district you are in. Every 20 album goal streams gives you 1 Charge Cell.' },
-  { q: 'How do I charge the ARMY Bomb?', a: 'Tap the ARMY Bomb on the City map. Feed it a Charge Cell (+2 hours) or use a lit Era Card (+10 hours). You light an Era Card by streaming every track of that era in a week.' },
-  { q: 'What if my ARMY Bomb stays dark?', a: '7 days straight: your active district gets reset. 14 days straight: your account gets deleted. So keep it charged!' },
+  { id: 'ht', q: 'What is HopeTrackers?', a: 'HopeTrackers (HT) is a game made by ARMYs for ARMYs. In OP: ReConnect we restore all places on the map by streaming BTS. 💜' },
+  { id: 'first', q: 'What do I do first?', a: 'Open Home Base: tap the centre of the map on the home page. Scroll down and you will see your Track, Album and ReConnect quests.' },
+  { id: 'daily', q: 'Are the goals daily?', a: 'No! All the goals you see are for 7 days, not for a single day. You get 7 days for each place.' },
+  { id: 'late', q: 'What if I don’t finish in 7 days?', a: 'The district resets and you need to start it again. If you finish everything in time, it’s restored and you move on to the next place on the map.' },
+  { id: 'partner', q: 'How do I find a ReConnect partner?', a: 'In your ReConnect quest, tap Invite teammates or the open spot. Invite an ARMY from the list, or share the quest team invite link with a friend.' },
+  { id: 'cells', q: 'How do I get Charge Cells?', a: 'Stream the albums in your Album goals, in whatever district you are in. Every 20 album goal streams gives you 1 Charge Cell.' },
+  { id: 'charge', q: 'How do I charge the ARMY Bomb?', a: 'Tap the ARMY Bomb on the City map. Feed it a Charge Cell (+2 hours) or use a lit Era Card (+10 hours). You light an Era Card by streaming every track of that era in a week.' },
+  { id: 'dark', q: 'What if my ARMY Bomb stays dark?', a: '7 days straight: your active district gets reset. 14 days straight: your account gets deleted. So keep it charged!' },
 ]
 
 /** Where the agents who need help are, for Guides. */

@@ -231,7 +231,7 @@ export function guideHtml(res) {
     ${starLadderHtml('guide', g.assists, ['agent helped', 'agents helped'])}
     <button type="button" class="gk-open" data-kit>${rcIcon('book')}<span><b>Guide kit</b><small>Walkthroughs and answers to share with new agents</small></span>${rcIcon('arrowRight')}</button>
     <button type="button" class="gd-switch${res.optin ? ' is-on' : ''}" role="switch" aria-checked="${res.optin ? 'true' : 'false'}" data-optin>
-      <span><b>I’m happy to help</b><small>New agents’ questions show in your Helping Zone. Optional.</small></span><i aria-hidden="true"></i></button>
+      <span><b>I’m happy to help</b><small>Show your HT Guide symbol and let new agents know you’re available to help.</small></span><i aria-hidden="true"></i></button>
     <div class="gd-counts"><b>What counts</b>
       <ul><li>Finishing or banking a Backup Pass for their Home Base</li><li>Streaming in their Home Base ReConnect team</li><li>Your reply marked <i>Helpful answer</i> on their question</li></ul>
       <small>Once per agent. Replies alone or just joining a team don’t count.</small></div>

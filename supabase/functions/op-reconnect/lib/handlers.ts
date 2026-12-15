@@ -2,6 +2,7 @@
 // derive.ts / districts.ts / transmission.ts. Codenames are public; agent
 // numbers never appear in responses beyond echoing the caller's own request.
 
+import { helpSignal } from './guide-help-rules.js'
 import { guideEligibility } from './community-tags-rules.js'
 import { guideHelpFreshAt } from './guide-home-base.ts'
 import { getOwnSocial } from './social-identity.ts'
@@ -95,6 +96,14 @@ export function validateCodename(codename: string, agentNo: string, handle: stri
     return 'codename_invalid'
   }
   return null
+}
+
+/** The chosen streaming source has its username / ID (the client's
+ *  uplinkBroken rule). 'direct' needs a PIN, which isn't on this row: treated
+ *  as ready, since choosing it creates one. */
+function sourceReady(agent: any) {
+  const src = agent?.stream_source_preference || 'lb'
+  return src === 'lb' ? !!agent?.lb_username : src === 'statsfm' ? !!agent?.statsfm_username : src === 'musicat' ? !!agent?.musicat_public_id : true
 }
 
 export async function getPlayer(supabase: SupabaseDB, agentNo: string) {
@@ -783,6 +792,12 @@ async function buildStateInner(supabase: SupabaseDB, content: GameContent, agent
       // Instagram account decisions for the bell ({ i, k, p, h, m, at }[]);
       // same row, no extra read. Seen marks live on the device.
       ambassadorSignal: player.ambassador_signal || null,
+      // HT Guide help: this agent's own live case and chats with something new
+      // (guide_signal, same row, no extra read; expired ones dropped here).
+      guideHelp: helpSignal(player.guide_signal),
+      // Beginner card (City), only until Home Base is restored: is the chosen
+      // streaming source filled in? From the agent row already in hand.
+      beginner: restored.has('relay-zero-hq') ? null : { source: sourceReady(agent) },
       // HT Guide invite for the bell: eligible (the Guide rule, from rows
       // this poll already has) but Happy to help is off. No extra read; the
       // device keeps its own seen mark.

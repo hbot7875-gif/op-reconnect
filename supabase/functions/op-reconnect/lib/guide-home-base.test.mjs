@@ -151,7 +151,7 @@ test('cache holds nothing per Guide; every request re-checks rule, blocks, setti
   assert.match(src, /async function computePool\(supabase: SupabaseDB, content: GameContent\)/) // no viewer input
   assert.doesNotMatch(body(src, 'computePool'), /\bme\b|blockedWith|guide_optin/)
   const view = body(src, 'guideView')
-  for (const re of [/activeGuide\(supabase, me\)/, /blockedWith\(supabase, me, nos\)/, /card_show_district, appear_offline, rc_agents\(retired_at\)/, /onLeave\(supabase, nos\)/, /applyCurrentSettings/]) assert.match(view, re)
+  for (const re of [/activeGuide\(supabase, me\)/, /myBlocks\(supabase, me\)/, /liveHelp\(supabase\)/, /card_show_district, appear_offline, rc_agents\(retired_at\)/, /onLeave\(supabase, nos\)/, /applyCurrentSettings/]) assert.match(view, re)
   // The detail route never reads the cache.
   assert.doesNotMatch(body(src, 'guideHomeBaseAgent'), /cachedJson|POOL_KEY/)
 })

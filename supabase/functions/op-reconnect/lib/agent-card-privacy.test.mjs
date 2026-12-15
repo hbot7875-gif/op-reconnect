@@ -55,7 +55,7 @@ test('City News entries carry a card key, not the agent number', () => {
 
 test('Rankings rows add the card key; the leaderboard cache key moved so no old row is reused', () => {
   const lb = read('./leaderboard.ts')
-  assert.match(lb, /leaderboard_v3/)
+  assert.match(lb, /leaderboard_v4/)
   assert.match(lb, /cardKey/)
   assert.match(read('./social-identity.ts'), /social_identity_v2/)
 })

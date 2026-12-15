@@ -15,13 +15,20 @@ import { tagsFromRow, rankingPins } from './community-tags-rules.js'
 // (lib/cache.ts) and every other request is a single row read. Measured
 // ~1.0s per request before; the five round trips below only run on a miss.
 const LEADERBOARD_CACHE_MS = 30_000
+const LEADERBOARD_KEY = 'leaderboard_v4'
+
+/** Drop the shared board so the next open is rebuilt (a Guide's symbol was
+ *  just switched on or off). */
+export async function dropLeaderboardCache(supabase: SupabaseDB) {
+  await supabase.from('rc_cache').delete().eq('key', LEADERBOARD_KEY)
+}
 
 export async function getLeaderboard(supabase: SupabaseDB, _params: Record<string, unknown>) {
   // Usernames ride in the cached board; cachedJsonRev never serves one built
   // under an older username revision or another phase (social-identity.ts).
   const content = await loadContent(supabase)
   const live = (await socialState(supabase, content)).phase === 'live'
-  const agents = await cachedJsonRev(supabase, 'leaderboard_v3', LEADERBOARD_CACHE_MS, live ? 'live' : 'off',
+  const agents = await cachedJsonRev(supabase, LEADERBOARD_KEY, LEADERBOARD_CACHE_MS, live ? 'live' : 'off',
     () => computeLeaderboard(supabase, live))
   if (!Array.isArray(agents)) return { success: false, error: 'leaderboard_unavailable' }
   return { success: true, agents }
@@ -43,7 +50,7 @@ async function computeLeaderboard(supabase: SupabaseDB, live = false) {
   // ReConnect help or placed collectibles. Display only: the order stays XP.
   const [{ data: activeAgents }, { data: profiles }, { data: restoredRows }, tagRes] = await Promise.all([
     supabase.from('rc_agents').select('agent_no').is('retired_at', null),
-    supabase.from('rc_players').select('agent_no, equipped_badge_id, card_key, card_tags'),
+    supabase.from('rc_players').select('agent_no, equipped_badge_id, card_key, card_tags, guide_optin'),
     supabase.from('rc_player_districts').select('agent_no').eq('status', 'restored').range(0, 9999),
     // Community Tags: the summary the Agent Card reads (kept current by
     // triggers), once per board rebuild for every agent, never per row.
@@ -52,7 +59,8 @@ async function computeLeaderboard(supabase: SupabaseDB, live = false) {
   // A failed tag read shows no pins rather than failing the board.
   const tagRows = new Map<string, any>((tagRes.error ? [] : tagRes.data || []).map((r: any) => [r.agent_no, r]))
   const cardTags = new Map<string, any>((profiles || []).map((p: any) => [p.agent_no, p.card_tags ?? null]))
-  const pinsFor = (agentNo: string) => rankingPins(tagsFromRow(tagRows.get(agentNo), agentNo), cardTags.get(agentNo) ?? null)
+  const guidesOn = new Set<string>((profiles || []).filter((p: any) => p.guide_optin === true).map((p: any) => p.agent_no))
+  const pinsFor = (agentNo: string) => rankingPins(tagsFromRow(tagRows.get(agentNo), agentNo, { guideOn: guidesOn.has(agentNo) }), cardTags.get(agentNo) ?? null)
   const owned = new Map<string, number>()
   for (const r of restoredRows || []) owned.set(r.agent_no, (owned.get(r.agent_no) || 0) + 1)
   const active = new Set((activeAgents || []).map((a: any) => String(a.agent_no)))
