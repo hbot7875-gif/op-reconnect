@@ -13,8 +13,7 @@ const iso = (ms) => new Date(ms).toISOString()
 
 test('an offer waits less when Home Base is nearly out of time, and never hints at a hidden deadline', () => {
   assert.equal(offerHours(100 * H, true), 48)
-  assert.equal(offerHours(40 * H, true), 12)
-  assert.equal(offerHours(10 * H, true), 4)
+  for (const left of [40 * H, 10 * H, 0]) assert.equal(offerHours(left, true), 24)
   for (const left of [100 * H, 40 * H, 2 * H, NaN]) assert.equal(offerHours(left, false), 24)
 })
 

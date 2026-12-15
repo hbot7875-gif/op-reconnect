@@ -23,14 +23,14 @@ export const REPORT_REASONS = Object.freeze({ rude: 'Rude or unkind', spam: 'Spa
 
 const H = 3600_000
 
-/** How long an offer waits. Normally 48 h; shorter when Home Base is about to
- *  run out, so another Guide can still step in. An agent who hides their
- *  progress always gets the same 24 h, so the wait never hints at a deadline
- *  they chose not to show. */
+/** How long an offer waits. Normally 48 h; 24 h when Home Base is about to
+ *  run out, so another Guide can still step in. Never less: many new agents
+ *  open the app once a day or less. An agent who hides their progress always
+ *  gets the same 24 h, so the wait never hints at a deadline they hid. */
 export function offerHours(leftMs, shared) {
   if (!shared) return 24
   if (!Number.isFinite(leftMs) || leftMs >= 72 * H) return 48
-  return leftMs >= 24 * H ? 12 : 4
+  return 24
 }
 
 const ms = (v) => { const n = Date.parse(v || ''); return Number.isFinite(n) ? n : 0 }
