@@ -65,7 +65,7 @@ export function uplinkBroken(account) {
 
 /* ── Source picker ────────────────────────────────────────────────────── */
 
-export function streamSourceSheet(account, onSaved) {
+export function streamSourceSheet(account, onSaved, onPin) {
   const sheet = el('div', 'sheet set-sheet')
   sheet.append(
     el('div', 'eyebrow', 'STREAM SOURCE'),
@@ -106,15 +106,11 @@ export function streamSourceSheet(account, onSaved) {
       inputs[s.key] = input
       opt.appendChild(input)
     }
-    if (s.needsPin) {
-      const note = el('div', 'src-note', account.hasPin
-        ? '✓ PIN ready — open “Scrobbler PIN” below to see it.'
-        : '⚠ Needs a PIN first — close this and tap “Scrobbler PIN”.')
-      opt.appendChild(note)
-    }
-
     opt.onclick = () => selectSource(s.key, opt)
     grid.appendChild(opt)
+    // Beside the option, not inside it: Firefox ignores taps on a button
+    // nested in another button.
+    if (s.needsPin) grid.appendChild(pinSetup(account, { onUse: () => selectSource(s.key, opt), onSave: () => save.click(), onPin }))
   }
   sheet.appendChild(grid)
 
@@ -154,9 +150,88 @@ function sourceError(code) {
     lb_unreachable: "Couldn't reach ListenBrainz — try again in a moment.",
     statsfm_user_not_found: "Couldn't find that stats.fm user — check the spelling.",
     statsfm_unreachable: "Couldn't reach stats.fm — try again in a moment.",
-    pin_required: 'Generate a PIN before switching to a scrobbler app.',
+    pin_required: 'Tap “Create my PIN” under Scrobbler app first.',
     invalid_preference: 'Pick one of the listed sources.',
   }[code] || code || "Couldn't save that"
+}
+
+/* ── PIN setup, inside the source picker ──────────────────────────────── */
+
+/** The agent's PIN: the one on file, or a new one only when there is none.
+ *  Asks the server rather than trusting account.hasPin, because generating
+ *  replaces the old PIN and would cut off a scrobbler already using it. */
+export async function existingOrNewPin(api = call) {
+  const agentNo = getAgentNo()
+  const found = await api('getWebhookPin', { agentNo })
+  if (found.success || found.error !== 'no_pin') return found
+  const made = await api('generateScrobblePin', { agentNo })
+  return made.success ? { ...made, created: true } : made
+}
+
+function pinSetup(account, { onUse, onSave, onPin }) {
+  const wrap = el('div', 'pin-setup')
+  const label = account.hasPin ? 'Show my PIN' : 'Create my PIN'
+  const btn = el('button', 'btn btn-ghost', label)
+  btn.type = 'button'
+  btn.onclick = async () => {
+    onUse()
+    btn.disabled = true
+    btn.textContent = 'ONE MOMENT…'
+    const res = await existingOrNewPin().catch(() => ({ success: false }))
+    if (!res.success) {
+      btn.disabled = false
+      btn.textContent = label
+      toast("Couldn't get your PIN. Try again.")
+      return
+    }
+    account.hasPin = true
+    const done = el('button', 'btn btn-primary', 'Save and finish')
+    done.type = 'button'
+    done.onclick = () => { onUse(); onSave() }
+    wrap.replaceChildren(...pinSteps(res.pin), done)
+    if (res.created) onPin?.()
+  }
+  wrap.appendChild(btn)
+  return wrap
+}
+
+function pinSteps(pin) {
+  const apps = [
+    ['Pano Scrobbler', 'Android app', [
+      ['In Pano Scrobbler, open Settings and add an account: “ListenBrainz-like instance” (or “Custom ListenBrainz”).'],
+      ['Paste this as the API URL.', copyRow('API URL', API_URL)],
+      ['Paste your PIN as the token.'],
+      ['Come back here and tap Save and finish.'],
+    ]],
+    ['Web Scrobbler', 'Browser extension', [
+      ['In the Web Scrobbler extension, open Settings, then Accounts.'],
+      ['Turn on Webhook and paste this link. Your PIN is already in it.', copyRow('Webhook URL', `${API_URL}?pin=${encodeURIComponent(pin)}`)],
+      ['Come back here and tap Save and finish.'],
+    ]],
+  ]
+  const tabs = el('div', 'pin-apps')
+  const list = el('ol', 'pin-steps')
+  const pick = (i) => {
+    ;[...tabs.children].forEach((b, n) => b.setAttribute('aria-pressed', String(n === i)))
+    list.replaceChildren(...apps[i][2].map(([text, row]) => {
+      const li = el('li', '', esc(text))
+      if (row) li.appendChild(row)
+      return li
+    }))
+  }
+  apps.forEach(([name, sub], i) => {
+    const b = el('button', '', `<b>${esc(name)}</b><small>${esc(sub)}</small>`)
+    b.type = 'button'
+    b.onclick = () => pick(i)
+    tabs.appendChild(b)
+  })
+  pick(/Android/i.test(navigator.userAgent) ? 0 : 1)
+  return [
+    copyRow('Your PIN', pin),
+    el('p', 'pin-hint', 'Keep it private. You can see it again any time in Settings.'),
+    el('p', 'pin-q', 'Which app do you use?'),
+    tabs, list,
+  ]
 }
 
 /* ── Scrobbler PIN ────────────────────────────────────────────────────── */
@@ -351,7 +426,7 @@ export function signalLogSheet() {
   return sheet
 }
 
-export function openStreamSource(account, onSaved) { showOverlay(streamSourceSheet(account, onSaved)) }
+export function openStreamSource(account, onSaved, onPin) { showOverlay(streamSourceSheet(account, onSaved, onPin)) }
 export function openPin(account, onChanged) { showOverlay(pinSheet(account, onChanged)) }
 export function openSignalLog() { showOverlay(signalLogSheet()) }
 /** Moon Station is a screen now, not a sheet. Kept as a named export so the

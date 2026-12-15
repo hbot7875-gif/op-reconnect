@@ -90,7 +90,7 @@ function paintSections(body, state) {
       </span>
       <span class="sa-go">${setIcon('chevron')}</span>
     `)
-    warn.onclick = () => openStreamSource(account, refresh)
+    warn.onclick = () => openStreamSource(account, refresh, refresh)
     body.appendChild(warn)
   }
   if (!account.email) {
@@ -115,7 +115,7 @@ function paintSections(body, state) {
       value: uplinkBroken(account) ? 'Needs setup' : sourceName(account.streamSource),
       chip: uplinkBroken(account) ? 'warn' : 'ok',
       body: 'ListenBrainz, a scrobbler app, stats.fm or musicat.fm.',
-      onClick: () => openStreamSource(account, refresh),
+      onClick: () => openStreamSource(account, refresh, refresh),
     },
     {
       icon: 'key', name: 'Scrobbler PIN', value: account.hasPin ? 'Ready' : 'Not set',
