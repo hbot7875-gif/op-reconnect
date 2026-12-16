@@ -1,8 +1,9 @@
-// City News — the City card (the two newest announcements) and the rows
-// the full feed (screen-city-news.js) reuses.
+// City News — the City card (a one-line ticker) and the rows the full feed
+// (screen-city-news.js) reuses.
 //
-// The card rides the normal ~90 s poll (state.cityFeed, built by feed.ts);
-// See all loads the rest a page at a time, only when opened.
+// The card rides the normal ~90 s poll (state.cityFeed, built by feed.ts)
+// and rotates through what that poll already brought, locally: no extra
+// calls. See all loads the rest a page at a time, only when opened.
 //
 // Names come privacy-checked from the server: a person with no name is
 // anonymous (Appear Offline, blocked, retired) and is written "an agent",
@@ -16,7 +17,17 @@ import { newsLine, shortAgo, KIND_ICON } from './city-news-lines.js'
 import { goCityNews, goDistrict } from './router.js'
 import { wantInviteDrawer } from './invite-intent.js'
 
-const HOME_ITEMS = 2
+// Each line stays up long enough to read: 5.5 s, longer for long lines
+// (about 16 characters a second), never more than 10 s. Reduced motion:
+// no fade or slide, and a calmer 8 s minimum.
+const DWELL_MS = 5500
+const DWELL_REDUCED_MS = 8000
+const DWELL_MAX_MS = 10000
+const FADE_MS = 300
+const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+// The announcement on show, so a poll repaint carries on from it instead
+// of jumping back to the newest.
+let tickId = null
 
 // 16px line icons, one per kind, tinted by tone (css: .cnews-i.t-*).
 const ICON_PATH = {
@@ -97,14 +108,16 @@ export function newsRow(item, open) {
   return row
 }
 
-const homeOpen = new Set()
-
-/** The City card: City News + See all, the two newest announcements, and
- *  the waiting-for-a-partner line (opens Find teammates on the active
+/** The City card: City News + See all, one announcement at a time, and the
+ *  waiting-for-a-partner line (opens Find teammates on the active
  *  district's quest). Empty when there is nothing to say. */
 export function cityFeedCard(state) {
   const wrap = el('section', 'feed-card cnews-card')
-  const items = (state.cityFeed || []).filter((i) => i && i.kind).slice(0, HOME_ITEMS)
+  const items = (state.cityFeed || [])
+    .filter((i) => i && i.kind)
+    .map((item) => ({ item, html: newsLine(item, linkedName, esc) }))
+    .filter((x) => x.html)
+  const ordered = varied(items)
   const waiting = Number(state.waitingAgents) || 0
   const district = state.activeDistrict
   if (!items.length && !(waiting > 0 && district?.id)) return wrap
@@ -117,12 +130,15 @@ export function cityFeedCard(state) {
   head.appendChild(all)
   wrap.appendChild(head)
 
-  const list = el('div', 'cnews-list')
-  for (const item of items) {
-    const row = newsRow(item, homeOpen)
-    if (row) list.appendChild(row)
+  if (items.length) {
+    // Rotating text is not announced (aria-live off); See all has the list.
+    const ticker = el('div', 'cnews-ticker')
+    ticker.setAttribute('aria-live', 'off')
+    ticker._items = ordered
+    ticker._i = Math.max(0, ordered.findIndex((x) => x.item.id === tickId))
+    paintTick(ticker)
+    wrap.appendChild(ticker)
   }
-  wrap.appendChild(list)
 
   if (waiting > 0 && district?.id) {
     const foot = el('button', 'cnews-waiting', `<i aria-hidden="true"></i>${waiting === 1 ? '1 agent is' : `${waiting} agents are`} waiting for a partner<span>Find teammates</span>`)
@@ -136,3 +152,45 @@ export function cityFeedCard(state) {
   }
   return wrap
 }
+
+/** Newest first, but the same kind never twice in a row while another
+ *  kind is waiting: e.g. level, level, team plays level, team, level. */
+function varied(items) {
+  const queues = new Map()
+  for (const x of items) {
+    if (!queues.has(x.item.kind)) queues.set(x.item.kind, [])
+    queues.get(x.item.kind).push(x)
+  }
+  const out = []
+  while (out.length < items.length) {
+    for (const q of queues.values()) if (q.length) out.push(q.shift())
+  }
+  return out
+}
+
+function paintTick(ticker) {
+  const { item, html } = ticker._items[ticker._i]
+  tickId = item.id
+  ticker.innerHTML = `<span class="cnews-ti t-${TONE[item.kind] || 'violet'}" aria-hidden="true"><svg viewBox="0 0 16 16" focusable="false">${ICON_PATH[KIND_ICON[item.kind]] || ICON_PATH.pin}</svg></span><span class="cnews-tt">${html}</span><span class="cnews-time">${esc(shortAgo(item.at))}</span>`
+  const chars = ticker.querySelector('.cnews-tt').textContent.length
+  ticker._due = Date.now() + Math.min(DWELL_MAX_MS, Math.max(reducedMotion() ? DWELL_REDUCED_MS : DWELL_MS, chars * 60))
+}
+
+// One timer for the module: tickers are found in the DOM each tick, so a
+// repaint needs no bookkeeping. Paused while hidden, hovered or focused
+// (someone reaching for a name); the line on show then gets its full time.
+function rotateTickers() {
+  if (document.hidden) return
+  const now = Date.now()
+  for (const t of document.querySelectorAll('.cnews-ticker')) {
+    if (!t._items || t._items.length < 2 || t._busy) continue
+    if (t.matches(':hover, :focus-within')) { t._due = Math.max(t._due || 0, now + DWELL_MS); continue }
+    if (now < (t._due || 0)) continue
+    const next = () => { t._i = (t._i + 1) % t._items.length; paintTick(t) }
+    if (reducedMotion()) { next(); continue }
+    t._busy = true
+    t.classList.add('is-out')
+    setTimeout(() => { next(); t.classList.remove('is-out'); t._busy = false }, FADE_MS)
+  }
+}
+setInterval(rotateTickers, 500)
