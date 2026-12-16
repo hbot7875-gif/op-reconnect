@@ -19,6 +19,8 @@
 
 import { identityMap, identityAll, socialField } from './social-identity.ts'
 import { cachedJson } from './cache.ts'
+import { logFeedEvent } from './feed.ts'
+import { CITY_AGENT } from './city-news-rules.js'
 import type { SupabaseDB, GameContent } from './config.ts'
 import { modeMultiplier, loadContent, PERSONAL_COUNT_CAP, trackArtistOverrides } from './config.ts'
 import { todayKst, addDaysStr } from './kst.ts'
@@ -632,6 +634,10 @@ async function refreshDefuse(
     }
     await awardDefuseRewards(supabase, ev, minimumStreams, counted.perAgent)
     await postSystemMessage(supabase, ev.id, '✦ SIGNAL RESTORED', 'resolved:success')
+    // City News: a city-wide moment, so it belongs to no agent (CITY_AGENT
+    // keeps it out of every Diary, roster and cleanup). Once per event.
+    await logFeedEvent(supabase, CITY_AGENT, 'redzone_cleared',
+      { agents: Number(qualifiedAgents) || 0, title: ev.title || null }, `redzone:${ev.id}`).catch(() => {})
     return { stillActive: false, progress, qualifiedAgents }
   }
   if (exact.expired) {

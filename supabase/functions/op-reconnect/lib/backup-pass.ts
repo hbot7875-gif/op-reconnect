@@ -12,6 +12,7 @@
 // that lives on rc_backup_requests, never written back into the frozen
 // goal snapshot itself.
 import { identityMap } from './social-identity.ts'
+import { logFeedEvent } from './feed.ts'
 import type { GameContent, SupabaseDB } from './config.ts'
 import { contributionSince } from './reconnect-missions.ts'
 
@@ -137,6 +138,11 @@ async function refreshBackupRequest(supabase: SupabaseDB, req: any): Promise<any
   const helperContribution = await contributionSince(supabase, req.helper_agent_no, req.joined_at, goal.keys)
   if (ownerProgress + helperContribution >= req.boosted_target) {
     const { data } = await supabase.rpc('rc_backup_complete', { p_request_id: req.id })
+    // City News: the helper carried someone over the line. Once per request.
+    if ((data?.status || 'complete') === 'complete' && req.helper_agent_no) {
+      await logFeedEvent(supabase, req.helper_agent_no, 'backup_success', { owner: req.owner_agent_no },
+        `backup-success:${req.id}`).catch(() => {})
+    }
     return { ...req, status: data?.status || 'complete' }
   }
   return { ...req, _liveHelperContribution: helperContribution, _liveOwnerProgress: ownerProgress }

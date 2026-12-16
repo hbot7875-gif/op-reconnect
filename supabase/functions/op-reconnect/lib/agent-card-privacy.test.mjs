@@ -46,11 +46,13 @@ test('only the admin endpoints show agent numbers', () => {
 })
 
 test('City News entries carry a card key, not the agent number', () => {
+  // A person in an announcement is a name and a card key, nothing else
+  // (js/city-news.test.mjs checks the built entries carry no agent number).
   const feed = read('./feed.ts')
-  assert.ok(feed.includes('export interface FeedEntry'))
-  const entry = feed.slice(feed.indexOf('export interface FeedEntry'), feed.indexOf('}', feed.indexOf('export interface FeedEntry')))
-  assert.doesNotMatch(entry, /agentNo/)
-  assert.match(feed, /\.\.\.cardField\(/)
+  const person = feed.match(/type Person = \{[^}]*\}/)?.[0] || ''
+  assert.match(person, /cardKey\?: string/)
+  assert.doesNotMatch(person, /agent/i)
+  assert.match(feed, /\{ name: p\.name, cardKey: p\.cardKey \}/)
 })
 
 test('Rankings rows add the card key; the leaderboard cache key moved so no old row is reused', () => {

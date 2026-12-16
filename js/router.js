@@ -111,6 +111,11 @@ export function goBulletin(origin = null, kind = null, postId = null) {
   set({ name: 'bulletin', wardId: null, districtId: null, origin, bulletinKind: kind, bulletinPost: postId })
 }
 
+/** City News, See all (screen-city-news.js). */
+export function goCityNews(origin = null) {
+  set({ name: 'citynews', wardId: null, districtId: null, origin })
+}
+
 export function goGda(origin = null) {
   set({ name: 'gda', wardId: null, districtId: null, origin })
 }

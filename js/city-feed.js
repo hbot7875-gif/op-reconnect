@@ -1,141 +1,138 @@
-// Live City Feed / "City News" — "other agents are here right now."
+// City News — the City card (the two newest announcements) and the rows
+// the full feed (screen-city-news.js) reuses.
 //
-// ReConnect is solo + 1:1 pairing by design (see handlers.ts/feed.ts's own
-// header comments — teams were deliberately removed). This is the
-// replacement for the ambient "other people are doing things" feeling that
-// went away with them: one line at a time, fading in and out, folded into
-// the normal ~90s poll (state.cityFeed) same as broadcasts.
+// The card rides the normal ~90 s poll (state.cityFeed, built by feed.ts);
+// See all loads the rest a page at a time, only when opened.
 //
-// Deliberately: only codenames, never agent numbers — the agent number is
-// the secret half of an agent's identity (onboarding explicitly warns never
-// to reveal it), the codename is the public half everyone already sees on
-// Rankings. feed.ts's getCityFeed() resolves codenames server-side; nothing
-// here ever touches agent_no. Also excludes anything js/share.js already
-// treats as unleakable — no district names, no old-agent "Guardian"
-// handles, no memory text.
-//
-// One shared page-life ticker (same "one interval, no-op if nothing on
-// screen matches" shape as countdown.js) advances every .feed-ticker node
-// in the DOM — no per-render setInterval/clearInterval bookkeeping needed.
+// Names come privacy-checked from the server: a person with no name is
+// anonymous (Appear Offline, blocked, retired) and is written "an agent",
+// with no card link. A named person opens their Agent Card (agent-card.js's
+// data-card taps). Entries carry card keys, never agent numbers, and no
+// district names (js/share.js's rule).
 
-import { socialLineHtml } from './social-line.js'
 import './agent-card.js'
-import { el, esc } from './state.js'
+import { el, esc, getState } from './state.js'
+import { newsLine, shortAgo, KIND_ICON } from './city-news-lines.js'
+import { goCityNews, goDistrict } from './router.js'
+import { wantInviteDrawer } from './invite-intent.js'
 
-const ROTATE_MS = 4500
-const FADE_MS = 350
+const HOME_ITEMS = 2
 
-function timeAgo(iso) {
-  const ms = Date.now() - new Date(iso).getTime()
-  const mins = Math.max(0, Math.floor(ms / 60000))
-  if (mins < 1) return 'just now'
-  if (mins < 60) return `${mins}m ago`
-  const hours = Math.floor(mins / 60)
-  if (hours < 24) return `${hours}h ago`
-  return `${Math.floor(hours / 24)}d ago`
+// 16px line icons, one per kind, tinted by tone (css: .cnews-i.t-*).
+const ICON_PATH = {
+  team: '<circle cx="5.5" cy="6" r="2.2"/><circle cx="10.5" cy="6" r="2.2"/><path d="M1.8 13c.5-2.2 2-3.3 3.7-3.3s3.2 1.1 3.7 3.3M7.6 10.4c.7-.5 1.7-.7 2.9-.7 1.7 0 3.2 1.1 3.7 3.3"/>',
+  home: '<path d="M2.5 7.5 8 3l5.5 4.5V13h-11z"/><path d="M6.5 13V9.5h3V13"/>',
+  pin: '<path d="M8 14s4.5-4 4.5-7.5a4.5 4.5 0 0 0-9 0C3.5 10 8 14 8 14z"/><circle cx="8" cy="6.5" r="1.5"/>',
+  ward: '<path d="M4 14V2.5h8l-1.6 3 1.6 3H4"/>',
+  level: '<path d="M8 13V3M4 7l4-4 4 4"/>',
+  sweep: '<circle cx="8" cy="8" r="5.8"/><path d="m5.5 8 1.8 1.8L10.8 6.3"/>',
+  flame: '<path d="M8 14c-2.5 0-4-1.7-4-4 0-2.5 2-3.5 2.5-6 1.5 1 3 2.6 3 4.6.7-.5 1-1.3 1-2.1 1 1 1.5 2.3 1.5 3.5 0 2.3-1.5 4-4 4z"/>',
+  gift: '<rect x="2.5" y="6" width="11" height="7.5" rx="1"/><path d="M8 6v7.5M2.5 9h11M8 6C6.5 6 5 5.3 5 4.2S6.4 2.6 8 6c1.6-3.4 3-2.9 3-1.8S9.5 6 8 6"/>',
+  ticket: '<path d="M2.5 5.5h11v2a1.5 1.5 0 0 0 0 3v2h-11v-2a1.5 1.5 0 0 0 0-3z"/><path d="M9.5 5.5v7" stroke-dasharray="1.2 1.4"/>',
+  shield: '<path d="M8 2 3 4v4c0 3 2.2 5 5 6 2.8-1 5-3 5-6V4z"/><path d="m5.8 8 1.5 1.5 3-3"/>',
+  star: '<path d="m8 2 1.8 3.8 4 .5-3 2.8.8 4L8 11.2 4.4 13.1l.8-4-3-2.8 4-.5z"/>',
+  cards: '<rect x="2.5" y="4.5" width="7" height="9" rx="1.2"/><path d="M6 3.2 12 2.4c.6-.1 1 .3 1.1.8l1 7.6"/>',
+  zone: '<circle cx="8" cy="8" r="5.8"/><circle cx="8" cy="8" r="2.2"/><path d="M8 1v2M8 13v2M1 8h2M13 8h2"/>',
+}
+const TONE = {
+  team: 'violet', homebase: 'teal', district: 'violet', ward: 'gold', level: 'violet', sweep: 'violet',
+  streak: 'peach', item: 'gold', ticket: 'gold', backup: 'violet', tag: 'gold', war: 'peach', redzone: 'red',
 }
 
-function lineFor(entry) {
-  // The codename opens that agent's Agent Card (agent-card.js's data-card
-  // taps). Entries carry a card key, never an agent number.
-  const who = entry.cardKey
-    ? `<button type="button" class="feed-who" data-card="${esc(entry.cardKey)}">${esc(entry.codename)}</button>`
-    : esc(entry.codename)
-  switch (entry.eventType) {
-    case 'district_restored':
-      return `${who} restored an area`
-    case 'ward_progress': {
-      const p = entry.payload || {}
-      if (!p.wardName || !p.totalCount) return null
-      return `${esc(p.wardName)} reached ${p.restoredCount}/${p.totalCount} restored`
+export function newsIcon(kind) {
+  return `<span class="cnews-i t-${TONE[kind] || 'violet'}" aria-hidden="true"><svg viewBox="0 0 16 16" focusable="false">${ICON_PATH[KIND_ICON[kind]] || ICON_PATH.pin}</svg></span>`
+}
+
+/** A name that opens the Agent Card, or plain text for anonymous agents. */
+export function linkedName(p, atStart) {
+  if (!p?.name) return atStart ? 'An agent' : 'an agent'
+  return p.cardKey
+    ? `<button type="button" class="feed-who cnews-name" data-card="${esc(p.cardKey)}">${esc(p.name)}</button>`
+    : `<b class="cnews-name">${esc(p.name)}</b>`
+}
+/** Inside a row that is itself a button: names as text only. */
+function plainName(p, atStart) {
+  if (!p?.name) return atStart ? 'An agent' : 'an agent'
+  return `<b class="cnews-name">${esc(p.name)}</b>`
+}
+
+function fullTime(iso) {
+  const d = new Date(iso)
+  const today = new Date().toDateString() === d.toDateString()
+  const time = d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+  return today ? `Today, ${time}` : `${d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}, ${time}`
+}
+
+function teamDetail(item) {
+  const chips = (item.team || []).map((p) => (p?.name && p.cardKey
+    ? `<button type="button" class="cnews-chip" data-card="${esc(p.cardKey)}"><span class="cnews-av">${esc(p.name.slice(0, 2).toUpperCase())}</span>${esc(p.name)}</button>`
+    : `<span class="cnews-chip is-anon"><span class="cnews-av">?</span>${p?.name ? esc(p.name) : 'An agent'}</span>`)).join('')
+  return `<div class="cnews-detail">
+    <div class="cnews-chips">${chips}</div>
+    <dl class="cnews-facts">
+      <dt>Quest</dt><dd>${item.quest ? esc(item.quest) : 'ReConnect Quest'}</dd>
+      <dt>Team</dt><dd>${(item.team || []).length} agents</dd>
+      <dt>Finished</dt><dd>${esc(fullTime(item.at))}</dd>
+    </dl></div>`
+}
+
+/** One announcement. Team rows are a button that opens the full team in
+ *  place; open ids live in `open` so a poll repaint keeps them open. */
+export function newsRow(item, open) {
+  const row = el('div', 'cnews-row')
+  const time = `<span class="cnews-time">${esc(shortAgo(item.at))}</span>`
+  if (item.kind === 'team') {
+    const isOpen = open.has(item.id)
+    row.classList.toggle('is-open', isOpen)
+    row.innerHTML = `<button type="button" class="cnews-toggle" aria-expanded="${isOpen}">${newsIcon(item.kind)}<span class="cnews-text">${newsLine(item, plainName, esc)}</span>${time}</button>${isOpen ? teamDetail(item) : ''}`
+    row.querySelector('.cnews-toggle').onclick = () => {
+      if (open.has(item.id)) open.delete(item.id); else open.add(item.id)
+      row.replaceWith(newsRow(item, open))
     }
-    case 'ward_completed': {
-      const p = entry.payload || {}
-      return p.wardName ? `${esc(p.wardName)} fully restored` : null
-    }
-    case 'level_up':
-      return `${who} reached Level ${entry.payload?.level ?? '?'}`
-    case 'side_mission_daily':
-      return `${who} completed today's Signal Sweep`
-    case 'side_mission_weekly':
-      return `${who} completed the weekly Signal Sweep`
-    case 'bomb_fed': {
-      const hours = entry.payload?.hoursAdded
-      return hours ? `${who} fed their Army Bomb (+${hours}h)` : null
-    }
-    case 'streak_badge': {
-      const days = entry.payload?.days
-      return days ? `${who} hit a ${days}-day streak` : null
-    }
-    case 'reconnect_completed': {
-      const partner = entry.payload?.partnerCodename
-      return partner ? `${who} and ${esc(partner)} completed a ReConnect` : null
-    }
-    case 'era_lit': {
-      const era = entry.payload?.eraName
-      return era ? `${who} lit up ${esc(era)}` : null
-    }
-    case 'item_dropped': {
-      const rarity = entry.payload?.rarity
-      return rarity ? `${who} found a ${esc(rarity)} item` : `${who} found an item`
-    }
-    case 'ticket_claimed':
-      return `${who} claimed a Ticket`
-    default:
-      return null
+    return row
   }
+  const text = newsLine(item, linkedName, esc)
+  if (!text) return null
+  row.innerHTML = `<div class="cnews-line">${newsIcon(item.kind)}<span class="cnews-text">${text}</span>${time}</div>`
+  return row
 }
 
-/** A one-line "City News" ticker — a single headline that fades out and is
- *  replaced by the next, instead of an ever-growing list. Empty (childless)
- *  when there's nothing yet, so callers can append it unconditionally. */
+const homeOpen = new Set()
+
+/** The City card: City News + See all, the two newest announcements, and
+ *  the waiting-for-a-partner line (opens Find teammates on the active
+ *  district's quest). Empty when there is nothing to say. */
 export function cityFeedCard(state) {
-  const wrap = el('div', 'feed-card')
-  const entries = (state.cityFeed || [])
-    .map((entry) => ({ text: lineFor(entry), time: timeAgo(entry.createdAt), social: socialLineHtml(entry.social, { fit: 'icons', codename: entry.codename }) }))
-    .filter((row) => row.text)
-
-  // "N agents are waiting for a partner" — a live aggregate rather than a
-  // logged event (see handlers.ts), so it's built here each render and
-  // pinned FIRST: it's the one line in this ticker that's a standing ask
-  // rather than something that already happened, and it's the only one a
-  // reader can act on right now.
+  const wrap = el('section', 'feed-card cnews-card')
+  const items = (state.cityFeed || []).filter((i) => i && i.kind).slice(0, HOME_ITEMS)
   const waiting = Number(state.waitingAgents) || 0
-  if (waiting > 0) {
-    entries.unshift({
-      text: waiting === 1
-        ? '1 agent is waiting for a partner'
-        : `${waiting} agents are waiting for a partner`,
-      time: 'now',
-    })
-  }
-  if (!entries.length) return wrap
+  const district = state.activeDistrict
+  if (!items.length && !(waiting > 0 && district?.id)) return wrap
 
-  wrap.appendChild(el('div', 'feed-eyebrow', 'City News'))
-  const ticker = el('div', 'feed-ticker')
-  ticker._entries = entries
-  ticker._index = 0
-  paintTickerLine(ticker)
-  wrap.appendChild(ticker)
+  const head = el('div', 'cnews-head')
+  head.innerHTML = '<h2 class="feed-eyebrow">City News</h2>'
+  const all = el('button', 'cnews-all', 'See all<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg>')
+  all.type = 'button'
+  all.onclick = () => goCityNews()
+  head.appendChild(all)
+  wrap.appendChild(head)
+
+  const list = el('div', 'cnews-list')
+  for (const item of items) {
+    const row = newsRow(item, homeOpen)
+    if (row) list.appendChild(row)
+  }
+  wrap.appendChild(list)
+
+  if (waiting > 0 && district?.id) {
+    const foot = el('button', 'cnews-waiting', `<i aria-hidden="true"></i>${waiting === 1 ? '1 agent is' : `${waiting} agents are`} waiting for a partner<span>Find teammates</span>`)
+    foot.type = 'button'
+    foot.onclick = () => {
+      const d = getState()?.activeDistrict || district
+      wantInviteDrawer(d.id)
+      goDistrict(d.wardId, d.id)
+    }
+    wrap.appendChild(foot)
+  }
   return wrap
 }
-
-function paintTickerLine(ticker) {
-  const row = ticker._entries[ticker._index]
-  ticker.innerHTML = `<span class="feed-text">${row.text}${row.social || ''}</span><span class="feed-time">${row.time}</span>`
-}
-
-function tickFeedTickers() {
-  if (document.hidden) return
-  for (const ticker of document.querySelectorAll('.feed-ticker')) {
-    if (!ticker._entries || ticker._entries.length < 2) continue
-    ticker.classList.add('is-fading')
-    setTimeout(() => {
-      ticker._index = (ticker._index + 1) % ticker._entries.length
-      paintTickerLine(ticker)
-      ticker.classList.remove('is-fading')
-    }, FADE_MS)
-  }
-}
-
-setInterval(tickFeedTickers, ROTATE_MS)

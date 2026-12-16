@@ -395,8 +395,10 @@ async function buildStateInner(supabase: SupabaseDB, content: GameContent, agent
       if (reconnect?.done && reconnect.mission?.participants) {
         const partner = reconnect.mission.participants.find((p: any) => !p.isMe)
         if (partner) {
+          // Each member's own record (Dear Diary). missionId keeps it out of
+          // City News, which announces the quest once (reconnect_team).
           await logFeedEvent(supabase, player.agent_no, 'reconnect_completed',
-            { partnerCodename: partner.codename },
+            { partnerCodename: partner.codename, missionId: reconnect.mission.id || null },
             `reconnect:${player.agent_no}:${activePd.district_id}`)
         }
       }
@@ -414,7 +416,8 @@ async function buildStateInner(supabase: SupabaseDB, content: GameContent, agent
       // just "someone restored an area" plus the ward's now-current
       // percentage. Piggybacks the same district dedup_key as the XP award
       // above, so this can never double-log on a re-poll.
-      await logFeedEvent(supabase, player.agent_no, 'district_restored', {},
+      // restoredTotal: City News announces the 5th, 10th, 25th… restore.
+      await logFeedEvent(supabase, player.agent_no, 'district_restored', { restoredTotal: restored.size },
         `district:${player.agent_no}:${activePd.district_id}`)
       if (ward.length > 0) {
         await logFeedEvent(supabase, player.agent_no, 'ward_progress',
@@ -626,7 +629,7 @@ async function buildStateInner(supabase: SupabaseDB, content: GameContent, agent
     // poll already fetches rather than a separate mechanism (lib/broadcasts.ts).
     timed('broadcasts', getActiveBroadcasts(supabase)),
     // Live City Feed — same "folded into the normal poll" shape (feed.ts).
-    timed('cityFeed', getCityFeed(supabase, 20, content)),
+    timed('cityFeed', getCityFeed(supabase, player.agent_no, content)),
     // "N agents are waiting for a partner" — a standing state recomputed per
     // poll, scoped to the agent's own active district.
     activePd ? timed('waiting', countWaitingAgents(supabase, player.agent_no, activePd)) : Promise.resolve(0),

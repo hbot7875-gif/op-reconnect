@@ -5498,9 +5498,9 @@ button.rl-seat:focus-visible, .rl-cancel:focus-visible { outline: 2px solid var(
 .suggest-msg { font-family: var(--mono); font-size: 11px; color: var(--dim); flex: 1; text-align: right; }
 .suggest-msg.is-error { color: var(--crimson); }
 
-/* Live City Feed / "City News" — a single rotating headline, not a growing
-   list: one sentence, fades out, replaced by the next. No avatars, no big
-   icons, no "View all". The point is just "other agents are here." */
+/* City News (city-feed.js, screen-city-news.js): the two newest
+   announcements on City, See all for the rest. Small tinted icons tell the
+   kinds apart; no animation. */
 .feed-card:empty { display: none; }
 .feed-card {
   background: var(--v-surface-1); border: 1px solid var(--v-line-1);
@@ -5510,14 +5510,54 @@ button.rl-seat:focus-visible, .rl-cancel:focus-visible { outline: 2px solid var(
   font-family: var(--mono); font-size: 10px; letter-spacing: 1.6px; text-transform: uppercase;
   color: var(--v-ink-3); margin-bottom: 8px;
 }
-.feed-ticker {
-  display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
-  font-size: 13px; min-height: 1.4em;
-  transition: opacity 0.35s ease;
-}
-.feed-ticker.is-fading { opacity: 0; }
-.feed-text { color: var(--v-ink-2); }
-.feed-time { color: var(--v-ink-3); font-family: var(--mono); font-size: 11px; flex-shrink: 0; }
+.cnews-card { padding: 10px 16px 6px; }
+.cnews-head { display: flex; align-items: center; justify-content: space-between; }
+.cnews-head .feed-eyebrow { margin: 0; }
+.cnews-all { display: inline-flex; align-items: center; gap: 2px; min-height: 40px; margin-right: -8px; padding: 0 8px;
+  border: 0; background: none; color: var(--v-ink-3); font: inherit; font-size: 12.5px; cursor: pointer; }
+.cnews-all svg, .cnews-back svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.cnews-all:hover, .cnews-all:focus-visible { color: var(--v-ink-1); }
+.cnews-list > .cnews-row + .cnews-row { border-top: 1px solid var(--v-line-1); }
+.cnews-line, .cnews-toggle { display: flex; align-items: flex-start; gap: 12px; padding: 10px 0; width: 100%; }
+.cnews-toggle { border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.cnews-toggle:focus-visible { outline: 2px solid var(--v-violet-hi); outline-offset: 2px; border-radius: 10px; }
+.cnews-text { flex: 1; min-width: 0; padding-top: 5px; color: var(--v-ink-2); font-size: 13.5px; line-height: 1.45; }
+.cnews-name { color: var(--v-ink-1); font-weight: 600; }
+.cnews-text .feed-who.cnews-name { color: var(--v-ink-1); font-weight: 600; text-decoration: none; }
+.cnews-time { flex: none; padding-top: 7px; color: var(--v-ink-3); font-family: var(--mono); font-size: 11px; }
+.cnews-i { flex: none; width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; }
+.cnews-i svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.cnews-i.t-violet { background: rgba(139,92,246,.16); color: var(--v-violet-hi); }
+.cnews-i.t-gold { background: var(--v-tint-gold); color: var(--v-gold); }
+.cnews-i.t-teal { background: rgba(45,212,191,.13); color: #6ee7d3; }
+.cnews-i.t-peach { background: rgba(248,173,134,.14); color: #f8ad86; }
+.cnews-i.t-red { background: var(--v-tint-red); color: var(--v-red-hi); }
+.cnews-row.is-open { margin: 0 -10px; padding: 0 10px 10px; border-radius: 12px; background: rgba(139,92,246,.07); }
+.cnews-list > .cnews-row.is-open, .cnews-list > .cnews-row.is-open + .cnews-row { border-top-color: transparent; }
+.cnews-detail { margin-left: 42px; display: grid; gap: 10px; }
+.cnews-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.cnews-chip { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 3px 10px 3px 3px; border-radius: 18px;
+  background: var(--v-surface-2); border: 1px solid var(--v-line-1); color: var(--v-ink-1); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.cnews-chip.is-anon { color: var(--v-ink-3); font-weight: 500; cursor: default; }
+.cnews-chip:not(.is-anon):focus-visible { outline: 2px solid var(--v-violet-hi); outline-offset: 2px; }
+.cnews-av { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: rgba(139,92,246,.16); color: var(--v-violet-hi); font-size: 10.5px; }
+.cnews-chip.is-anon .cnews-av { background: var(--v-surface-3); color: var(--v-ink-3); }
+.cnews-facts { margin: 0; display: grid; grid-template-columns: auto 1fr; column-gap: 12px; row-gap: 4px; font-size: 12.5px; }
+.cnews-facts dt { color: var(--v-ink-3); }
+.cnews-facts dd { margin: 0; color: var(--v-ink-2); }
+.cnews-waiting { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; margin-top: 2px; padding: 0;
+  border: 0; border-top: 1px solid var(--v-line-1); background: none; color: var(--v-ink-3); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
+.cnews-waiting i { width: 6px; height: 6px; border-radius: 50%; background: var(--v-violet-hi); flex: none; }
+.cnews-waiting span { margin-left: auto; color: var(--v-violet-hi); font-weight: 600; }
+.cnews-waiting:focus-visible { outline: 2px solid var(--v-violet-hi); outline-offset: 2px; border-radius: 8px; }
+.cnews-screen { max-width: 560px; margin: 0 auto; padding: 4px 16px 32px; }
+.cnews-top { display: flex; align-items: center; gap: 4px; margin: 0 -8px 4px; }
+.cnews-top h1 { margin: 0; font-size: 18px; font-weight: 700; color: var(--v-ink-1); }
+.cnews-back { width: 44px; height: 44px; display: grid; place-items: center; border: 0; background: none; color: var(--v-ink-2); cursor: pointer; }
+.cnews-back svg { width: 18px; height: 18px; }
+.cnews-day { margin: 14px 0 2px; font-family: var(--mono); font-size: 11px; font-weight: 400; letter-spacing: 1.2px; text-transform: uppercase; color: var(--v-ink-3); }
+.cnews-older { width: 100%; min-height: 44px; margin-top: 14px; border-radius: 12px; border: 1px solid var(--v-line-1); background: none; color: var(--v-ink-2); font: inherit; font-size: 13px; cursor: pointer; }
+.cnews-note, .cnews-empty { margin: 16px 0 0; text-align: center; color: var(--v-ink-3); font-size: 12.5px; }
 
 /* ── Rankings ───────────────────────────────────────────────────────────
    Reached from the persistent navigation. Gold means medal: places 1-3 get a

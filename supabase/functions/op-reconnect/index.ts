@@ -65,6 +65,7 @@ import {
   getBulletinThread, replyBulletin, removeBulletinReply, resolveBulletinPost, reportBulletin, resumeBulletinDelivery,
   deliverPlanLater, adminBulletin, adminModerateBulletin,
 } from './lib/bulletin.ts'
+import { getCityNews } from './lib/feed.ts'
 import {
   isBadgeEditor, amIBadgeEditor, getBadgeVault, addBadgeArt, setBadgeArtActive,
   deleteBadgeArt, undoBadgeArtUpload,
@@ -301,6 +302,9 @@ const ROUTES: Record<string, Route> = {
   backupAskFriend: { auth: 'agent', handler: async (sb, p) => backupAskFriend(sb, await loadContent(sb), p) },
   backupAskStatus: { auth: 'agent', handler: (sb, p) => backupAskStatus(sb, p) },
   friendBackupDetail: { auth: 'agent', handler: async (sb, p) => friendBackupDetail(sb, await loadContent(sb), p) },
+  // City News (lib/feed.ts): the full feed, a page at a time, loaded only
+  // when See all is opened. The home card rides the normal poll.
+  getCityNews: { auth: 'agent', handler: async (sb, p) => getCityNews(sb, await loadContent(sb), p) },
   // City Bulletin (lib/bulletin.ts): loaded only when the Bulletin is open.
   getBulletin: { auth: 'agent', handler: async (sb, p) => getBulletin(sb, await loadContent(sb), p) },
   getBulletinCompose: { auth: 'agent', handler: async (sb, p) => getBulletinCompose(sb, await loadContent(sb), p) },

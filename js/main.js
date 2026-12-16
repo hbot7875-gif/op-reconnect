@@ -55,6 +55,7 @@ import { rememberRef } from './ref-link.js'
 import { renderLoveIsBlind, teardownLoveIsBlind } from './screen-love-is-blind.js'
 import { renderGda, teardownGda } from './screen-gda.js'
 import { renderBulletin, teardownBulletin } from './screen-bulletin.js'
+import { renderCityNews, teardownCityNews } from './screen-city-news.js'
 import { renderLibVenue, teardownLibVenue } from './screen-lib-venue.js'
 import { renderLibDebate, teardownLibDebate } from './screen-lib-debate.js'
 import { renderLibBattle, teardownLibBattle } from './screen-lib-battle.js'
@@ -143,6 +144,7 @@ function renderScreen(state) {
   if (scr.name !== 'loveisblind') teardownLoveIsBlind()
   if (scr.name !== 'gda') teardownGda()
   if (scr.name !== 'bulletin') teardownBulletin()
+  if (scr.name !== 'citynews') teardownCityNews()
   if (scr.name !== 'libvenue') teardownLibVenue()
   if (scr.name !== 'libdebate') teardownLibDebate()
   if (scr.name !== 'libbattle') teardownLibBattle()
@@ -170,6 +172,7 @@ function renderScreen(state) {
     else if (scr.name === 'loveisblind') renderLoveIsBlind(scene, state)
     else if (scr.name === 'gda') renderGda(scene, state)
     else if (scr.name === 'bulletin') renderBulletin(scene, state, scr)
+    else if (scr.name === 'citynews') renderCityNews(scene)
     else if (scr.name === 'libvenue') renderLibVenue(scene, state)
     else if (scr.name === 'libdebate') renderLibDebate(scene, state)
     else if (scr.name === 'libbattle') renderLibBattle(scene, state)

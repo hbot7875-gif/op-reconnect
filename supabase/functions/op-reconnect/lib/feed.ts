@@ -11,13 +11,20 @@
 // ever carry codename-safe, already-public data (ward names are already
 // shown in the existing share card, so those are fine).
 
-import { cardField, identityMap, socialField } from './social-identity.ts'
+import { identityMap } from './social-identity.ts'
+import { blockedSet } from './social-blocks.ts'
+import { cachedJson } from './cache.ts'
+import {
+  NEWS_TYPES, PAGE_SIZE, HOME_BASE_WARD, buildNews, peopleIn, districtOfKey, teamSnapshot, encodeCursor, decodeCursor,
+} from './city-news-rules.js'
 import type { SupabaseDB, GameContent } from './config.ts'
 
 export type FeedEventType =
   | 'district_restored' | 'ward_progress' | 'ward_completed'
   | 'level_up' | 'side_mission_daily' | 'side_mission_weekly' | 'bomb_fed'
   | 'streak_badge' | 'reconnect_completed' | 'era_lit' | 'item_dropped' | 'ticket_claimed'
+  // City News only (city-news-rules.js); nothing else reads these.
+  | 'reconnect_team' | 'streak_milestone' | 'backup_success' | 'ctag_star' | 'war_champion' | 'redzone_cleared'
 
 export async function logFeedEvent(
   supabase: SupabaseDB,
@@ -99,44 +106,146 @@ export async function getOnlineNow(supabase: SupabaseDB, content: GameContent, s
   return { count: count || 0, codenames: agents.map((r) => r.codename), agents, districtCounts }
 }
 
-// No agentNo: this list rides in every signed-in game state, and the agent
-// number is the secret half of an agent's sign-in. Until the Agent Card it
-// was sent (unused) with every entry; cardKey replaces it.
-export interface FeedEntry {
-  cardKey?: string
-  codename: string
-  social?: { ig?: string; x?: string }
-  eventType: FeedEventType
-  payload: Record<string, unknown>
-  createdAt: string
+// ── City News ─────────────────────────────────────────────────────────
+// What a viewer gets is built by city-news-rules.js from the rows below.
+// No agent numbers leave the server: rows keep them (payload.team, .owner)
+// and names come from a 45 s shared copy (City card) or are resolved at
+// read time; Appear Offline, retirement and blocks are always read fresh.
+// An anonymous agent has no name and no card key, so the client cannot
+// link to them.
+
+const NEWS_COLUMNS = 'id, agent_no, event_type, payload, dedup_key, created_at'
+const HOME_POLL_ROWS = 10
+const HOME_ITEMS = 3
+// The City card's shared copy: fresh enough for a 90 s poll.
+const HOME_SHARED_MS = 45_000
+
+type Person = { name: string | null; cardKey?: string }
+
+async function newsRows(supabase: SupabaseDB, limit: number, cursor: { at: string; id: string } | null) {
+  let q = supabase.from('rc_feed_events').select(NEWS_COLUMNS).in('event_type', NEWS_TYPES)
+  if (cursor) q = q.or(`created_at.lt."${cursor.at}",and(created_at.eq."${cursor.at}",id.lt.${cursor.id})`)
+  const { data, error } = await q.order('created_at', { ascending: false }).order('id', { ascending: false }).limit(limit)
+  if (error) throw new Error(error.message)
+  return data || []
 }
 
-/** Last N events network-wide, codenames resolved fresh at read time (not
- *  baked into the row at write time) so a later codename change never
- *  leaves a stale identity sitting in old feed entries. */
-export async function getCityFeed(supabase: SupabaseDB, limit = 20, content: GameContent | null = null): Promise<FeedEntry[]> {
-  const { data: rows } = await supabase.from('rc_feed_events')
-    .select('agent_no, event_type, payload, created_at')
-    .order('created_at', { ascending: false })
-    .limit(limit)
-  if (!rows || !rows.length) return []
+/** Everyone a page of rows names (name + card key) and the Guides behind
+ *  any Home Base restore. Not viewer-specific and holds no privacy state, so
+ *  the City card can share one copy (cachedJson). Server-only: it holds
+ *  agent numbers and never leaves this file. */
+async function gatherPeople(supabase: SupabaseDB, content: GameContent | null, rows: any[]) {
+  const districts = content?.districts || []
+  const homeBaseIds = new Set(districts.filter((d: any) => d.ward_id === HOME_BASE_WARD).map((d: any) => d.id))
+  const hbActors = [...new Set(rows
+    .filter((r: any) => r.event_type === 'district_restored' && homeBaseIds.has(districtOfKey(r.dedup_key) || ''))
+    .map((r: any) => r.agent_no))]
+  const assistRows = hbActors.length
+    ? await supabase.from('rc_guide_assists').select('guide, newcomer, helped_at')
+      .in('newcomer', hbActors).is('removed_at', null).order('helped_at').then((r: any) => r.data || [])
+    : []
+  const guides: Record<string, string[]> = {}
+  for (const a of assistRows as any[]) (guides[a.newcomer] ||= []).push(a.guide)
 
-  const agentNos = [...new Set(rows.map((r: any) => r.agent_no))]
-  // Codename + the actor's chosen Instagram / X (signed-in game state only),
-  // in the same single query (social-identity.ts).
-  const ids = await identityMap(supabase, agentNos, { content })
+  const agentNos = [...new Set([...peopleIn(rows), ...(assistRows as any[]).map((a) => a.guide)])]
+  const ids = agentNos.length ? await identityMap(supabase, agentNos, { content }) : new Map()
+  const people: Record<string, { name: string; cardKey: string | null }> = {}
+  for (const no of agentNos) {
+    const id = (ids as Map<string, any>).get(no)
+    if (id?.codename) people[no] = { name: id.codename, cardKey: id.cardKey || null }
+  }
+  return { rows, guides, people }
+}
 
-  // The agent number is the secret half of an agent's identity (onboarding
-  // warns never to reveal it) — never fall back to it here if a codename
-  // lookup somehow comes up empty. "A signal" reads fine in-fiction and
-  // leaks nothing.
-  return rows
-    .map((r: any) => ({
-      ...cardField(ids.get(r.agent_no)),
-      codename: ids.get(r.agent_no)?.codename || 'A signal',
-      ...socialField(ids.get(r.agent_no)),
-      eventType: r.event_type,
-      payload: r.payload || {},
-      createdAt: r.created_at,
-    }))
+/** The page for one viewer. Appear Offline, retirement and blocks are read
+ *  fresh on every call (never from the shared copy), so a change applies on
+ *  the next poll. If the privacy read fails, everyone but the viewer is
+ *  anonymous. */
+async function forViewer(supabase: SupabaseDB, content: GameContent | null, viewer: string, g: Awaited<ReturnType<typeof gatherPeople>>) {
+  if (!g.rows.length) return []
+  const others = Object.keys(g.people).filter((no) => no !== viewer)
+  const [blocked, visible] = await Promise.all([
+    viewer ? blockedSet(supabase, viewer).catch(() => new Set<string>()) : Promise.resolve(new Set<string>()),
+    others.length
+      ? supabase.from('rc_players').select('agent_no, appear_offline, rc_agents(retired_at)').in('agent_no', others)
+        .then(({ data, error }: any) => {
+          const ok = new Set<string>()
+          if (error) return ok
+          for (const r of data || []) {
+            const agent = Array.isArray(r.rc_agents) ? r.rc_agents[0] : r.rc_agents
+            if (!r.appear_offline && !agent?.retired_at) ok.add(r.agent_no)
+          }
+          return ok
+        }, () => new Set<string>())
+      : Promise.resolve(new Set<string>()),
+  ])
+  const person = (no: string): Person => {
+    const p = g.people[no]
+    if (!p || (no !== viewer && (!visible.has(no) || blocked.has(no)))) return { name: null }
+    return p.cardKey ? { name: p.name, cardKey: p.cardKey } : { name: p.name }
+  }
+  return buildNews(g.rows, {
+    viewer, person, blocked, guides: new Map(Object.entries(g.guides)),
+    districts: content?.districts || [], wards: content?.wards || [], goals: content?.goals || [],
+  }).map(withLegacyFields)
+}
+
+/** Tabs still running the old ticker read codename/eventType/payload; they
+ *  get the same privacy-checked name and only display-safe payload keys. */
+const OLD_TYPE: Record<string, string> = {
+  homebase: 'district_restored', district: 'district_restored', ward: 'ward_completed', level: 'level_up',
+  sweep: 'side_mission_weekly', streak: 'streak_badge', item: 'item_dropped', ticket: 'ticket_claimed',
+}
+function withLegacyFields(item: any) {
+  const payload: Record<string, unknown> = {}
+  if (item.level) payload.level = item.level
+  if (item.days) payload.days = item.days
+  if (item.rarity) payload.rarity = item.rarity
+  if (item.kind === 'ward') payload.wardName = item.ward
+  return { ...item, ...(item.actor?.cardKey ? { cardKey: item.actor.cardKey } : {}), codename: item.actor?.name || 'An agent', eventType: OLD_TYPE[item.kind] || item.kind, payload, createdAt: item.at }
+}
+
+/** The City home card: the newest few announcements, riding the normal poll
+ *  (no extra request). */
+export async function getCityFeed(supabase: SupabaseDB, viewer: string, content: GameContent | null = null) {
+  // One shared copy for every player's poll; only the blocks are per viewer.
+  // Rides the game-state poll, so a failure is an empty card, never a
+  // failed poll.
+  try {
+    const shared = await cachedJson(supabase, 'city_news_home_v2', HOME_SHARED_MS,
+      async () => gatherPeople(supabase, content, await newsRows(supabase, HOME_POLL_ROWS, null)))
+    return (await forViewer(supabase, content, viewer, shared)).slice(0, HOME_ITEMS)
+  } catch {
+    return []
+  }
+}
+
+/** See all: one page, loaded only when City News is opened. `next` is null
+ *  on the last page. */
+export async function getCityNews(supabase: SupabaseDB, content: GameContent, params: any) {
+  const viewer = String(params?.agentNo || '').trim().toUpperCase()
+  const raw = params?.cursor
+  const cursor = raw ? decodeCursor(raw) : null
+  if (raw && !cursor) return { success: false, error: 'bad_cursor' }
+  try {
+    const rows = await newsRows(supabase, PAGE_SIZE, cursor)
+    const items = await forViewer(supabase, content, viewer, await gatherPeople(supabase, content, rows))
+    return { success: true, items, next: rows.length === PAGE_SIZE ? encodeCursor(rows[rows.length - 1]) : null }
+  } catch {
+    return { success: false, error: 'news_unavailable' }
+  }
+}
+
+/** One announcement per completed quest, written where the quest settles
+ *  (reconnect-missions.ts), with the team as it stood at that moment. */
+export async function logQuestTeam(supabase: SupabaseDB, mission: any) {
+  const team = teamSnapshot(mission?._participants)
+  if (!mission?.id || team.length < 2) return
+  // The quest's title as it was then (one read, once per completed quest).
+  const { data: goal } = mission.goal_id
+    ? await supabase.from('rc_goals').select('label').eq('id', mission.goal_id).maybeSingle()
+    : { data: null }
+  await logFeedEvent(supabase, team[0], 'reconnect_team',
+    { missionId: mission.id, goalId: mission.goal_id || null, team, quest: goal?.label || null },
+    `reconnect-team:${mission.id}`).catch(() => {})
 }

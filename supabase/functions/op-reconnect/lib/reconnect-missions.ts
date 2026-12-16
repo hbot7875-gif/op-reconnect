@@ -42,7 +42,7 @@ import { districtDeadline, DEADLINE_EXTENSION_DAYS, freezeGoals } from './distri
 import { activeLeave } from './leave.ts'
 import { openWards } from './quest-invite-rules.js'
 import { kstDateOf, todayKst, addDaysStr, kstDayBounds } from './kst.ts'
-import { ONLINE_WINDOW_MS } from './feed.ts'
+import { ONLINE_WINDOW_MS, logQuestTeam } from './feed.ts'
 import { normKeyFull, normalizeKey, goalKeyPlays, ARTIST_KEY_SEP, bucketArtist } from './text.ts'
 import { safeText, messageProblem, selectionProblem, publicQuest } from './quest-share-rules.js'
 import {
@@ -1168,7 +1168,7 @@ export async function refreshMission(
       const { error } = await supabase.from('rc_reconnect_missions')
         .update({ status: 'complete', completed_at: new Date().toISOString() })
         .eq('id', mission.id).eq('status', 'open').eq('phase', 'cards')
-      if (!error) mission.status = 'complete'
+      if (!error) { mission.status = 'complete'; await logQuestTeam(supabase, mission) }
     }
     return mission
   }
@@ -1204,7 +1204,7 @@ export async function refreshMission(
       const { error } = await supabase.from('rc_reconnect_missions')
         .update({ status: 'complete', completed_at: new Date().toISOString() })
         .eq('id', mission.id).eq('status', 'open')
-      if (!error) mission.status = 'complete'
+      if (!error) { mission.status = 'complete'; await logQuestTeam(supabase, mission) }
     }
   }
   // Completing in this same pass reveals every hidden name.
@@ -2519,6 +2519,7 @@ export async function submitReconnectMissionCipherAnswer(supabase: SupabaseDB, p
       .update({ status: 'complete', completed_at: new Date().toISOString(), cipher_index: nextIndex })
       .eq('id', mission.id).eq('status', 'open').eq('phase', 'cipher')
     if (error) return { success: false, error: error.message }
+    await logQuestTeam(supabase, mission)
     return { success: true, solved: true, allSolved: true, cipherIndex: nextIndex, ciphersTotal: ciphers.length }
   }
   const { error } = await supabase.from('rc_reconnect_missions')

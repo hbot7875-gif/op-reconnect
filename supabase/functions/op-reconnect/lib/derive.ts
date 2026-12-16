@@ -12,6 +12,7 @@ import type { GameContent, SupabaseDB } from './config.ts'
 import { limits, streamsPerXpFor, PERSONAL_COUNT_CAP, trackArtistOverrides } from './config.ts'
 import type { FrozenGoals } from './districts.ts'
 import { logFeedEvent } from './feed.ts'
+import { NEWS_STREAKS } from './city-news-rules.js'
 import { isReopenedDay, mergeClosedDay, eligibleAddedPlays, lateXpLedgerRow, activationDayBaselineBump } from './late-plays.ts'
 import type { DistrictWindow } from './late-plays.ts'
 import { sweepDayComplete } from './side-missions.ts'
@@ -457,6 +458,11 @@ export async function awardStreakBadges(supabase: SupabaseDB, agentNo: string, s
         await logFeedEvent(supabase, agentNo, 'streak_badge', { days: t }, `streak-badge:${agentNo}:${t}`)
       }
     }
+  }
+  // City News only (no badge, no XP): the longer streaks, on the day they
+  // land. An agent already past one when this shipped is not announced late.
+  if (NEWS_STREAKS.includes(streak)) {
+    await logFeedEvent(supabase, agentNo, 'streak_milestone', { days: streak }, `streak-news:${agentNo}:${streak}`)
   }
 }
 
