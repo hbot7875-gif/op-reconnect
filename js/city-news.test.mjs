@@ -186,10 +186,53 @@ test('one plain sentence per kind, the same every time', async () => {
   for (const id of ['2', '3', 'abc', '99']) assert.equal(newsLine({ id, kind: 'level', actor: A, level: 3 }, nm, e), a)
 })
 
-test('Red Zone news counts ARMYs with 7+ streams, once, at the clear', () => {
+test('Red Zone news counts ARMYs with 7+ streams, stored once on the event at resolve', () => {
   const src = readFileSync(new URL('../supabase/functions/op-reconnect/lib/bomb.ts', import.meta.url), 'utf8')
-  const at = src.indexOf("'redzone_cleared'")
-  const before = src.slice(src.lastIndexOf("status: 'defused'", at), at)
-  assert.match(before, /counted\.perAgent\.values\(\)\]\.filter\(\(n\) => n >= RED_ZONE_MIN_STREAMS\)/)
   assert.match(src, /const RED_ZONE_MIN_STREAMS = 7\b/)
+  assert.match(src, /const saverCount = \[\.\.\.counted\.perAgent\.values\(\)\]\.filter\(\(n\) => n >= RED_ZONE_MIN_STREAMS\)\.length/)
+  // Both settles store it; nothing else writes it; rewards untouched.
+  assert.equal((src.match(/saver_count: saverCount/g) || []).length, 2)
+  assert.match(src, /status: 'defused', progress, qualified_agents: qualifiedAgents, saver_count: saverCount/)
+  assert.match(src, /status: 'failed', progress, qualified_agents: qualifiedAgents, saver_count: saverCount/)
+  assert.match(src, /'redzone_cleared',\s*\{ agents: saverCount, title: ev\.title \|\| null \}, `redzone:\$\{ev\.id\}`/)
+  assert.match(src, /awardDefuseRewards\(supabase, ev, minimumStreams, counted\.perAgent\)/)
+  const sql = readFileSync(new URL('../supabase/migrations/20261225120000_rc_defuse_saver_count.sql', import.meta.url), 'utf8')
+  assert.match(sql, /add column if not exists saver_count integer/)
+  assert.doesNotMatch(sql, /\bupdate\b/i) // no backfill
+})
+
+test('ticker: up to 10, level-ups capped at 2 while other news exists, no kind twice in a row', async () => {
+  const { tickerOrder, TICKER_MAX } = await import('./city-news-lines.js')
+  const mk = (kinds) => kinds.map((kind, i) => ({ id: String(i), kind }))
+  const kinds = (l) => l.map((x) => x.kind)
+  // Mostly level-ups: two of them, spread between the rest.
+  const a = tickerOrder(mk(['level', 'level', 'level', 'team', 'level', 'homebase', 'level', 'level', 'tag', 'level']))
+  assert.equal(kinds(a).filter((k) => k === 'level').length, 2)
+  assert.equal(a.length, 5)
+  for (let i = 1; i < a.length; i++) assert.notEqual(a[i].kind, a[i - 1].kind)
+  // Plenty of variety: all 10 kept, no adjacent repeats where avoidable.
+  const b = tickerOrder(mk(['team', 'team', 'team', 'homebase', 'level', 'sweep', 'homebase', 'item', 'team', 'tag', 'war', 'streak']))
+  assert.equal(b.length, TICKER_MAX)
+  for (let i = 1; i < b.length; i++) assert.notEqual(b[i].kind, b[i - 1].kind)
+  // Newest first among equals.
+  assert.equal(b[0].kind, 'team')
+  // Only level-ups: all kept (nothing else to show).
+  assert.equal(tickerOrder(mk(['level', 'level', 'level'])).length, 3)
+  const feed = readFileSync(new URL('../supabase/functions/op-reconnect/lib/feed.ts', import.meta.url), 'utf8')
+  assert.match(feed, /const HOME_ITEMS = 10\b/)
+  assert.match(feed, /cachedJson\(supabase, 'city_news_home_v3', HOME_SHARED_MS/)
+})
+
+test('Red Zone result pop-up: only for agents registered before the event resolved', async () => {
+  const { resultVisibleTo } = await import('../supabase/functions/op-reconnect/lib/red-zone.js')
+  const resolved = '2026-12-14T07:35:53.516+00:00'
+  assert.equal(resultVisibleTo('2026-12-10T00:00:00Z', resolved), true)
+  assert.equal(resultVisibleTo('2026-12-16T00:00:00Z', resolved), false)
+  assert.equal(resultVisibleTo(resolved, resolved), false)
+  assert.equal(resultVisibleTo(null, resolved), true)
+  assert.equal(resultVisibleTo('2026-12-16T00:00:00Z', null), true)
+  const bomb = readFileSync(new URL('../supabase/functions/op-reconnect/lib/bomb.ts', import.meta.url), 'utf8')
+  assert.match(bomb, /\(ev\.status === 'defused' \|\| ev\.status === 'failed'\) && resultVisibleTo\(joinedAt, ev\.resolved_at\)/)
+  const handlers = readFileSync(new URL('../supabase/functions/op-reconnect/lib/handlers.ts', import.meta.url), 'utf8')
+  assert.match(handlers, /getBombView\(supabase, content, player\.agent_no, manualSync, player\.joined_at \|\| null\)/)
 })

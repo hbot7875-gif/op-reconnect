@@ -81,6 +81,41 @@ export function newsLine(item, nameHtml, esc) {
   }
 }
 
+/** The homepage ticker's loop: up to TICKER_MAX announcements from the poll,
+ *  level-ups kept to 2 while there is other news, and ordered so the same
+ *  kind is never shown twice in a row while another kind is waiting (the
+ *  kind with most lines left goes first, so no run piles up at the end;
+ *  ties go to the newest). */
+export const TICKER_MAX = 10
+const TICKER_LEVELS = 2
+export function tickerOrder(list, kindOf = (x) => x.kind) {
+  const items = (list || []).slice(0, TICKER_MAX)
+  const many = new Set(items.map(kindOf)).size > 1
+  const queues = new Map()
+  for (const [i, x] of items.entries()) {
+    const k = kindOf(x)
+    if (!queues.has(k)) queues.set(k, [])
+    const q = queues.get(k)
+    if (k === 'level' && many && q.length >= TICKER_LEVELS) continue
+    q.push({ x, i })
+  }
+  const total = [...queues.values()].reduce((n, q) => n + q.length, 0)
+  const out = []
+  let prev = null
+  while (out.length < total) {
+    let best = null
+    for (const [k, q] of queues) {
+      if (!q.length) continue
+      const better = !best || (best.k === prev && k !== prev) ||
+        ((k !== prev) === (best.k !== prev) && (q.length > best.q.length || (q.length === best.q.length && q[0].i < best.q[0].i)))
+      if (better) best = { k, q }
+    }
+    out.push(best.q.shift().x)
+    prev = best.k
+  }
+  return out
+}
+
 /** "now", "4m", "2h", "3d", then a date. */
 export function shortAgo(iso, now = Date.now()) {
   const ms = now - Date.parse(iso)

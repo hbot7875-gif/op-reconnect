@@ -115,8 +115,11 @@ export async function getOnlineNow(supabase: SupabaseDB, content: GameContent, s
 // link to them.
 
 const NEWS_COLUMNS = 'id, agent_no, event_type, payload, dedup_key, created_at'
-const HOME_POLL_ROWS = 10
-const HOME_ITEMS = 3
+// The ticker rotates locally through up to 10 (js/city-news-lines.js
+// tickerOrder); 30 rows in the same one cached read leaves room for the
+// level-up cap and same-agent collapse to still fill it.
+const HOME_POLL_ROWS = 30
+const HOME_ITEMS = 10
 // The City card's shared copy: fresh enough for a 90 s poll.
 const HOME_SHARED_MS = 45_000
 
@@ -212,7 +215,7 @@ export async function getCityFeed(supabase: SupabaseDB, viewer: string, content:
   // Rides the game-state poll, so a failure is an empty card, never a
   // failed poll.
   try {
-    const shared = await cachedJson(supabase, 'city_news_home_v2', HOME_SHARED_MS,
+    const shared = await cachedJson(supabase, 'city_news_home_v3', HOME_SHARED_MS,
       async () => gatherPeople(supabase, content, await newsRows(supabase, HOME_POLL_ROWS, null)))
     return (await forViewer(supabase, content, viewer, shared)).slice(0, HOME_ITEMS)
   } catch {

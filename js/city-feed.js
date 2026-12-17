@@ -13,7 +13,7 @@
 
 import './agent-card.js'
 import { el, esc, getState } from './state.js'
-import { newsLine, shortAgo, KIND_ICON } from './city-news-lines.js'
+import { newsLine, shortAgo, tickerOrder, KIND_ICON } from './city-news-lines.js'
 import { goCityNews, goDistrict } from './router.js'
 import { wantInviteDrawer } from './invite-intent.js'
 
@@ -117,7 +117,7 @@ export function cityFeedCard(state) {
     .filter((i) => i && i.kind)
     .map((item) => ({ item, html: newsLine(item, linkedName, esc) }))
     .filter((x) => x.html)
-  const ordered = varied(items)
+  const ordered = tickerOrder(items, (x) => x.item.kind)
   const waiting = Number(state.waitingAgents) || 0
   const district = state.activeDistrict
   if (!items.length && !(waiting > 0 && district?.id)) return wrap
@@ -151,21 +151,6 @@ export function cityFeedCard(state) {
     wrap.appendChild(foot)
   }
   return wrap
-}
-
-/** Newest first, but the same kind never twice in a row while another
- *  kind is waiting: e.g. level, level, team plays level, team, level. */
-function varied(items) {
-  const queues = new Map()
-  for (const x of items) {
-    if (!queues.has(x.item.kind)) queues.set(x.item.kind, [])
-    queues.get(x.item.kind).push(x)
-  }
-  const out = []
-  while (out.length < items.length) {
-    for (const q of queues.values()) if (q.length) out.push(q.shift())
-  }
-  return out
 }
 
 function paintTick(ticker) {

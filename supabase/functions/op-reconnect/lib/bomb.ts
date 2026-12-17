@@ -30,7 +30,7 @@ import { countedArtistPlays, normKeyFull, normalizeKey } from './text.ts'
 import {
   countRedZoneRows, redZoneUnixBounds, isDefender, isQualifiedDefender, redZoneBand,
   blackoutChargeValue, blackoutShouldReset, validateDefuseLaunch,
-  redZoneTargetKeySet, redZoneTrackCounts, validateRedZoneTarget,
+  redZoneTargetKeySet, redZoneTrackCounts, validateRedZoneTarget, resultVisibleTo,
 } from './red-zone.js'
 import { PACE_BUCKET_SEC } from './red-zone-pace.js'
 import { resolvedAgentStreamSource } from './streams.ts'
@@ -320,6 +320,9 @@ export async function getBombView(
   content: GameContent,
   agentNo: string,
   manualSync = false,
+  // rc_players.joined_at: an event resolved before the agent registered is
+  // history for them, never a result pop-up (red-zone.js resultVisibleTo).
+  joinedAt: string | null = null,
 ): Promise<BombView> {
   const cfg = bombCfg(content)
   // Everything up to the defuse section is network-wide and identical for
@@ -378,7 +381,7 @@ export async function getBombView(
     } else {
       resolvedDefuse = await buildResolvedDefuseView(supabase, ev, agentNo)
     }
-  } else if (ev && (ev.status === 'defused' || ev.status === 'failed')) {
+  } else if (ev && (ev.status === 'defused' || ev.status === 'failed') && resultVisibleTo(joinedAt, ev.resolved_at)) {
     resolvedDefuse = await buildResolvedDefuseView(supabase, ev, agentNo)
   }
 
@@ -596,6 +599,10 @@ async function refreshDefuse(
   }
   const progress = counted.progress
   const qualifiedAgents = counted.qualifiedAgents
+  // Distinct agents with 7+ valid streams, from this same count. Stored on
+  // the event only when it resolves (saver_count) and used by City News; it
+  // never touches rewards, which keep using minimumStreams below.
+  const saverCount = [...counted.perAgent.values()].filter((n) => n >= RED_ZONE_MIN_STREAMS).length
   const updatedAt = new Date().toISOString()
   const contribRows: any[] = [...counted.perAgent.entries()].map(([agent, streams]) => ({
     event_id: ev.id, agent_no: agent, streams, updated_at: updatedAt,
@@ -623,7 +630,7 @@ async function refreshDefuse(
 
   if (met) {
     const { data: settled, error: settleError } = await supabase.from('rc_defuse_events')
-      .update({ status: 'defused', progress, qualified_agents: qualifiedAgents, resolved_at: updatedAt, progress_refreshed_at: updatedAt })
+      .update({ status: 'defused', progress, qualified_agents: qualifiedAgents, saver_count: saverCount, resolved_at: updatedAt, progress_refreshed_at: updatedAt })
       .eq('id', ev.id).eq('status', 'active').eq('progress_refreshed_at', claimedAt)
       .select('id').maybeSingle()
     if (settleError) console.error('Red Zone settlement failed:', settleError.message)
@@ -636,16 +643,16 @@ async function refreshDefuse(
     await postSystemMessage(supabase, ev.id, '✦ SIGNAL RESTORED', 'resolved:success')
     // City News: a city-wide moment, so it belongs to no agent (CITY_AGENT
     // keeps it out of every Diary, roster and cleanup). Once per event.
-    // `agents`: distinct ARMYs with at least 7 valid streams on this event,
-    // from this same final count (never recounted on a City News read).
-    const savers = [...counted.perAgent.values()].filter((n) => n >= RED_ZONE_MIN_STREAMS).length
+    // `agents`: the saver_count just stored on the event (never recounted
+    // on a City News read). One row per event: the dedup key, and only the
+    // poll that won the settle above gets here.
     await logFeedEvent(supabase, CITY_AGENT, 'redzone_cleared',
-      { agents: savers, title: ev.title || null }, `redzone:${ev.id}`).catch(() => {})
+      { agents: saverCount, title: ev.title || null }, `redzone:${ev.id}`).catch(() => {})
     return { stillActive: false, progress, qualifiedAgents }
   }
   if (exact.expired) {
     const { data: settled, error: settleError } = await supabase.from('rc_defuse_events')
-      .update({ status: 'failed', progress, qualified_agents: qualifiedAgents, resolved_at: updatedAt, progress_refreshed_at: updatedAt })
+      .update({ status: 'failed', progress, qualified_agents: qualifiedAgents, saver_count: saverCount, resolved_at: updatedAt, progress_refreshed_at: updatedAt })
       .eq('id', ev.id).eq('status', 'active').eq('progress_refreshed_at', claimedAt)
       .select('id').maybeSingle()
     if (settleError) console.error('Red Zone settlement failed:', settleError.message)

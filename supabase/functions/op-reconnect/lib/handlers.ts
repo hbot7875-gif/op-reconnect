@@ -224,7 +224,7 @@ async function buildStateInner(supabase: SupabaseDB, content: GameContent, agent
   // the current agent's rollup/source refresh prevents the Red Zone card
   // from lagging one Sync behind the district progress shown beside it.
   // bomb.multiplier remains display-only and is never fed into XP.
-  const bomb = await getBombView(supabase, content, player.agent_no, manualSync)
+  const bomb = await getBombView(supabase, content, player.agent_no, manualSync, player.joined_at || null)
   mark('bombView')
   const todayRow = rollups.find((r) => String(r.kst_date) === today) || null
   if ((todayRow?.raw_streams || todayRow?.counted_streams || 0) > 0) {

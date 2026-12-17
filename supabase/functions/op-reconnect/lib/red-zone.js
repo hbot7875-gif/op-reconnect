@@ -225,3 +225,12 @@ export function validateDefuseLaunch(params) {
   return { valid: errors.length === 0, errors }
 }
 
+/** Whether an agent may see a resolved Red Zone's result pop-up: only if
+ *  they registered before it was resolved. A missing timestamp on either
+ *  side keeps the old behaviour (shown), so no existing agent loses one. */
+export function resultVisibleTo(joinedAt, resolvedAt) {
+  const joined = Date.parse(joinedAt || '')
+  const resolved = Date.parse(resolvedAt || '')
+  if (!Number.isFinite(joined) || !Number.isFinite(resolved)) return true
+  return joined < resolved
+}
