@@ -35,22 +35,20 @@ export function markBombNudgeSeen(storage, agentNo, feedHealth, stage, now = new
   try { storage.setItem(seenKey(agentNo, feedHealth, stage, now), '1') } catch (_) {}
 }
 
-export function bombNudgeCopy(stage, feedHealth) {
+/** The words, by whether they have Charge Cells to charge with (the
+ *  balance already in state.agentCharge.chargeCells). Days left are the
+ *  server's own (feedHealth.daysLeft, the deletion clock). */
+export function bombNudgeCopy(stage, feedHealth, chargeCells = 0) {
   const left = Math.max(1, Math.ceil(Number(feedHealth?.daysLeft) || 1))
-  if (stage === 13) {
-    return {
-      tone: 'err',
-      eyebrow: 'ARMY Bomb · last day',
-      title: 'Charge your ARMY Bomb today',
-      body: `If it isn't charged by tomorrow, your agent file and everything on it is deleted. Use the Charge Cells you got as rewards to charge it.`,
-      action: 'Charge my Bomb now',
-    }
-  }
+  const hasCells = Number(chargeCells) > 0
   return {
-    tone: 'warn',
-    eyebrow: 'ARMY Bomb',
+    tone: stage === 13 ? 'err' : 'warn',
+    eyebrow: `ARMY Bomb · ${left} day${left === 1 ? '' : 's'} left`,
     title: 'Your ARMY Bomb needs charging',
-    body: `Charge it within ${left} day${left === 1 ? '' : 's'}, or your agent file is deleted. Use the Charge Cells you got as rewards to charge it.`,
-    action: 'Charge my Bomb',
+    body: hasCells
+      ? 'Use your Charge Cells to keep your Agent File safe.'
+      : 'Complete Album goals to earn Charge Cells, or ask an HT Guide for help.',
+    action: hasCells ? 'Charge my Bomb' : 'Got it',
+    opensCharge: hasCells,
   }
 }

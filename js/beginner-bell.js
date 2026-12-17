@@ -61,8 +61,12 @@ export function beginnerNews(state) {
 }
 export const beginnerBellCount = (state) => beginnerNews(state).length
 
+/** Built when the bell sheet opens (ui-hud.js invitesSheet). */
 export function beginnerBellBlocks(state) {
   return beginnerNews(state).map((n) => {
+    // The Birthday Era entry counts as seen once the bell has shown it, so
+    // the pop-up never repeats it after Home Base is restored.
+    if (n.key === 'era') n.seen()
     const block = el('div', 'bd-block', `<div class="bd-block-head">${esc(n.title)}</div><p class="muted invite-body">${esc(n.body)}</p>`)
     const actions = el('div', `invite-actions${(n.links || []).length > 1 ? ' is-stack' : ''}`)
     const done = () => { n.seen(); hideOverlay(); setState(getState()) }

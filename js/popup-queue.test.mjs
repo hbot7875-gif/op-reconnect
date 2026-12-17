@@ -222,6 +222,21 @@ test('mode check: never a pop-up; on the bell once per mode + day count; Setting
 })
 
 // ── 3. Birthday Era ────────────────────────────────────────────────────
+test('Birthday Era opened on the bell as a beginner is not shown again after Home Base', () => {
+  const rookie = device('AGENT483')
+  const joinedAt = new Date(rookie.now).toISOString()
+  const before = agentState(joinedAt, rookie.now, { era: true })
+  assert.ok(rookie.bell(before).includes('era'))
+  // Opening the bell marks it (beginnerBellBlocks): the same seen record as the pop-up.
+  markBirthdayPopupSeen(rookie.local, 'AGENT483', eraBellId(before))
+  const after = agentState(joinedAt, rookie.now, { era: true, homeBase: true, fedAt: joinedAt })
+  assert.equal(rookie.refresh(after), null)
+  assert.match(read('./beginner-bell.js'), /if \(n\.key === 'era'\) n\.seen\(\)/)
+  // Not opened on the bell: it still pops up once after Home Base.
+  const other = device('AGENT484')
+  assert.equal(other.refresh(agentState(joinedAt, other.now, { era: true, homeBase: true, fedAt: joinedAt })), 'birthday-era')
+})
+
 test('Birthday Era: pop-up for existing agents, bell for beginners, one seen record', () => {
   const vet = device('AGENT050')
   const v = agentState('2026-08-01T00:00:00Z', vet.now, { homeBase: true, fedAt: new Date(vet.now).toISOString(), era: true })

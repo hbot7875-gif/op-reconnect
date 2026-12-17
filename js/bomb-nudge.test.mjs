@@ -36,11 +36,18 @@ test('broken storage never nags', () => {
   assert.equal(bombNudgeDue(fh(13), { agentNo: 'AGENT1', storage }), null)
 })
 
-test('copy has no later button and names the deadline', () => {
-  const six = bombNudgeCopy(6, { daysSinceFeed: 6, daysLeft: 8 })
-  assert.match(six.body, /within 8 days/)
-  assert.equal(six.later, undefined)
+test('copy: by Charge Cells, with the real days left, one button', () => {
+  const six = bombNudgeCopy(6, { daysSinceFeed: 6, daysLeft: 8 }, 3)
+  assert.equal(six.title, 'Your ARMY Bomb needs charging')
+  assert.equal(six.body, 'Use your Charge Cells to keep your Agent File safe.')
+  assert.equal(six.eyebrow, 'ARMY Bomb · 8 days left')
+  assert.equal(six.opensCharge, true)
+  const none = bombNudgeCopy(6, { daysSinceFeed: 6, daysLeft: 8 }, 0)
+  assert.equal(none.body, 'Complete Album goals to earn Charge Cells, or ask an HT Guide for help.')
+  assert.equal(none.eyebrow, 'ARMY Bomb · 8 days left')
+  assert.equal(none.opensCharge, false)
   const last = bombNudgeCopy(13, { daysSinceFeed: 13, daysLeft: 1 })
-  assert.match(last.title, /today/)
+  assert.equal(last.eyebrow, 'ARMY Bomb · 1 day left')
+  assert.equal(last.tone, 'err')
   assert.equal(last.later, undefined)
 })

@@ -1,5 +1,6 @@
-// "Charge your ARMY Bomb" popup on day 6 and day 13 without charging (see
-// bomb-nudge-rules.js). One button, no "Later": it opens the charge sheet.
+// "Your ARMY Bomb needs charging" popup on day 6 and day 13 without charging
+// (see bomb-nudge-rules.js). One button: with Charge Cells it opens the
+// charge sheet; without, it closes (the words say how to earn them).
 
 import { getAgentNo } from './session.js'
 import { el, hideOverlay, showOverlay } from './state.js'
@@ -20,11 +21,11 @@ export function checkForBombNudge(state) {
   if (overlay && !overlay.hidden) return
   markBombNudgeSeen(storage, agentNo, feedHealth, stage)
 
-  const copy = bombNudgeCopy(stage, feedHealth)
+  const copy = bombNudgeCopy(stage, feedHealth, state.agentCharge?.chargeCells)
   const sheet = el('div', 'sheet vt-pop', votePopupHtml({
     tone: copy.tone, icon: 'battery', eyebrow: copy.eyebrow, title: copy.title, body: copy.body, primary: copy.action,
   }))
-  sheet.querySelector('[data-vp="primary"]').onclick = () => { hideOverlay(); showOverlay(agentChargeSheet()) }
+  sheet.querySelector('[data-vp="primary"]').onclick = () => { hideOverlay(); if (copy.opensCharge) showOverlay(agentChargeSheet()) }
   showOverlay(sheet)
   return true
 }
