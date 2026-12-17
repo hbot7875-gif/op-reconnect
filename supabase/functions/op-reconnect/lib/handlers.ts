@@ -24,6 +24,7 @@ import { todayKst, nextKstMidnightUtc, kstDateOf } from './kst.ts'
 import { getBombView, launchDefuse } from './bomb.ts'
 import { getEraTimeline } from './era-timeline.ts'
 import { evaluateSavedInvites } from './quest-invites.ts'
+import { runQueueOnRestore } from './quest-queue.ts'
 import { savedInviteDue, pendingQuestInvite } from './quest-invite-rules.js'
 import { getMyInvites, getMyRecruitMissions, countWaitingAgents, getReconnectMatchAlerts, getTeamBoostOverlay, extendQuestsWithAttempt } from './reconnect-missions.ts'
 import { creditChargeCells, resolveWalletCells, STREAMS_PER_CHARGE_CELL } from './charge-economy.ts'
@@ -716,8 +717,25 @@ async function buildStateInner(supabase: SupabaseDB, content: GameContent, agent
   // already has), right after a district ends or at most every 30 minutes.
   const stillActive = !!activePd && !restoredNow && !expiredDistrict
   const districtJustEnded = restoredNow ? activePd?.district_id : (expiredDistrict?.id || null)
+  // Queued to Join: only in the refresh that just RESTORED a district (a
+  // lapse never joins), and only reads anything for an agent with a queue
+  // (one indexed read on a restore, which is rare). On a join, the next
+  // refresh shows the team's district as active.
+  let queueJoin: any = null
+  if (restoredNow) {
+    queueJoin = await timed('questQueue', runQueueOnRestore(supabase, content, player, async (no: string, d: string) => {
+      const self = no === player.agent_no
+      const [who, whoAgent] = self ? [player, agent] : await Promise.all([getPlayer(supabase, no), getAgent(supabase, no)])
+      if (!who || !whoAgent) return { ok: false as const, error: 'not_joined' }
+      const r = await prepareDistrictStart(supabase, content, whoAgent, who, d)
+      return r.ok ? { ok: true as const, frozen: r.frozen, baseline: r.baseline } : { ok: false as const, error: r.error }
+    })).catch((e: unknown) => { console.error('quest queue failed:', e instanceof Error ? e.message : e); return null })
+  }
+  const queueRow = queueJoin
+    ? (await supabase.from('rc_players').select('quest_queue, quest_queue_notes').eq('agent_no', player.agent_no).maybeSingle()).data
+    : null
   let savedInviteAlert = stillActive ? null : (player.saved_invite_alert || null)
-  if (savedInviteDue({ hasActiveDistrict: stillActive, savedUntil: player.saved_invites_until, checkedAt: player.saved_invites_checked_at, districtJustEnded: !!districtJustEnded })) {
+  if (!queueJoin?.joined && savedInviteDue({ hasActiveDistrict: stillActive, savedUntil: player.saved_invites_until, checkedAt: player.saved_invites_checked_at, districtJustEnded: !!districtJustEnded })) {
     savedInviteAlert = await timed('savedInvites', evaluateSavedInvites(supabase, content, player, restored, { districtJustEnded }))
       .catch((e: unknown) => { console.error('saved invites failed:', e instanceof Error ? e.message : e); return null }) || savedInviteAlert
   }
@@ -745,6 +763,8 @@ async function buildStateInner(supabase: SupabaseDB, content: GameContent, agent
     joined: true,
     questInvite: pendingQuestInvite(player.quest_invite),
     savedInviteAlert,
+    questQueue: queueRow ? queueRow.quest_queue || null : (player.quest_queue || null),
+    questQueueNotes: queueRow ? queueRow.quest_queue_notes || null : (player.quest_queue_notes || null),
     player: {
       codename: player.codename, mode: player.mode, xp: xpNow, spendableXp: walletXp + (collection?.awardedXp || 0),
       rank: rankFor(content, xpNow),

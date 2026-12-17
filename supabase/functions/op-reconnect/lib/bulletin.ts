@@ -25,6 +25,8 @@ import { inviteActivity, findMyMission, inviteReconnectMission } from './reconne
 import { missionLive, saveInviteFor } from './quest-invites.ts'
 import { createShareSnapshot } from './share-snapshots.ts'
 import { threadGuideMarks } from './guide.ts'
+import { questFits, wardsAfter } from './quest-queue-rules.js'
+import { queueBlock, withdrawQueue, endPostQueues, QUEUE_WHY_TEXT } from './quest-queue.ts'
 import {
   KINDS, ASK_TOPICS, PLATFORMS, BODY_MAX, REPLY_MAX, NOTE_MAX, LINK_NAME_MAX, REPORT_REASONS, PAGE_SIZE, UUID_RE,
   cleanText, textProblem, parsePlaylistLink, askState, countState, shownPercent,
@@ -98,6 +100,14 @@ async function viewerContext(supabase: SupabaseDB, content: GameContent, me: str
       if (!district || district.is_centerpiece || !player || leave || active) return false
       if (restored.has(districtId) || !wards.has(district.ward_id)) return false
       return !goalId || (freezeGoals(content, player.mode, district)?.reconnect?.id || null) === goalId
+    },
+    // Queued to Join: restoring another district now, and could start this
+    // one with this exact quest once that is restored.
+    canQueue(districtId: string, goalId: string | null) {
+      const district = d.get(districtId)
+      if (!district || district.is_centerpiece || !player || !active || active === districtId) return false
+      if (restored.has(districtId) || !goalId || !questFits(content.goals, districtId, goalId)) return false
+      return wardsAfter(openWards, content, restored, active).has(district.ward_id)
     },
   }
 }
@@ -334,7 +344,10 @@ export async function removeBulletinPost(supabase: SupabaseDB, params: any) {
   if (!id) return fail('not_found')
   const { data, error } = await supabase.rpc('rc_bulletin_remove', { p_agent: agentOf(params), p_post: id })
   if (error) return fail('remove_failed')
-  if (data?.ok) refreshBulletinFresh(supabase)
+  if (data?.ok) {
+    refreshBulletinFresh(supabase)
+    await endPostQueues(supabase, id)
+  }
   return data?.ok ? { success: true } : fail(data?.error || 'remove_failed')
 }
 
@@ -344,6 +357,7 @@ export async function bulletinInterest(supabase: SupabaseDB, content: GameConten
   const id = postIdOf(params.postId)
   if (!id) return fail('not_found')
   const on = params.on !== false
+  let autoJoin = false
   if (!(await throttle(supabase, `blt-int:${me}`, 30, 3600))) return fail('slow_down')
   if (on) {
     const { data: post } = await supabase.from('rc_bulletin_posts')
@@ -352,7 +366,12 @@ export async function bulletinInterest(supabase: SupabaseDB, content: GameConten
     const ctx = await viewerContext(supabase, content, me)
     if (post.kind === 'team') {
       const s = askState(ctx, { districtId: post.district_id, goalId: (post as any).mission?.goal_id || null })
-      if (s.state !== 'ask') return { success: false, error: 'cant_join', reason: s.reason }
+      if (s.state !== 'ask' && s.state !== 'queue') return { success: false, error: 'cant_join', reason: s.reason }
+      // Restoring another district: asking is also agreeing to join
+      // automatically once it is restored (the card shows this next to the
+      // button, and the app sends autoJoin only from there).
+      if (s.state === 'queue' && params.autoJoin !== true) return fail('needs_consent')
+      autoJoin = s.state === 'queue'
     } else {
       const s = countState(ctx, { districtId: post.district_id })
       if (s.state !== 'count') return { success: false, error: 'cant_join', reason: s.reason }
@@ -360,6 +379,11 @@ export async function bulletinInterest(supabase: SupabaseDB, content: GameConten
   }
   const { data, error } = await supabase.rpc('rc_bulletin_interest_set', { p_agent: me, p_post: id, p_on: on })
   if (error) return fail('interest_failed')
+  if (data?.ok && on && autoJoin) {
+    await supabase.from('rc_bulletin_interest').update({ auto_join_ok_at: new Date().toISOString() }).eq('post_id', id).eq('agent_no', me)
+  }
+  // Undoing the request also withdraws a queue for that team.
+  if (data?.ok && !on) await withdrawQueue(supabase, me, id)
   return data?.ok ? { success: true, on: data.on === true } : fail(data?.error || 'interest_failed')
 }
 
@@ -386,6 +410,12 @@ export async function getBulletinInterest(supabase: SupabaseDB, content: GameCon
       ? supabase.from('rc_reconnect_participants').select('agent_no, status, joined_at').eq('mission_id', post.mission_id).in('agent_no', nos)
       : Promise.resolve({ data: [] as any[] }),
   ])
+  // Queued to Join (team posts): who is queued or waiting for their OK, and
+  // who else is queued for another team.
+  const { data: queues } = post.kind === 'team' && post.mission_id
+    ? await supabase.from('rc_quest_queue').select('mission_id, agent_no, ok_at').eq('status', 'queued').in('agent_no', nos)
+    : { data: [] as any[] }
+  const queueOf = new Map<string, any>((queues || []).map((q: any) => [q.agent_no, q]))
   const blocked = new Set<string>((blocks || []).flatMap((b: any) => [b.agent_no, b.blocked_no]).filter((n: string) => n !== me))
   nos = nos.filter((n) => !blocked.has(n))
   const byNo = new Map<string, any>((players || []).map((p: any) => [p.agent_no, p]))
@@ -394,6 +424,21 @@ export async function getBulletinInterest(supabase: SupabaseDB, content: GameCon
   const art = await artFor(supabase, nos.map((n) => ({ no: n, badgeId: byNo.get(n)?.equipped_badge_id })))
   const d = districtsOf(content)
   const outcomeOf = new Map<string, string | null>((rows || []).map((r: any) => [r.agent_no, r.outcome]))
+  const { data: mission } = post.kind === 'team' && post.mission_id
+    ? await supabase.from('rc_reconnect_missions').select('goal_id, status').eq('id', post.mission_id).maybeSingle()
+    : { data: null as any }
+  // Approve & queue: only for agents restoring another district who aren't
+  // on the team, invited or queued already. A few reads per such agent.
+  const queueWhy = new Map<string, string | null>()
+  for (const n of nos) {
+    const where = activeOf.get(n)
+    const q = queueOf.get(n)
+    const seat = seatOf.get(n)
+    if (!mission || mission.status !== 'open' || !where || where === post.district_id || seat?.status === 'joined') continue
+    if (q) { if (q.mission_id !== post.mission_id) queueWhy.set(n, 'queued_elsewhere'); continue }
+    const r = await queueBlock(supabase, content, n, post.district_id, mission.goal_id, post.mission_id, me)
+    queueWhy.set(n, r.why)
+  }
   const agents = nos.map((n) => {
     const p = byNo.get(n)
     if (!p) return null
@@ -410,9 +455,20 @@ export async function getBulletinInterest(supabase: SupabaseDB, content: GameCon
       here: where === post.district_id,
       seat: seat?.status === 'joined' ? 'joined' : liveInvite ? 'invited' : null,
       outcome: post.kind === 'plan' ? outcomeOf.get(n) || null : null,
+      ...(post.kind === 'team' ? queueFields(queueOf.get(n), queueWhy, n, post.mission_id) : {}),
     }
   }).filter(Boolean)
   return { success: true, kind: post.kind, agents }
+}
+
+function queueFields(q: any, why: Map<string, string | null>, n: string, missionId: string | null) {
+  const mine = q && q.mission_id === missionId
+  const w = why.has(n) ? why.get(n) : undefined
+  return {
+    queue: mine ? (q.ok_at ? 'queued' : 'needs_ok') : null,
+    canQueue: w === null,
+    queueWhy: w ? (QUEUE_WHY_TEXT[w] || null) : null,
+  }
 }
 
 /* ── Threads and replies ───────────────────────────────────────────────── */

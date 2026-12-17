@@ -451,3 +451,13 @@
 /* Ambassador Hub: new-post dot on the tab, and the post the bell opened. */
 .blt-seg button i.blt-dot { flex: none; width: 6px; height: 6px; margin-left: -2px; }
 .amb-card.is-focus { box-shadow: 0 0 0 1.5px rgba(196,167,255,.75), 0 0 18px rgba(155,108,242,.28); transition: box-shadow .6s; }
+
+/* Queued to Join: the asker's chip, the leader's queued row. */
+.blt-queued { display: inline-flex; align-items: center; gap: 4px; padding: 6px 10px; border-radius: 999px; font: 600 11.5px var(--body); color: #7ee2b0; background: rgba(126,226,176,.12); border: 1px solid rgba(126,226,176,.28); white-space: nowrap; }
+.blt-queued .rl-i { width: 13px; height: 13px; }
+.blt-sheet .frd-q { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 2px; flex: none; }
+.blt-sheet .frd-q .blt-undo { font-size: 11px; }
+.blt-sheet .frd-row > .frd-ok.is-busy { flex: none; white-space: nowrap; font-weight: 500; }
+/* Longer Queued to Join lines sit above the buttons, full width. */
+.blt-foot.is-stack { flex-wrap: wrap; justify-content: flex-end; row-gap: 10px; }
+.blt-foot.is-stack small { flex: 1 1 100%; }

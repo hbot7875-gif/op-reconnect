@@ -85,6 +85,7 @@ import { getCommunityChestStatus, openCommunityChest } from './lib/vma-community
 import { createShareSnapshot, getPublicShareSnapshot, shareImageResponse, attachShareImage, getBadgeShareStory } from './lib/share-snapshots.ts'
 import { getQuestShareSource, getInviteReasons } from './lib/reconnect-missions.ts'
 import { getDistrictPresence, getWardRoster, sendDistrictMessage } from './lib/district-presence.ts'
+import { approveQueue, cancelQueue, allowAutoJoin, dismissQueueNotes } from './lib/quest-queue.ts'
 import { getRecelebrateState, issuePartyPass, startTeamChoice, chooseTeam } from './lib/recelebrate.ts'
 import { getRecelebrateBattle, claimRecelebrateAfterParty } from './lib/recelebrate-battle.ts'
 import { pingRecelebratePresence } from './lib/recelebrate-presence.ts'
@@ -313,6 +314,13 @@ const ROUTES: Record<string, Route> = {
   removeBulletinPost: { auth: 'agent', handler: (sb, p) => removeBulletinPost(sb, p) },
   bulletinInterest: { auth: 'agent', handler: async (sb, p) => bulletinInterest(sb, await loadContent(sb), p) },
   getBulletinInterest: { auth: 'agent', handler: async (sb, p) => getBulletinInterest(sb, await loadContent(sb), p) },
+  // Queued to Join (lib/quest-queue.ts): the leader approves or cancels an
+  // agent restoring another district; the asker allows auto-join for an
+  // interest from before consent was asked; the bell notes are put aside.
+  approveQueue: { auth: 'agent', handler: async (sb, p) => approveQueue(sb, await loadContent(sb), p) },
+  cancelQueue: { auth: 'agent', handler: (sb, p) => cancelQueue(sb, p) },
+  allowAutoJoin: { auth: 'agent', handler: (sb, p) => allowAutoJoin(sb, p) },
+  dismissQueueNotes: { auth: 'agent', handler: (sb, p) => dismissQueueNotes(sb, p) },
   getBulletinThread: { auth: 'agent', handler: async (sb, p) => getBulletinThread(sb, await loadContent(sb), p) },
   replyBulletin: { auth: 'agent', handler: (sb, p) => replyBulletin(sb, p) },
   removeBulletinReply: { auth: 'agent', handler: (sb, p) => removeBulletinReply(sb, p) },

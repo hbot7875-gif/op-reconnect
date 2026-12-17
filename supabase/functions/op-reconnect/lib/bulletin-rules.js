@@ -157,6 +157,9 @@ export function askState(ctx, post) {
     if (!ctx.canStart?.(d, post.goalId)) return { state: 'busy', reason: 'This ward isn’t open for you yet' }
     return { state: 'ask', reason: null }
   }
+  // Restoring another district: they can still ask, agreeing to join
+  // automatically once they restore it (Queued to Join, quest-queue-rules.js).
+  if (ctx.canQueue?.(d, post.goalId)) return { state: 'queue', reason: null, after: ctx.activeDistrictName || null }
   return { state: 'busy', reason: `Finish ${ctx.activeDistrictName || 'your district'} to join` }
 }
 

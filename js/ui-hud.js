@@ -14,6 +14,7 @@
 // no guessing: xpIntoLevel/xpForNextLevel come straight from the server.
 
 import { socialLineHtml } from './social-line.js'
+import { noteCopy } from '../supabase/functions/op-reconnect/lib/quest-queue-rules.js'
 import { badgeThumb } from './badge-art.js'
 import { hasNewBackupRequests, hasUnseenBackupHelper, markBackupHelperSeen } from './backup-pass.js'
 import { hasUnseenGroupChests, markGroupChestsSeen, unclaimedGroupChests } from './group-chest.js'
@@ -273,7 +274,7 @@ export function renderHud(container, state) {
   const guideBell = guideInviteUnseen(state) ? 1 : 0
   // HT Guide help: an offer, and chats with something new (one each).
   const guideHelpBell = helpBellCount(state) + beginnerBellCount(state)
-  const signalCount = guideHelpBell + guideBell + invites.length + reconnectAlerts.length + unreadTotal + backupSignal + chestSignal + (teamChat?.unread || 0) + libTeamGc + helpSignal + connectSignal + friendsBell + bulletinBell + ambNewsBell + ambSigBell + (state.savedInviteAlert ? 1 : 0)
+  const signalCount = guideHelpBell + guideBell + invites.length + reconnectAlerts.length + unreadTotal + backupSignal + chestSignal + (teamChat?.unread || 0) + libTeamGc + helpSignal + connectSignal + friendsBell + bulletinBell + ambNewsBell + ambSigBell + (state.savedInviteAlert ? 1 : 0) + queueNotes(state).length
   // The sticky ReConnect banner was removed everywhere (2026-11-08): the
   // quest card carries the status, and unread Team Chat messages count on
   // the bell (reconnectTeamChat) as well as the card's Team Chat button.
@@ -508,6 +509,22 @@ function invitesSheet(state) {
   const beginnerNews = beginnerBellBlocks(state)
   const guideHelp = helpBellBlocks(state)
   for (const block of guideHelp) sheet.appendChild(block)
+  // Queued to Join: joined, approved or ended (server notes, newest first).
+  const qNotes = queueNotes(state)
+  if (qNotes.length) {
+    const block = el('div', 'bd-block')
+    block.innerHTML = qNotes.map((n) => `<div class="bd-block-head">${esc(n.title)}</div><p class="muted invite-body">${esc(n.body)}</p>`).join('')
+    const actions = el('div', 'invite-actions')
+    const ok = el('button', 'btn btn-ghost', 'Got it')
+    ok.onclick = () => {
+      call('dismissQueueNotes', { agentNo: getAgentNo() }).catch(() => {})
+      state.questQueueNotes = null
+      hideOverlay(); setState(state)
+    }
+    actions.appendChild(ok)
+    block.appendChild(actions)
+    sheet.appendChild(block)
+  }
   // A saved invite whose team (or another team there) has a spot now.
   const savedAlert = state.savedInviteAlert || null
   if (savedAlert) {
@@ -535,7 +552,7 @@ function invitesSheet(state) {
     block.appendChild(actions)
     sheet.appendChild(block)
   }
-  if (!savedAlert && !invites.length && !alerts.length && !unreadSignals.length && !backupNew && !chestsNew && !teamChat && !libTeamGc && !helpReplies && !helpOpen && !connectNew.length && !connectJoined.length && !connectRemindNow && !friendReqs && !friendAccepts.length && !friendCards.length && !friendInvites.length && !bulletinNew.length && !ambNews.length && !ambSigs.length && !guideAsk && !guideHelp.length && !beginnerNews.length) {
+  if (!savedAlert && !qNotes.length && !invites.length && !alerts.length && !unreadSignals.length && !backupNew && !chestsNew && !teamChat && !libTeamGc && !helpReplies && !helpOpen && !connectNew.length && !connectJoined.length && !connectRemindNow && !friendReqs && !friendAccepts.length && !friendCards.length && !friendInvites.length && !bulletinNew.length && !ambNews.length && !ambSigs.length && !guideAsk && !guideHelp.length && !beginnerNews.length) {
     sheet.appendChild(el('p', 'muted', "No messages, invites or partner alerts. If another agent signals you, it shows up here."))
   }
 
@@ -1131,4 +1148,10 @@ export function openModeSheet(state) {
   close.onclick = hideOverlay
   sheet.appendChild(close)
   showOverlay(sheet)
+}
+
+/** Queued to Join bell notes, newest first, as { title, body }. */
+function queueNotes(state) {
+  const list = Array.isArray(state?.questQueueNotes) ? state.questQueueNotes : []
+  return list.slice().reverse().map(noteCopy).filter(Boolean)
 }
