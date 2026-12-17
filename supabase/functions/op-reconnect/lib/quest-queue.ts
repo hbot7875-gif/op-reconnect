@@ -71,10 +71,10 @@ export async function queueBlock(
 export const QUEUE_WHY_TEXT: Record<string, string> = {
   district_already_restored: 'Restored it already',
   already_completed: 'Finished this quest',
-  quest_varies: 'Can’t be queued here',
+  quest_varies: 'Not eligible to join this team',
   ward_locked: 'Ward not open yet',
-  blocked: 'Can’t join this team',
-  queued_elsewhere: 'Queued elsewhere',
+  blocked: 'Not eligible to join this team',
+  queued_elsewhere: 'Already waiting to join another team',
 }
 
 async function loadTeamPost(supabase: SupabaseDB, me: string, postId: string) {

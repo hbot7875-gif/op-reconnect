@@ -457,7 +457,15 @@
 .blt-queued .rl-i { width: 13px; height: 13px; }
 .blt-sheet .frd-q { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 2px; flex: none; }
 .blt-sheet .frd-q .blt-undo { font-size: 11px; }
-.blt-sheet .frd-row > .frd-ok.is-busy { flex: none; white-space: nowrap; font-weight: 500; }
+.blt-sheet .frd-row > .frd-ok.is-busy { flex: none; max-width: 46%; text-align: right; font-weight: 500; line-height: 1.3; }
 /* Longer Queued to Join lines sit above the buttons, full width. */
 .blt-foot.is-stack { flex-wrap: wrap; justify-content: flex-end; row-gap: 10px; }
 .blt-foot.is-stack small { flex: 1 1 100%; }
+/* Request to join later: the no-reserved-spot line under the consent text. */
+.blt-foot small .blt-nospot { display: block; margin-top: 4px; font-weight: 600; }
+/* Accepted request on the light pin card: status above, Cancel request below; readable green. */
+.blt-foot .blt-pair.is-col { flex-direction: column-reverse; align-items: flex-end; gap: 6px; }
+.blt-foot .blt-queued { color: #17784a; background: rgba(23,120,74,.1); border-color: rgba(23,120,74,.3); }
+.blt-sheet .frd-why { display: block; margin-top: 2px; font-size: 11.5px; font-weight: 600; line-height: 1.3; color: var(--v-gold); }
+/* Lavender cards: the small explanation lines read darker and a touch larger. */
+.bb-full .blt-foot small { color: var(--ink); opacity: .86; font-size: 11.5px; }

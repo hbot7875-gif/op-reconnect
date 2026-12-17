@@ -512,8 +512,8 @@ function invitesSheet(state) {
   // Queued to Join: joined, approved or ended (server notes, newest first).
   const qNotes = queueNotes(state)
   if (qNotes.length) {
-    const block = el('div', 'bd-block')
-    block.innerHTML = qNotes.map((n) => `<div class="bd-block-head">${esc(n.title)}</div><p class="muted invite-body">${esc(n.body)}</p>`).join('')
+    const block = el('div', 'bd-block qn-block')
+    block.innerHTML = qNotes.map((n) => `<div class="qn-item"><div class="qn-title">${esc(n.title)}</div><p class="muted qn-body">${esc(n.body)}</p></div>`).join('')
     const actions = el('div', 'invite-actions')
     const ok = el('button', 'btn btn-ghost', 'Got it')
     ok.onclick = () => {

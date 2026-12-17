@@ -26,7 +26,7 @@ test('restoring another district: Ask to join with consent, not a dead button', 
 
 test('consent says what happens, before asking', () => {
   assert.equal(consentText({ leader: 'Tata', after: 'Bangtan Seven Bridge', district: 'Hopesize Station' }),
-    'If Tata approves, you join automatically when you restore Bangtan Seven Bridge. Hopesize Station starts for you then.')
+    'If Tata accepts your request, you’ll automatically join their team after restoring Bangtan Seven Bridge, as long as a spot is available and the quest is still open. Hopesize Station will then become your active district.')
 })
 
 test('leader rows: Approve & queue only for agents restoring elsewhere who can be queued', () => {
@@ -51,12 +51,18 @@ test('the asker’s card: only for this team’s post, hidden once the quest has
 
 test('bell copy for both agents, and plain reasons when a queue ends', () => {
   assert.deepEqual(noteCopy({ k: 'joined', role: 'member', who: 'Tata', districtName: 'Hopesize Station' }),
-    { title: 'You joined Tata’s team', body: 'Hopesize Station started for you. Only plays from now count toward the quest.' })
-  assert.equal(noteCopy({ k: 'joined', role: 'leader', who: 'Itzy', districtName: 'Hopesize Station' }).title, 'Itzy joined your team')
-  assert.match(noteCopy({ k: 'approved', who: 'Tata', districtName: 'Hopesize Station', after: 'Bangtan Seven Bridge' }).body, /automatically when you restore Bangtan Seven Bridge/)
-  assert.match(noteCopy({ k: 'needs_ok', who: 'Tata', districtName: 'Hopesize Station' }).body, /^Allow auto-join/)
-  assert.equal(noteCopy({ k: 'ended', reason: 'team_full', districtName: 'Hopesize Station' }).body, END_TEXT.team_full)
-  assert.equal(noteCopy({ k: 'ended', reason: 'whatever' }).body, END_TEXT.cant_start)
+    { title: 'You’ve joined Tata’s team!', body: 'Hopesize Station is now your active district. Plays from the time you joined will count towards your ReConnect quest.' })
+  assert.equal(noteCopy({ k: 'joined', role: 'leader', who: 'Itzy', districtName: 'Hopesize Station' }).title, 'Itzy joined your team!')
+  assert.match(noteCopy({ k: 'approved', who: 'Tata', districtName: 'Hopesize Station', after: 'Bangtan Seven Bridge' }).body, /automatically join their Hopesize Station team after restoring Bangtan Seven Bridge, if a spot is available/)
+  assert.match(noteCopy({ k: 'needs_ok', who: 'Tata', districtName: 'Hopesize Station' }).body, /^Open City Bulletin to confirm/)
+  assert.deepEqual(noteCopy({ k: 'ended', reason: 'team_full', districtName: 'Hopesize Station' }),
+    { title: 'The team is now full.', body: 'You couldn’t join the Hopesize Station team because all spots have been filled.' })
+  assert.equal(noteCopy({ k: 'ended', reason: 'mission_expired', districtName: 'Hopesize Station' }).title, 'The ReConnect quest has ended.')
+  assert.deepEqual(noteCopy({ k: 'ended', reason: 'whatever', districtName: 'X' }), END_TEXT.cant_start('X'))
+  assert.deepEqual(noteCopy({ k: 'arranged', role: 'leader', who: 'Itzy', districtName: 'Hopesize Station', after: 'Bangtan Seven Bridge' }),
+    { title: 'Itzy will join your team', body: 'They’ll automatically join your Hopesize Station team after restoring Bangtan Seven Bridge, if a spot is still available and the quest is open.' })
+  assert.equal(noteCopy({ k: 'arranged', who: 'Itzy', districtName: 'H', body: 'Written by hand.' }).body, 'Written by hand.')
+  assert.equal(noteCopy({ k: 'nope', body: 'x' }), null)
   assert.equal(noteCopy({ k: 'nope' }), null)
   for (const quiet of ['blocked', 'withdrawn', 'cancelled', 'post_removed']) assert.ok(QUIET_ENDS.has(quiet))
 })
@@ -102,13 +108,26 @@ test('wiring: restore only, consent required, no seat held, join time is the joi
 
 test('the app: compact states, no pop-ups, one bell block', () => {
   const ui = read('./screen-bulletin.js')
-  assert.match(ui, /Approve &amp; queue/)
-  assert.match(ui, /Queued to join/)
-  assert.match(ui, /Waiting for their OK/)
-  assert.match(ui, /data-act="allow"><span>Allow auto-join/)
+  assert.match(ui, /<span>Approve request<\/span>/)
+  assert.match(ui, /Approved · Joining after restoration/)
+  assert.match(ui, /Waiting for confirmation/)
+  assert.match(ui, /data-act="allow"><span>Confirm auto-join/)
+  assert.match(ui, /<span>Request to join later<\/span>/)
+  assert.match(ui, /a\.state === 'ask' \? '<button class="rl-act is-accept" type="button" data-act="ask"><span>Ask to join</, 'agents who can join now keep Ask to join')
   assert.match(ui, /p\.action\?\.state === 'queue' \? \{ autoJoin: true \}/)
   assert.doesNotMatch(ui, /data-invite="\$\{esc\(a\.cardKey\)\}" \$\{/, 'no faded, disabled Invite buttons')
   const hud = read('./ui-hud.js')
   assert.match(hud, /queueNotes\(state\)\.length/)
   assert.match(hud, /call\('dismissQueueNotes'/)
+})
+
+test('player-facing wording never says queue', async () => {
+  const fs = await import('node:fs')
+  const screen = fs.readFileSync(new URL('./screen-bulletin.js', import.meta.url), 'utf8')
+  const shown = [...screen.matchAll(/(?:toast\(['`]|>)([^<>`'"\n(){}$]*[Qq]ueue[^<>`'"\n(){}$]*)/g)].map((m) => m[1]).filter((t) => /\s/.test(t))
+  assert.deepEqual(shown, [])
+  const notes = ['joined', 'approved', 'needs_ok'].flatMap((k) => [noteCopy({ k, role: 'leader', who: 'A' }), noteCopy({ k, role: 'member', who: 'A' })])
+    .concat(Object.keys(END_TEXT).map((reason) => noteCopy({ k: 'ended', reason })))
+  for (const n of notes) assert.doesNotMatch(`${n.title} ${n.body}`, /queue/i)
+  assert.doesNotMatch(consentText({ leader: 'A', after: 'B', district: 'C' }), /queue/i)
 })

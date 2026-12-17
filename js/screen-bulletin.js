@@ -293,24 +293,27 @@ function noteHtml(p, i) {
     const q = p.interested ? myQueueFor(myQ, p) : null
     const consent = esc(consentText({ leader: p.who?.codename, after: q ? myQ?.after : a.after, district: p.district?.name }))
     const act = q === 'queued'
-      ? `<span class="blt-pair"><button class="blt-undo" type="button" data-act="undo">Withdraw</button><span class="blt-queued">${rcIcon('check')}<span>Queued to join</span></span></span>`
+      ? `<span class="blt-pair is-col"><button class="blt-undo" type="button" data-act="undo">Cancel request</button><span class="blt-queued">${rcIcon('check')}<span>Approved · Joining after restoration</span></span></span>`
       : q === 'needs_ok'
-        ? '<span class="blt-pair"><button class="blt-undo" type="button" data-act="undo">Undo</button><button class="rl-act is-accept" type="button" data-act="allow"><span>Allow auto-join</span></button></span>'
+        ? '<span class="blt-pair"><button class="blt-undo" type="button" data-act="undo">Cancel request</button><button class="rl-act is-accept" type="button" data-act="allow"><span>Confirm auto-join</span></button></span>'
         : p.interested
-          ? `<span class="blt-pair"><button class="blt-undo" type="button" data-act="undo">Undo</button><button class="rl-act is-done" type="button" disabled>${rcIcon('check')}<span>Request sent</span></button></span>`
-          : a.state === 'ask' || a.state === 'queue' ? '<button class="rl-act is-accept" type="button" data-act="ask"><span>Ask to join</span></button>'
+          ? `<span class="blt-pair"><button class="blt-undo" type="button" data-act="undo">Cancel request</button><button class="rl-act is-done" type="button" disabled>${rcIcon('check')}<span>Request sent</span></button></span>`
+          : a.state === 'queue' ? '<button class="rl-act is-accept" type="button" data-act="ask"><span>Request to join later</span></button>'
+            : a.state === 'ask' ? '<button class="rl-act is-accept" type="button" data-act="ask"><span>Ask to join</span></button>'
             : '<button class="rl-act" type="button" disabled><span>Ask to join</span></button>'
-    const left = q === 'queued' ? `${esc(p.who?.codename || 'They')} queued you. You join automatically when you restore ${esc(myQ?.after || 'your district')}, if a seat is free.`
-      : q === 'needs_ok' ? `${esc(p.who?.codename || 'They')} approved you. Allow, and you join automatically when you restore ${esc(myQ?.after || 'your district')}. ${esc(p.district?.name || 'Their district')} starts for you then.`
-        : p.interested ? 'They can see your request'
-          : a.state === 'queue' ? consent
+    const lead = esc(p.who?.codename || 'They')
+    const after = esc(myQ?.after || 'your district')
+    const left = q === 'queued' ? `${lead} accepted your request! You’ll automatically join their team after restoring ${after}, if a spot is still available and the quest is open.`
+      : q === 'needs_ok' ? `${lead} accepted your request! Confirm below if you’d like to automatically join their team after restoring ${after}, provided a spot is available and the quest is still open.`
+        : p.interested ? (a.state === 'queue' ? `Request sent. Waiting for ${esc(p.who?.codename || 'them')} to accept.` : 'They can see your request')
+          : a.state === 'queue' ? `${consent}<span class="blt-nospot">This request does not reserve a spot on the team.</span>`
             : a.state === 'ask' ? 'They choose who to invite' : esc(a.reason || '')
     return pin('', `${head}${msgOf(p) ? `<p class="blt-msg">${esc(msgOf(p))}</p>` : ''}
       <div class="blt-facts is-split">
         <div class="blt-fl"><div class="blt-drow"><b>${esc(p.district?.name || '')}</b></div>${prog}</div>
         <div class="blt-fr"><div class="blt-seats">${seats}</div><small>Needs <b>${need} more</b></small></div>
       </div>
-      <div class="blt-foot${q || (!p.interested && a.state === 'queue') ? ' is-stack' : ''}"><small>${left}</small>${act}</div>`)
+      <div class="blt-foot${q || a.state === 'queue' ? ' is-stack' : ''}"><small>${left}</small>${act}</div>`)
   }
   if (p.kind === 'plan') {
     const a = p.action || { state: 'done' }
@@ -412,7 +415,7 @@ async function allowAutoJoin(p, btn, after) {
   if (st?.questQueue?.postId === p.id) st.questQueue = { ...st.questQueue, status: 'queued' }
   paintBoard()
   after?.()
-  toast(`You’re queued. You join ${p.who?.codename || 'their'}’s team automatically when you restore your district.`, 5200)
+  toast('Auto-join confirmed!')
 }
 
 async function setInterest(p, act, btn, after) {
@@ -424,10 +427,13 @@ async function setInterest(p, act, btn, after) {
   p.interestCount = Math.max(0, (p.interestCount || 0) + (res.on ? 1 : -1))
   // Undo also withdraws a queue for this team (the server ends it).
   const st = getState()
+  const later = p.kind === 'team' && p.action?.state === 'queue'
+  const hadRequest = !res.on && (later || st?.questQueue?.postId === p.id)
   if (!res.on && st?.questQueue?.postId === p.id) st.questQueue = null
   paintBoard()
   after?.()
-  if (on && p.kind === 'team' && p.action?.state === 'queue') toast(`Request sent. If ${p.who?.codename || 'they'} approve${p.who?.codename ? 's' : ''}, you’re queued and join automatically when you restore ${p.action.after || 'your district'}.`, 5200)
+  if (hadRequest) toast('Request cancelled.')
+  else if (on && later) toast('Request sent!')
   else if (on) toast(p.kind === 'team'
     ? `Request sent. ${p.who?.codename || 'They'} can see you asked to join. If they invite you, it shows up in Signals.`
     : `You’re interested. This doesn’t save you a seat. When ${p.who?.codename || 'they'} opens their team, you get the invite if a seat is free.`, 5200)
@@ -646,15 +652,17 @@ async function openInterested(m) {
   const n = res.agents.length
   const where = (a) => a.status === 'available' ? '<span class="frd-where is-between"><span>No active district</span></span>'
     : `<span class="frd-where${a.here ? '' : ' is-busy'}"><span>${a.restoring ? esc(a.restoring) : 'Restoring a district'}</span></span>`
+  // Why a restoring agent can't be approved: under their name, so the name keeps its room.
+  const why = (a) => { const r = team ? leaderRowAction(a) : null; return r?.kind === 'unavailable' ? `<span class="frd-why">${esc(r.why)}</span>` : '' }
   const right = (a) => {
     if (team) {
       const r = leaderRowAction(a)
       if (r.kind === 'joined') return `<span class="frd-ok">${rcIcon('check')}On your team</span>`
       if (r.kind === 'invited') return `<span class="frd-ok">${rcIcon('check')}Invited</span>`
-      if (r.kind === 'queued') return `<span class="frd-q"><span class="frd-ok">${rcIcon('check')}Queued to join</span><button class="blt-undo" type="button" data-cancel="${esc(a.cardKey)}">Cancel</button></span>`
-      if (r.kind === 'needs_ok') return `<span class="frd-q"><span class="frd-ok is-busy">Waiting for their OK</span><button class="blt-undo" type="button" data-cancel="${esc(a.cardKey)}">Cancel</button></span>`
-      if (r.kind === 'queue') return `<button class="rl-act is-accept" type="button" data-queue="${esc(a.cardKey)}"><span>Approve &amp; queue</span></button>`
-      if (r.kind === 'unavailable') return `<span class="frd-ok is-busy">${esc(r.why)}</span>`
+      if (r.kind === 'queued') return `<span class="frd-q"><span class="frd-ok">${rcIcon('check')}Joining after restoration</span><button class="blt-undo" type="button" data-cancel="${esc(a.cardKey)}">Cancel approval</button></span>`
+      if (r.kind === 'needs_ok') return `<span class="frd-q"><span class="frd-ok is-busy">Waiting for confirmation</span><button class="blt-undo" type="button" data-cancel="${esc(a.cardKey)}">Cancel approval</button></span>`
+      if (r.kind === 'queue') return `<button class="rl-act is-accept" type="button" data-queue="${esc(a.cardKey)}"><span>Approve request</span></button>`
+      if (r.kind === 'unavailable') return ''
       return `<button class="rl-act is-accept" type="button" data-invite="${esc(a.cardKey)}"><span>Invite</span></button>`
     }
     if (a.outcome === 'invited') return `<span class="frd-ok">${rcIcon('check')}Invite sent</span>`
@@ -663,9 +671,9 @@ async function openInterested(m) {
     return a.status === 'available' ? `<span class="frd-ok">${rcIcon('check')}Available</span>` : '<span class="frd-ok is-busy">Currently restoring</span>'
   }
   s.innerHTML = `<h2>Interested agents</h2>
-    <p class="blt-sub">${team ? `${n} asked to join. Only you see this list. Invite who you like: they still accept the invite themselves.` : `${n} interested. Only you see this list. When you open your ${esc(m.district?.name || '')} team, they get your invite while seats are free.`}</p>
-    <div class="frd-list">${res.agents.map((a) => `<div class="frd-row" data-card="${esc(a.cardKey)}" role="button" tabindex="0" aria-label="Open ${esc(a.codename)}'s Agent Card">${avatar(a)}<span class="frd-mid"><span class="frd-name">${esc(a.codename)}</span>${where(a)}</span>${right(a)}</div>`).join('') || '<p class="blt-empty">No one yet.</p>'}</div>
-    <p class="blt-foot-note">${team ? 'Tap a photo to see their Agent Card or add them as a friend. <b>Approve &amp; queue</b> agents restoring another district: they join automatically when they restore it, if a seat is still free. A queue never holds a seat.' : '<b>Available</b> agents get the invite straight away. Agents <b>currently restoring</b> get it saved, and Signals tells them when they’re free and a seat is still open. Interest never holds a seat.'}</p>`
+    <p class="blt-sub">${team ? 'Review requests from agents who want to join your team.' : `${n} interested. Only you see this list. When you open your ${esc(m.district?.name || '')} team, they get your invite while seats are free.`}</p>
+    <div class="frd-list">${res.agents.map((a) => `<div class="frd-row" data-card="${esc(a.cardKey)}" role="button" tabindex="0" aria-label="Open ${esc(a.codename)}'s Agent Card">${avatar(a)}<span class="frd-mid"><span class="frd-name">${esc(a.codename)}</span>${where(a)}${why(a)}</span>${right(a)}</div>`).join('') || '<p class="blt-empty">No one yet.</p>'}</div>
+    <p class="blt-foot-note">${team ? 'Tap a photo to see their Agent Card or add them as a friend. You can accept requests from agents who are currently restoring another district. They’ll automatically join your team after completing their district, if a spot is still available and your quest is open. Approving a request does not reserve a spot.' : '<b>Available</b> agents get the invite straight away. Agents <b>currently restoring</b> get it saved, and Signals tells them when they’re free and a seat is still open. Interest never holds a seat.'}</p>`
   settleAvatars(s)
   for (const b of s.querySelectorAll('[data-invite]')) {
     b.onclick = async () => {
@@ -682,7 +690,7 @@ async function openInterested(m) {
       const r = await api('approveQueue', { postId: m.id, cardKey: b.dataset.queue })
       if (!r?.success) { b.disabled = false; toast(queueErrText(r?.error)); return }
       openInterested(m)
-      toast(r.queue === 'queued' ? 'Queued. They join automatically when they restore their district.' : 'Approved. They need to allow auto-join first.', 4200)
+      toast(r.queue === 'queued' ? 'Request accepted!' : 'Waiting for the agent to confirm.', 4200)
     }
   }
   for (const b of s.querySelectorAll('[data-cancel]')) {
@@ -691,13 +699,14 @@ async function openInterested(m) {
       const r = await api('cancelQueue', { postId: m.id, cardKey: b.dataset.cancel })
       if (!r?.success) { b.disabled = false; toast(errorText(r?.error)); return }
       openInterested(m)
+      toast('Approval cancelled.')
     }
   }
 }
 
 const QUEUE_ERR = {
   invite_instead: 'They can be invited now. Open the list again.',
-  queued_elsewhere: 'They’re already queued for another team.',
+  queued_elsewhere: 'They’re already waiting to join another team.',
   mission_closed: 'Your quest isn’t open anymore.',
   not_on_team: 'You’re not on this team anymore.',
   already_member: 'They’re already on your team.',

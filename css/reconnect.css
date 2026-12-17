@@ -10572,3 +10572,8 @@ button.hb-mini { padding: 0; border: 0; background: none; color: inherit; cursor
   .hb-top:has(.hb-tag) .hb-av { display: none; }
   .hb-by b { white-space: normal; }
 }
+/* Join-request bell notes: clear heading per note, a subtle divider between notes. */
+.qn-block .qn-item + .qn-item { margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,.08); }
+.qn-block .qn-title { font: 600 15px/1.3 var(--body); color: var(--v-ink-1, #f1ecff); }
+.qn-block .qn-body { margin: 4px 0 0; font-size: 13.5px; line-height: 1.45; }
+.qn-block .invite-actions { margin-top: 14px; }
