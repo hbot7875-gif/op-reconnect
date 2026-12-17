@@ -5,6 +5,7 @@
 // even before you've started restoring it.
 
 import { socialLineHtml } from './social-line.js'
+import { sortAgentsHere, restoredPct } from './agents-here-order.js'
 import { el, esc, setState, getState, toast, unlockAfter, showOverlay, hideOverlay } from './state.js'
 import { cardNameHtml } from './agent-card.js'
 import { takeInviteDrawer } from './invite-intent.js'
@@ -465,7 +466,8 @@ function districtMessageComposer(districtId, codename) {
 
 function paintDistrictPresence(body, data, districtId) {
   body.innerHTML = ''
-  const agents = data.agents || []
+  // Closest to restoring first; online breaks ties (agents-here-order.js).
+  const agents = sortAgentsHere(data.agents)
   if (!agents.length) body.appendChild(el('p', 'muted', 'No agents are restoring this district yet.'))
   for (const agent of agents) {
     // The roster is everyone with this district active, online or not, so
@@ -475,7 +477,7 @@ function paintDistrictPresence(body, data, districtId) {
     row.innerHTML = `
       <span class="agent-here-dot" title="${agent.online ? 'Online now' : 'Offline'}"></span>
       <span class="agent-here-who${agent.social ? ' has-social' : ''}"><span class="agent-here-name"><b>${esc(agent.codename)}</b>${agent.isMe ? '<span class="agent-here-you">You</span>' : ''}</span>${socialLineHtml(agent.social, { codename: agent.codename })}</span>
-      <span class="agent-here-progress"><b>${Math.max(0, Math.min(100, Number(agent.restored) || 0))}%</b><small>restored</small></span>
+      <span class="agent-here-progress"><b>${restoredPct(agent)}%</b><small>restored</small></span>
     `
     if (!agent.isMe) {
       const message = el('button', 'agent-here-message', 'Message')
