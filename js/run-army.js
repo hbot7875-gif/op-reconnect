@@ -149,4 +149,5 @@ export function checkForRunAmiLaunch(state) {
   later.onclick = hideOverlay
   sheet.append(go, later)
   showOverlay(sheet)
+  return true
 }

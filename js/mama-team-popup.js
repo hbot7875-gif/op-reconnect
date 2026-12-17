@@ -97,4 +97,5 @@ export function checkForMamaTeamPopup(state) {
   const later = sheet.querySelector('[data-vp="secondary"]')
   if (later) later.onclick = hideOverlay
   showOverlay(sheet)
+  return true
 }

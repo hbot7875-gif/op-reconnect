@@ -23,6 +23,7 @@ export function checkForCollectionXpIntro(state) {
   if (overlay && !overlay.hidden) return
   try { localStorage.setItem(`${KEY}${agentNo}`, '1') } catch (_) {}
   showOverlay(collectionXpIntroSheet())
+  return true
 }
 
 // Copy as written by the owner. The start is stated in IST on purpose (the

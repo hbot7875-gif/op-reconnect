@@ -115,8 +115,6 @@ export function renderWorld(container, state) {
   wrap.appendChild(raplineTrackerCard())
   const goldenBanner = goldenCornerBanner(state)
   if (goldenBanner) wrap.appendChild(goldenBanner)
-  maybeShowDefuseResult(state.bomb?.resolvedDefuse)
-  maybeShowGoldenCornerComplete(state.agentCharge?.goldenCorner)
 
   // One playable command scene instead of a dashboard stack. The map is the
   // world; personal charge, recovery and the current mission sit on its edge
@@ -1047,13 +1045,14 @@ function redZoneBandOf(defuse) {
  *  localStorage (survives a reload, unlike an in-memory flag), and never
  *  show the same one twice. */
 const LAST_DEFUSE_RESULT_KEY = 'rc_last_defuse_result_shown'
-function maybeShowDefuseResult(resolved) {
-  if (!resolved) return
+export function maybeShowDefuseResult(resolved) {
+  if (!resolved) return false
   let lastShown = null
   try { lastShown = localStorage.getItem(LAST_DEFUSE_RESULT_KEY) } catch { /* private mode etc. */ }
-  if (lastShown === resolved.id) return
+  if (lastShown === resolved.id) return false
   try { localStorage.setItem(LAST_DEFUSE_RESULT_KEY, resolved.id) } catch { /* best-effort only */ }
   showOverlay(defuseResultSheet(resolved))
+  return true
 }
 
 /** One-shot "the City finished it together" acknowledgement — everyone
@@ -1065,14 +1064,14 @@ function maybeShowDefuseResult(resolved) {
  *  not just whoever happened to be staring at the Golden Corner screen at
  *  that exact moment. */
 const SEEN_GOLDEN_COMPLETE_KEY = 'rc_seen_golden_complete:'
-function maybeShowGoldenCornerComplete(corner) {
-  if (!corner) return
+export function maybeShowGoldenCornerComplete(corner) {
+  if (!corner) return false
   const target = Math.max(1, Number(corner.target) || 1)
-  if ((Number(corner.communityLights) || 0) < target) return
+  if ((Number(corner.communityLights) || 0) < target) return false
   const key = SEEN_GOLDEN_COMPLETE_KEY + corner.eventId
   let already = null
   try { already = localStorage.getItem(key) } catch { /* private mode etc. */ }
-  if (already) return
+  if (already) return false
   try { localStorage.setItem(key, '1') } catch { /* best-effort only */ }
   const agents = Math.max(0, Number(corner.agents) || 0)
   const sheet = el('div', 'sheet gc-complete-sheet')
@@ -1085,6 +1084,7 @@ function maybeShowGoldenCornerComplete(corner) {
   close.onclick = hideOverlay
   sheet.appendChild(close)
   showOverlay(sheet)
+  return true
 }
 
 /* ── The conduit ────────────────────────────────────────────────────────
@@ -1193,15 +1193,16 @@ function eraTracksSheet(e, personal = false) {
  *  any other sheet, same as exam-mode-announce.js. */
 export function checkForBirthdayEraPopup(state) {
   const agentNo = getAgentNo()
-  if (!agentNo || !state?.joined) return
-  if (checkForSpecialErasPopup(state, agentNo)) return
+  if (!agentNo || !state?.joined) return false
+  const special = checkForSpecialErasPopup(state, agentNo)
+  if (special) return special === 'shown'
   const card = birthdayPopupCard(state)
-  if (!card) return
+  if (!card) return false
   let storage
-  try { storage = localStorage } catch (_) { return }
-  if (birthdayPopupSeen(storage, agentNo, card.id)) return
+  try { storage = localStorage } catch (_) { return false }
+  if (birthdayPopupSeen(storage, agentNo, card.id)) return false
   const overlay = document.getElementById('overlay')
-  if (overlay && !overlay.hidden) return
+  if (overlay && !overlay.hidden) return false
   markBirthdayPopupSeen(storage, agentNo, card.id)
 
   const copy = birthdayPopupCopy(card)
@@ -1218,20 +1219,22 @@ export function checkForBirthdayEraPopup(state) {
   later.onclick = hideOverlay
   sheet.append(start, later)
   showOverlay(sheet)
+  return true
 }
 
 
 /** Jin Day + Love Is Blind Special Era: one popup in place of the generic
  *  birthday one (so nobody gets two). Same once-per-agent storage and
- *  free-overlay rules. Returns true while it owns this event. */
+ *  free-overlay rules. While it owns this event: 'shown' when it opened,
+ *  'held' when not (seen already, or the overlay is busy); null otherwise. */
 function checkForSpecialErasPopup(state, agentNo) {
   const popup = specialErasPopup(state)
-  if (!popup) return false
+  if (!popup) return null
   let storage
-  try { storage = localStorage } catch (_) { return true }
-  if (birthdayPopupSeen(storage, agentNo, SPECIAL_ERAS_POPUP_ID)) return true
+  try { storage = localStorage } catch (_) { return 'held' }
+  if (birthdayPopupSeen(storage, agentNo, SPECIAL_ERAS_POPUP_ID)) return 'held'
   const overlay = document.getElementById('overlay')
-  if (overlay && !overlay.hidden) return true
+  if (overlay && !overlay.hidden) return 'held'
   markBirthdayPopupSeen(storage, agentNo, SPECIAL_ERAS_POPUP_ID)
   if (popup.jin) markBirthdayPopupSeen(storage, agentNo, popup.jin.id)
 
@@ -1248,7 +1251,7 @@ function checkForSpecialErasPopup(state, agentNo) {
   later.onclick = hideOverlay
   sheet.append(check, later)
   showOverlay(sheet)
-  return true
+  return 'shown'
 }
 
 /* ── The one thing the player is here to do ─────────────────────────────── */

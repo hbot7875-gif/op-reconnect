@@ -12,10 +12,14 @@ import { getAgentNo } from './session.js'
 import { el, esc, getState, hideOverlay, showOverlay } from './state.js'
 import { badgeShareControls } from './badge-share.js'
 import { BADGE_MILESTONES } from '../supabase/functions/op-reconnect/lib/badge-share-layout.js'
+import { popupBlocked } from './popup-gate.js'
 
 const SEEN_KEY = 'rc_seen_collection_badges:'
 const LATE_REVEAL_MS = 24 * 3600_000
 const pending = new Set()
+// New badges waiting for their reveal. They are written to the seen list
+// only when the reveal is on screen, so closing the app first keeps them.
+const held = new Set()
 const queue = []
 let showing = false
 let pumpTimer = null
@@ -40,7 +44,7 @@ export async function checkForBadgeUnlocks(state) {
   // Do not replay every existing badge the first time this version loads.
   if (seen === null) { writeSeen(agentNo, new Set(currentIds)); return }
 
-  const fresh = currentIds.filter((id) => !seen.has(id) && !pending.has(id))
+  const fresh = currentIds.filter((id) => !seen.has(id) && !pending.has(id) && !held.has(id))
   if (!fresh.length) return
   fresh.forEach((id) => pending.add(id))
 
@@ -49,24 +53,27 @@ export async function checkForBadgeUnlocks(state) {
   if (!res.success) return // retry on the next state refresh
 
   const newBadges = (res.earned || []).filter((e) => fresh.includes(e.badgeId))
+  const newIds = new Set(newBadges.map((e) => e.badgeId))
   const nextSeen = readSeen(agentNo) || seen
-  fresh.forEach((id) => nextSeen.add(id))
+  fresh.forEach((id) => { if (!newIds.has(id)) nextSeen.add(id) })
   writeSeen(agentNo, nextSeen)
   if (!newBadges.length) return
+  newIds.forEach((id) => held.add(id))
 
   // Lead with the rarest/newest badge and acknowledge the rest in one card.
   newBadges.sort((a, b) => Number(b.rarity === 'rare') - Number(a.rarity === 'rare')
     || new Date(b.earnedAt || 0) - new Date(a.earnedAt || 0))
-  queue.push({ badge: newBadges[0], additional: newBadges.length - 1, state })
+  queue.push({ badge: newBadges[0], additional: newBadges.length - 1, state, agentNo, ids: [...newIds] })
   pumpRevealQueue()
 }
 
 function pumpRevealQueue() {
   if (showing || !queue.length) return
   const overlay = document.getElementById('overlay')
-  // Wait for any open sheet, and for a War of Cards match to end (the 10th
-  // win's Card Champion badge can land while the next round is on).
-  if ((overlay && !overlay.hidden) || document.body.classList.contains('ra-playing')) {
+  // Wait for any open sheet, a chat-like room, Settings, a hidden tab, and
+  // for a War of Cards match to end (the 10th win's Card Champion badge can
+  // land while the next round is on). Same rule as every pop-up (popup-gate.js).
+  if (popupBlocked()) {
     clearTimeout(pumpTimer)
     pumpTimer = setTimeout(pumpRevealQueue, 650)
     return
@@ -75,6 +82,10 @@ function pumpRevealQueue() {
   const next = queue.shift()
   const sheet = unlockSheet(next.badge, next.additional, next.state)
   showOverlay(sheet)
+  // On screen now: only now are these badges seen.
+  const seenNow = readSeen(next.agentNo) || new Set()
+  for (const id of next.ids || []) { seenNow.add(id); held.delete(id) }
+  writeSeen(next.agentNo, seenNow)
 
   // Backdrop taps and Escape also dismiss shared overlays. Observe that path
   // so the reveal queue never gets stuck waiting for a button-only cleanup.

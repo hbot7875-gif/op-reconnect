@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { beginnerSteps, gcBellDue, gcOnBell, isBeginner, settleBeginnerAnnouncements } from './beginner-rules.js'
+import { beginnerSteps, gcBellDue, isBeginner, markGcBellSeen } from './beginner-rules.js'
 
 const store = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k) } }
 const home = (over = {}) => ({ id: 'relay-zero-hq', trackGoals: [{ progress: 0 }], albums: [], reconnect: { mission: null }, ...over })
@@ -27,12 +27,14 @@ test('agents who restored Home Base see no change', () => {
   assert.equal(isBeginner({ player: {} }), false)
 })
 
-test('the group chats move to the bell, once', () => {
+test('the group chats are a bell entry for invited agents, once', () => {
   const s = store()
-  assert.equal(gcBellDue(s, 'A'), false)
-  settleBeginnerAnnouncements(s, 'A')
-  assert.equal(gcOnBell(s, 'A'), true); assert.equal(gcBellDue(s, 'A'), true); assert.equal(gcBellDue(s, 'B'), false)
-  s.setItem('rc_gc_invite_done:A', '1')
-  assert.equal(gcBellDue(s, 'A'), false)
-  assert.equal(s.getItem('rc_help_intro_seen:A'), '1')
+  assert.equal(gcBellDue(s, 'AGENT480'), true)
+  assert.equal(gcBellDue(s, 'AGENT012'), false) // not on the invite list
+  markGcBellSeen(s, 'AGENT480')
+  assert.equal(gcBellDue(s, 'AGENT480'), false)
+  s.setItem('rc_gc_invite_done:AGENT481', '1')
+  assert.equal(gcBellDue(s, 'AGENT481'), false)
+  // Nothing else is marked seen on their behalf any more.
+  assert.equal(s.getItem('rc_help_intro_seen:AGENT480'), null)
 })

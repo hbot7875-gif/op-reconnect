@@ -24,6 +24,7 @@ export function checkForHelpIntro(state) {
   if (overlay && !overlay.hidden) return
   try { localStorage.setItem(`${KEY}${agentNo}`, '1') } catch (_) {}
   showOverlay(helpIntroSheet())
+  return true
 }
 
 export function helpIntroSheet() {

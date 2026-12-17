@@ -53,6 +53,7 @@ export function checkForWarUnlock(state) {
   const seen = call('markWarUnlockSeen', { agentNo }).finally(() => { showing = false })
   const answer = (action) => { seen.then(() => call('markWarUnlockAction', { agentNo, op: action })) }
   showOverlay(unlockSheet(answer))
+  return true
 }
 
 /** `onAnswer(action)` hears what the agent did: 'go', 'later', or 'closed'

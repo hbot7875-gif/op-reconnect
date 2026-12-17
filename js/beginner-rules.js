@@ -5,6 +5,8 @@
 // is sent only until Home Base is restored, so for every other agent all of
 // this is off and nothing changes.
 
+import { invitedByNumber } from './gc-invite-rules.js'
+
 export const BEGINNER_HOME = 'relay-zero-hq'
 const KEYS = { home: 'rc_bj_home:', goals: 'rc_bj_goals:', hidden: 'rc_bj_hidden:' }
 
@@ -44,29 +46,14 @@ export function beginnerSteps(state, marks = {}) {
   return { steps, current: steps.findIndex((s) => !s.done), doneCount: steps.filter((s) => s.done).length }
 }
 
-/** One-time announcements that don't fit someone still learning. Each keeps
- *  its own existing "seen" key. These are for agents who were already here
- *  when the feature launched, so a new agent never needs them: they are
- *  marked seen. Other announcements simply wait until Home Base is restored. */
-export const DROPPED_FOR_BEGINNERS = Object.freeze(['rc_seen_exam_mode_announce:', 'rc_seen_run_ami_launch:', 'rc_help_intro_seen:'])
-export const GC_BELL_KEY = 'rc_gc_bell:' // this agent gets the group chats on the bell, never as a pop-up
+/** The group-chat invite is a bell entry for every invited agent (it was a
+ *  daily pop-up). Invited: the same list as before (gc-invite-rules.js).
+ *  Gone once opened, or once they said they joined. */
 export const GC_BELL_SEEN = 'rc_gc_bell_seen:'
 
-export function settleBeginnerAnnouncements(storage, agentNo) {
-  try {
-    for (const k of DROPPED_FOR_BEGINNERS) if (storage.getItem(k + agentNo) !== '1') storage.setItem(k + agentNo, '1')
-    if (storage.getItem(GC_BELL_KEY + agentNo) !== '1') storage.setItem(GC_BELL_KEY + agentNo, '1')
-  } catch { /* no storage: those pop-ups never show without it anyway */ }
-}
-
-/** Has the group-chat invite moved to the bell for this agent? */
-export const gcOnBell = (storage, agentNo) => { try { return storage.getItem(GC_BELL_KEY + agentNo) === '1' } catch { return false } }
-
-/** The group-chat invite as one bell entry. Gone once opened, or if they
- *  already said they joined. */
 export function gcBellDue(storage, agentNo) {
   try {
-    return !!agentNo && gcOnBell(storage, agentNo) && storage.getItem(GC_BELL_SEEN + agentNo) !== '1' && storage.getItem('rc_gc_invite_done:' + agentNo) !== '1'
+    return !!agentNo && invitedByNumber(agentNo) && storage.getItem(GC_BELL_SEEN + agentNo) !== '1' && storage.getItem('rc_gc_invite_done:' + agentNo) !== '1'
   } catch { return false }
 }
 export const markGcBellSeen = (storage, agentNo) => { try { storage.setItem(GC_BELL_SEEN + agentNo, '1') } catch { /* no storage */ } }

@@ -26,6 +26,7 @@ export function checkForExamModeAnnounce(state) {
   if (overlay && !overlay.hidden) return
   markSeen(agentNo)
   showOverlay(announceSheet())
+  return true
 }
 
 function announceSheet() {

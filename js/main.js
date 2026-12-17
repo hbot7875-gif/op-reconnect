@@ -6,22 +6,14 @@ import { call } from './api.js'
 import { getAgentNo, clearSession } from './session.js'
 import { renderAuth } from './ui-auth.js'
 import { sessionDecision, SESSION_RECHECK_MS, SIGNED_OUT_ELSEWHERE } from './session-guard.js'
-import { setState, getState, subscribe, toast, el, esc, showOverlay, hideOverlay } from './state.js'
+import { setState, getState, subscribe, toast, el, esc, hideOverlay } from './state.js'
 import { loadLib, onLibChange, libViewStartedAt } from './love-is-blind-data.js'
 import { syncLibTeamUnread, onLibTeamUnread } from './lib-team-unread.js'
 import { getScreen, onScreenChange, goDistrict } from './router.js'
 import { renderOnboarding } from './ui-onboarding.js'
 import { renderHud, renderTabbar, hudSyncing } from './ui-hud.js'
 import { startMoonReviewCheck } from './moon-review-dot.js'
-import { renderWorld, renderGoldenCorner, renderSerendipityRoom, checkForBirthdayEraPopup } from './screen-world.js'
-import { checkForRunAmiLaunch } from './run-army.js'
-import { checkForWarUnlock } from './war-unlock.js'
-import { checkForHelpIntro } from './help-intro.js'
-import { gcOnBell, isBeginner, settleBeginnerAnnouncements } from './beginner-rules.js'
-import { checkForCollectionXpIntro } from './collection-xp-announce.js'
-import { checkForSweepAnnounce } from './sweep-announce.js'
-import { checkForCommunityTagsAnnounce } from './community-tags-announce.js'
-import { checkForTagRewards } from './tag-rewards.js'
+import { renderWorld, renderGoldenCorner, renderSerendipityRoom } from './screen-world.js'
 import { birthdayCompleteMessage } from './birthday-era-popup.js'
 import { renderRecelebrateParty } from './screen-recelebrate.js'
 import { renderWard, teardownWard } from './screen-ward.js'
@@ -34,20 +26,11 @@ import { renderRanking } from './screen-ranking.js'
 import { renderMoonStation, teardownMoonStation } from './screen-moon.js'
 import { renderVoting } from './voting.js'
 import { renderRunAmi, teardownRunAmi } from './screen-run-ami.js'
-import { playLevelUp, takeRestorationDue } from './celebrate.js'
+import { takeRestorationDue } from './celebrate.js'
+import { noteLevelUp, runPopupQueue } from './popup-queue.js'
 import { savePendingRestore } from './restore-pending.js'
 import { checkForBadgeUnlocks } from './badge-reveal.js'
-import { checkForExamModeAnnounce } from './exam-mode-announce.js'
-import { checkForMamaTeamPopup } from './mama-team-popup.js'
-import { checkForMamaLivePopup } from './mama-live-popup.js'
-import { checkForBombNudge } from './bomb-nudge-popup.js'
-import { checkForGcInvite } from './gc-invite-popup.js'
-import { checkForSocialNotice } from './social-identity-sheet.js'
-import { checkForTeamGcAnnounce } from './lib-team-gc-popup.js'
-import { checkForVotingAlerts } from './voting-alerts.js'
-import { playModeReview } from './mode-upgrade-announce.js'
 import { districtDisplayName } from './ward-tiles.js'
-import { lapseChoice } from './ui-district.js'
 import { trackEngagement } from './engagement.js'
 import { rememberInvite } from './battle-invite.js'
 import { rememberLibInvite } from './lib-invite.js'
@@ -59,8 +42,6 @@ import { renderCityNews, teardownCityNews } from './screen-city-news.js'
 import { renderLibVenue, teardownLibVenue } from './screen-lib-venue.js'
 import { renderLibDebate, teardownLibDebate } from './screen-lib-debate.js'
 import { renderLibBattle, teardownLibBattle } from './screen-lib-battle.js'
-import { checkForLibPopup } from './love-is-blind-city.js'
-import { checkForLibLetter } from './love-is-blind-letter.js'
 import { LIB_ARCHIVED, checkForLibThanks } from './love-is-blind-archive.js'
 import { teardownCompactHud, refreshCompactHud } from './compact-hud.js'
 import { rememberDistrictLink, takeDistrictLink, withoutDistrictLink, focusQuestPanel } from './share-deeplink.js'
@@ -206,11 +187,8 @@ function renderScreen(state) {
 // replay: local optimistic setState() calls elsewhere in the app spread the
 // current state, which could otherwise carry a stale levelUp along for the
 // ride and replay the celebration on an unrelated action.
-let celebratedLevel = null
-let shownModeReview = null
 const celebratedEraCards = new Set()
 const celebratedCollection = new Set()
-let promptedLapse = null
 
 /** "X is restored! Tap to see it" — a toast that opens the district page,
  *  where the restore moment plays. */
@@ -266,59 +244,17 @@ subscribe((state) => {
   const scr = getScreen()
   const onRestoredPage = !!restoredNow && scr.name === 'district' && scr.districtId === restoredNow.id
   if (restoredNow && !onRestoredPage) restoredNotice(restoredNow)
-  if (state.levelUp && state.levelUp.level !== celebratedLevel) {
-    celebratedLevel = state.levelUp.level
-    if (onRestoredPage) setTimeout(() => playLevelUp(state), 5200)
-    else playLevelUp(state)
-  }
-  if (state.modeReview) {
-    const reviewKey = `${state.modeReview.mode}:${state.modeReview.highVolumeDays}`
-    if (reviewKey !== shownModeReview) {
-      shownModeReview = reviewKey
-      playModeReview(state)
-    }
-  }
-  // IS LOVE BLIND? "Closer to You" (Dec 3 05:30-14:30 IST): the letter goes
-  // first, ahead of the social identity notice and the Team GC
-  // announcement; when it takes the overlay the other popups wait for the
-  // next refresh (90 s), so nothing stacks and none gets in front of it.
-  // Archived: the thank-you letter (once) takes the place of the event popups.
-  if (!(LIB_ARCHIVED ? checkForLibThanks(state) : checkForLibLetter(state))) {
-    // Still learning Home Base: announcements meant for agents who already
-    // know the game don't pop up (beginner-rules.js). Some are on the bell.
-    const beginner = isBeginner(state)
-    if (beginner) settleBeginnerAnnouncements(localStorage, getAgentNo())
-    checkForBadgeUnlocks(state)
-    if (!beginner) {
-      // Signal Sweep missed-day deduction: announced before it starts.
-      checkForSweepAnnounce(state)
-      checkForExamModeAnnounce(state)
-      checkForBirthdayEraPopup(state)
-      checkForRunAmiLaunch(state)
-    }
-    checkForWarUnlock(state)
-    if (!beginner) {
-      checkForHelpIntro(state)
-      checkForCollectionXpIntro(state)
-    }
-    // Makers only, once: their Creator Tags on the Agent Card.
-    checkForCommunityTagsAnnounce(state)
-    checkForTagRewards(state)
-    // The Bomb warning goes first: missing it can cost the whole agent file.
-    checkForBombNudge(state)
-    if (!beginner) {
-      checkForMamaTeamPopup(state)
-      checkForMamaLivePopup(state)
-    }
-    // Before usernames switch on (and until confirmed): the account notice.
-    // Social identity first, then the Team GC announcement (lib-team-gc-popup.js).
-    checkForSocialNotice(state, { onClosed: () => { if (!LIB_ARCHIVED) checkForTeamGcAnnounce(getState()) } })
-    if (!LIB_ARCHIVED) checkForTeamGcAnnounce(state)
-    // Group chats: on the bell for agents who started with the beginner steps.
-    if (!gcOnBell(localStorage, getAgentNo())) checkForGcInvite(state)
-    if (!LIB_ARCHIVED) checkForLibPopup(state)
-  }
-  checkForVotingAlerts(state.voting?.alerts)
+  // A level-up waits in the pop-up queue. On the restored district's page
+  // it is held until the restore moment has played.
+  if (state.levelUp) noteLevelUp(state, onRestoredPage ? 5200 : 0)
+  // Love Is Blind archive: the thank-you letter now only opens from its
+  // ?letter link (its pop-up window ended Dec 11).
+  if (LIB_ARCHIVED) checkForLibThanks(state)
+  // Badges: fetched here, revealed by their own queue under the same gate.
+  checkForBadgeUnlocks(state)
+  // Every other automatic pop-up: one at most per refresh, in priority
+  // order, never over a sheet, chat, game or Settings (popup-queue.js).
+  runPopupQueue(state)
   // Weekly collection XP just paid (collectible-rewards.ts): one small toast.
   const paidNow = state.collection?.newlyAwarded || []
   const paidKey = paidNow.length ? `${state.collection.weekKey}:${paidNow.map((a) => a.itemId).join(',')}` : ''
@@ -340,17 +276,6 @@ subscribe((state) => {
   // can never come back true on a later poll of the same district.
   if (state.expiredDistrict) {
     toast(`⏳ Time ran out on ${districtDisplayName(state.expiredDistrict)} — open it to see what was missing. You can start it again.`, 6000)
-  }
-  // A lapsed attempt waiting on "extend or reset" — ask once per session
-  // wherever the agent happens to be. The same choice stays on the
-  // district's own board, so dismissing this loses nothing.
-  const lapsedDistrict = state.activeDistrict?.lapsed ? state.activeDistrict : null
-  if (lapsedDistrict && promptedLapse !== lapsedDistrict.id) {
-    promptedLapse = lapsedDistrict.id
-    const sheet = el('div', 'sheet lapse-sheet')
-    sheet.appendChild(el('div', 'eyebrow', esc(districtDisplayName(lapsedDistrict))))
-    sheet.appendChild(lapseChoice(lapsedDistrict, { onDone: hideOverlay }))
-    showOverlay(sheet)
   }
 })
 

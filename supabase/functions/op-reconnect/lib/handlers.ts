@@ -801,6 +801,9 @@ async function buildStateInner(supabase: SupabaseDB, content: GameContent, agent
       // Beginner card (City), only until Home Base is restored: is the chosen
       // streaming source filled in? From the agent row already in hand.
       beginner: restored.has('relay-zero-hq') ? null : { source: sourceReady(agent) },
+      // Registration time, for the pop-up queue: launch announcements are
+      // only for agents who joined before that launch. From the row in hand.
+      joinedAt: player.joined_at || null,
       // HT Guide invite for the bell: eligible (the Guide rule, from rows
       // this poll already has) but Happy to help is off. No extra read; the
       // device keeps its own seen mark.

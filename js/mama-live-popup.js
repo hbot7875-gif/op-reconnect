@@ -33,4 +33,5 @@ export function checkForMamaLivePopup(state) {
     try { window.open(url, '_blank', 'noopener') } catch (_) { location.href = url }
   }
   showOverlay(sheet)
+  return true
 }

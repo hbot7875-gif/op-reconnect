@@ -221,7 +221,7 @@ test('wiring: City and Voting both check alerts; same-screenshot refusal pops up
   assert.match(v, /paint\(\)\r?\n    checkForVotingAlerts\(status\.alerts\)/, 'on every poll while a certificate is checked')
   assert.match(v, /if \(r\?\.error === 'duplicate_proof'\) showDuplicateCertificatePopup\(\)/)
   assert.match(v, /closeSheet\(\)\r?\n      local\.xUnlinked = \{ author: r\.author, canLink: !!r\.canLink, url \}\r?\n      paint\(\)\r?\n      showSheet\('xunlinked'\)/)
-  assert.match(read('./main.js'), /checkForVotingAlerts\(state\.voting\?\.alerts\)/)
+  assert.match(read('./popup-queue.js'), /certificate: \(s\) => checkForVotingAlerts\(s\.voting\?\.alerts\)/)
   const a = read('./voting-alerts.js')
   assert.match(a, /document\.querySelector\('\.has-sheet'\)/, 'never under an open Voting sheet')
   assert.match(a, /markAlertsSeen\(fresh, agentNo, storage\)\r?\n  popup\(/)

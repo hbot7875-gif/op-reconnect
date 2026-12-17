@@ -61,7 +61,7 @@ test('one-time Weekly Collection XP announcement is wired in', () => {
   assert.match(ann, /const KEY = 'rc_collection_xp_intro_seen:'/)
   assert.match(ann, /if \(localStorage\.getItem\(`\$\{KEY\}\$\{agentNo\}`\) === '1'\) return/)
   assert.match(ann, /if \(overlay && !overlay\.hidden\) return/, 'never over another sheet')
-  assert.match(read('./main.js'), /checkForCollectionXpIntro\(state\)/)
+  assert.match(read('./popup-queue.js'), /'collection-xp': \(s\) => checkForCollectionXpIntro\(s\)/)
 })
 
 test('district scene draws an album as its framed cover, one image per album', () => {

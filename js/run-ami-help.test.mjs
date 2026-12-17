@@ -105,8 +105,8 @@ test('players are told how to collect covers wherever they meet them', () => {
 
 test('the launch pop-up shows once per agent, waits for other sheets, and opens Run ARMY', () => {
   const zone = readFileSync(new URL('./run-army.js', import.meta.url), 'utf8')
-  const main = readFileSync(new URL('./main.js', import.meta.url), 'utf8')
-  assert.match(main, /checkForBirthdayEraPopup\(state\)\r?\n\s*checkForRunAmiLaunch\(state\)/)
+  const queue = readFileSync(new URL('./popup-queue.js', import.meta.url), 'utf8')
+  assert.match(queue, /'war-launch': \(s\) => checkForRunAmiLaunch\(s\)/)
   assert.match(zone, /War of Cards is live now/)
   assert.match(zone, /if \(localStorage\.getItem\(`\$\{LAUNCH_KEY\}\$\{agentNo\}`\) === '1'\) return/)
   assert.match(zone, /if \(overlay && !overlay\.hidden\) return/)

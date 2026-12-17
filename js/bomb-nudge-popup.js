@@ -26,4 +26,5 @@ export function checkForBombNudge(state) {
   }))
   sheet.querySelector('[data-vp="primary"]').onclick = () => { hideOverlay(); showOverlay(agentChargeSheet()) }
   showOverlay(sheet)
+  return true
 }

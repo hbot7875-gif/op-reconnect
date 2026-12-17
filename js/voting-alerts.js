@@ -49,6 +49,7 @@ export function checkForVotingAlerts(alerts) {
   if (!fresh.length || overlayBusy()) return
   markAlertsSeen(fresh, agentNo, storage)
   popup(duplicatePopupCopy(fresh))
+  return true
 }
 
 /** The same screenshot refused at upload: say so at once, as a popup. */

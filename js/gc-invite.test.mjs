@@ -57,9 +57,11 @@ test('same chat links as Settings → Community', () => {
   assert.ok(settings.includes(GC_LINKS.discussion))
 })
 
-test('onboarding marks the new agent on both paths, and main.js checks the invite', () => {
+test('onboarding marks the new agent on both paths; the invite is on the bell, not a pop-up', () => {
   const ob = readFileSync(new URL('./ui-onboarding.js', import.meta.url), 'utf8')
   assert.equal((ob.match(/markNew\(agentNo\)/g) || []).length, 2)
   const main = readFileSync(new URL('./main.js', import.meta.url), 'utf8')
-  assert.match(main, /checkForGcInvite\(state\)/)
+  assert.doesNotMatch(main, /checkForGcInvite/)
+  const queue = readFileSync(new URL('./popup-queue.js', import.meta.url), 'utf8')
+  assert.doesNotMatch(queue, /checkForGcInvite/)
 })
