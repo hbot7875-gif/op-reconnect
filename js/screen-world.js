@@ -52,6 +52,7 @@ import { libCityCard, startLibCityClock, libMapVenue } from './love-is-blind-cit
 import { LIB_ARCHIVED, libArchiveButton } from './love-is-blind-archive.js'
 import { startCityClock } from './voting-city-clock.js'
 import { redZoneSheet, defuseResultSheet, defenderCommsSheet, getCommsSeen } from './bomb-sheet.js'
+import { redZoneResultDue, markRedZoneResultSeen } from './bell-news-rules.js'
 import { paceLine } from './red-zone-details.js'
 import { sharePerArmy } from '../supabase/functions/op-reconnect/lib/red-zone-pace.js'
 import { tickCountdowns } from './countdown.js'
@@ -1044,13 +1045,12 @@ function redZoneBandOf(defuse) {
  *  that contract: remember the last event id already shown, in
  *  localStorage (survives a reload, unlike an in-memory flag), and never
  *  show the same one twice. */
-const LAST_DEFUSE_RESULT_KEY = 'rc_last_defuse_result_shown'
 export function maybeShowDefuseResult(resolved) {
   if (!resolved) return false
-  let lastShown = null
-  try { lastShown = localStorage.getItem(LAST_DEFUSE_RESULT_KEY) } catch { /* private mode etc. */ }
-  if (lastShown === resolved.id) return false
-  try { localStorage.setItem(LAST_DEFUSE_RESULT_KEY, resolved.id) } catch { /* best-effort only */ }
+  let storage
+  try { storage = localStorage } catch { return false }
+  if (!redZoneResultDue(storage, resolved)) return false
+  markRedZoneResultSeen(storage, resolved)
   showOverlay(defuseResultSheet(resolved))
   return true
 }

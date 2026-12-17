@@ -18,6 +18,7 @@ import { el, esc, toast, showOverlay, hideOverlay, getState, setState } from './
 import { getAgentNo, getSession, setSession, setToken, clearSession } from './session.js'
 import { openStreamSource, openPin, openSignalLog, openMoonStation, sourceName, uplinkBroken } from './settings-streams.js'
 import { openModeSheet } from './ui-hud.js'
+import { modeReviewCopy } from './bell-news-rules.js'
 import { agentManualSheet } from './agent-manual.js'
 import { setIcon } from './settings-icons.js'
 import { goRunAmi } from './router.js'
@@ -195,10 +196,13 @@ function paintSections(body, state) {
   // ── Game ────────────────────────────────────────────────────────
   const leave = state?.player?.leave || null
   const mode = state?.player?.mode || 'easy'
+  // The Moon Station mode check lives here and on the bell (it was a pop-up).
+  const review = state?.modeReview || null
   body.appendChild(section('Game', [
     {
       icon: 'sliders', name: 'Streaming mode', value: mode.charAt(0).toUpperCase() + mode.slice(1),
-      body: 'Sets targets and XP pace for your next district.',
+      chip: review ? 'warn' : '',
+      body: review ? modeReviewCopy(review).settingsNote : 'Sets targets and XP pace for your next district.',
       onClick: () => openModeSheet(getState() || state),
     },
     // Leave / pause — exams, travel, a break. Pauses the clocks that would

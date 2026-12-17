@@ -56,12 +56,13 @@ test('districts: only collectibles on the shelf and in the picker; safe Move to 
   assert.doesNotMatch(items, /'btn btn-ghost', 'Back to Pack'/)
 })
 
-test('one-time Weekly Collection XP announcement is wired in', () => {
+test('Weekly Collection XP is explained in the Pack, not by a launch pop-up', () => {
   const ann = read('./collection-xp-announce.js')
   assert.match(ann, /const KEY = 'rc_collection_xp_intro_seen:'/)
   assert.match(ann, /if \(localStorage\.getItem\(`\$\{KEY\}\$\{agentNo\}`\) === '1'\) return/)
   assert.match(ann, /if \(overlay && !overlay\.hidden\) return/, 'never over another sheet')
-  assert.match(read('./popup-queue.js'), /'collection-xp': \(s\) => checkForCollectionXpIntro\(s\)/)
+  assert.doesNotMatch(read('./popup-queue.js'), /checkForCollectionXpIntro/)
+  assert.match(read('./screen-resources.js'), /showOverlay\(collectionXpSheet\(c\)\)/)
 })
 
 test('district scene draws an album as its framed cover, one image per album', () => {

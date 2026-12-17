@@ -12,7 +12,6 @@ import { getAgentNo } from './session.js'
 import { el, esc, getState, hideOverlay, showOverlay } from './state.js'
 import { badgeShareControls } from './badge-share.js'
 import { BADGE_MILESTONES } from '../supabase/functions/op-reconnect/lib/badge-share-layout.js'
-import { popupBlocked } from './popup-gate.js'
 
 const SEEN_KEY = 'rc_seen_collection_badges:'
 const LATE_REVEAL_MS = 24 * 3600_000
@@ -21,8 +20,6 @@ const pending = new Set()
 // only when the reveal is on screen, so closing the app first keeps them.
 const held = new Set()
 const queue = []
-let showing = false
-let pumpTimer = null
 
 function readSeen(agentNo) {
   try {
@@ -64,40 +61,31 @@ export async function checkForBadgeUnlocks(state) {
   newBadges.sort((a, b) => Number(b.rarity === 'rare') - Number(a.rarity === 'rare')
     || new Date(b.earnedAt || 0) - new Date(a.earnedAt || 0))
   queue.push({ badge: newBadges[0], additional: newBadges.length - 1, state, agentNo, ids: [...newIds] })
-  pumpRevealQueue()
+  readyHook?.()
 }
 
-function pumpRevealQueue() {
-  if (showing || !queue.length) return
-  const overlay = document.getElementById('overlay')
-  // Wait for any open sheet, a chat-like room, Settings, a hidden tab, and
-  // for a War of Cards match to end (the 10th win's Card Champion badge can
-  // land while the next round is on). Same rule as every pop-up (popup-gate.js).
-  if (popupBlocked()) {
-    clearTimeout(pumpTimer)
-    pumpTimer = setTimeout(pumpRevealQueue, 650)
-    return
+/** The pop-up queue (popup-queue.js) calls this when it is the badges'
+ *  turn: shows the next reveal for this agent, or returns false. Nothing
+ *  here opens a reveal on its own, so it can never jump the queue. */
+export function showNextBadgeReveal(agentNo) {
+  // A reveal loaded for another agent signed in earlier in this tab is
+  // dropped; theirs is still unseen and comes back when they sign in.
+  while (queue.length && queue[0].agentNo !== agentNo) {
+    for (const id of queue.shift().ids || []) held.delete(id)
   }
-  showing = true
+  if (!queue.length) return false
   const next = queue.shift()
-  const sheet = unlockSheet(next.badge, next.additional, next.state)
-  showOverlay(sheet)
+  showOverlay(unlockSheet(next.badge, next.additional, next.state))
   // On screen now: only now are these badges seen.
   const seenNow = readSeen(next.agentNo) || new Set()
   for (const id of next.ids || []) { seenNow.add(id); held.delete(id) }
   writeSeen(next.agentNo, seenNow)
-
-  // Backdrop taps and Escape also dismiss shared overlays. Observe that path
-  // so the reveal queue never gets stuck waiting for a button-only cleanup.
-  const observer = new MutationObserver(() => {
-    if (!overlay || overlay.hidden || !overlay.contains(sheet)) {
-      showing = false
-      observer.disconnect()
-      setTimeout(pumpRevealQueue, 0)
-    }
-  })
-  observer.observe(overlay, { childList: true, attributes: true, attributeFilter: ['hidden'] })
+  return true
 }
+
+let readyHook = null
+/** popup-queue.js: run me when badges finish loading. */
+export function onBadgesReady(fn) { readyHook = fn }
 
 export function unlockSheet(badge, additional, state) {
   const rare = badge.rarity === 'rare'
@@ -121,20 +109,12 @@ export function unlockSheet(badge, additional, state) {
   `
   const actions = el('div', 'bgu-actions')
   const view = el('button', 'btn btn-primary', 'View Collection')
-  view.onclick = () => {
-    showing = false
-    showOverlay(badgeDrawerSheet(getState() || state))
-    setTimeout(pumpRevealQueue, 0)
-  }
+  view.onclick = () => showOverlay(badgeDrawerSheet(getState() || state))
   const later = el('button', 'btn btn-ghost', 'Continue')
-  later.onclick = () => {
-    showing = false
-    hideOverlay()
-    setTimeout(pumpRevealQueue, 0)
-  }
+  later.onclick = hideOverlay
   actions.append(view)
   if (Object.hasOwn(BADGE_MILESTONES,badge.templateId)) actions.append(badgeShareControls(badge.badgeId))
-  actions.append(keepInDiaryControl({ kind: 'badge', ref: badge.badgeId, close: () => { showing = false; hideOverlay(); setTimeout(pumpRevealQueue, 0) } }))
+  actions.append(keepInDiaryControl({ kind: 'badge', ref: badge.badgeId, close: hideOverlay }))
   actions.append(later)
   sheet.appendChild(actions)
   return sheet
