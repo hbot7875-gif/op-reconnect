@@ -160,6 +160,7 @@ function candyReconnectGuideText(goal) {
   }
   if (goal.sharedTracks) {
     const st = goal.sharedTracks;
+    if (st.clues) return `${agents} · ${st.total} hidden songs · ${st.target} plays per song as a team`;
     return st.hidden
       ? `${agents} · ${st.total} ${st.noun || 'songs'}${st.clue ? ` ${st.clue}` : ''} (names hidden) · ${st.target} streams each together`
       : `${agents} · ${st.tracks.map((t) => t.label).join(', ')} · ${st.target} streams each together`;

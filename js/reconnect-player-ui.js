@@ -161,7 +161,7 @@ export function reconnectPlayerNext(input = {}) {
     if (cluesLeft > 0) {
       return {
         title: `Solve ${cluesLeft} more clue${cluesLeft === 1 ? '' : 's'}`,
-        body: `Guess a song from its emoji clue to reveal it for your team. Your plays count together, up to ${sharedTracks.target} each.`,
+        body: `Guess a song from its emoji clue to reveal it for your team. Reach ${sharedTracks.target} plays per song as a team, not per agent.`,
       }
     }
     const left = Math.max(0, rows.filter((t) => !t.quiz).reduce((s, t) => s + (sharedTracks.target - (Number(t.progress) || 0)), 0))

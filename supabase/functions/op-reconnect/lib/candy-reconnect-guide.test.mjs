@@ -38,5 +38,9 @@ test('quests that were already right keep their exact line', () => {
     '3 agents · each person streams their own district goal', 'Team Boost is a reward; the requirement is the generic one')
   assert.match(line('Surprise Songs', 'connect', { requiredAgents: 3, sharedTracks: { hidden: true, noun: 'surprise songs', clue: 'BTS sang in Brazil', target: 30, tracks: [{ keys: ['a'], label: 'A' }, { keys: ['b'], label: 'B' }] } }),
     /^3 agents · 2 surprise songs BTS sang in Brazil \(names hidden\) · 30 streams each together$/)
+  const clueTracks = Array.from({ length: 10 }, (_, i) => ({ keys: [`k${i}`], label: `Secret ${i}`, guess: { emoji: '🎄', hint: 'Artist: V', answerKeys: [`k${i}`] } }))
+  const clueLine = line('A Purple Winter', 'connect', { requiredAgents: 3, sharedTracks: { hidden: true, target: 7, tracks: clueTracks } })
+  assert.equal(clueLine, '3 agents · 10 hidden songs · 7 plays per song as a team', 'emoji-clue quest (Pparapio Plaza)')
+  assert.doesNotMatch(clueLine, /Secret/)
   assert.equal(line('Puzzle', 'sotd', {}), 'Puzzle mission · no special playlist target')
 })

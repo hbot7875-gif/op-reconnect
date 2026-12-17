@@ -92,7 +92,7 @@ begin
           'guess', jsonb_build_object('emoji', '❄️🐻', 'hint', 'Artist: V', 'answerKeys', jsonb_build_array('winter bear'))),
         jsonb_build_object('label', 'Spring Day', 'keys', jsonb_build_array('spring day', bomnal),
           'guess', jsonb_build_object('emoji', '🌸☀️', 'hint', 'Artist: BTS', 'answerKeys', jsonb_build_array('spring day', bomnal))),
-        jsonb_build_object('label', 'Running Wild – Holiday Remix', 'keys', jsonb_build_array('running wild', 'running wild holiday remix'),
+        jsonb_build_object('label', 'Running Wild (Original or Holiday Remix)', 'keys', jsonb_build_array('running wild', 'running wild holiday remix'),
           'guess', jsonb_build_object('emoji', '🏃🎄', 'hint', 'Artist: Jin', 'answerKeys', jsonb_build_array('running wild', 'running wild holiday remix')))
       ))))
   on conflict (id) do nothing;

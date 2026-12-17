@@ -1371,6 +1371,16 @@ export function paintMissionPanel(box, d, res) {
     const msBar = labeledBar('Streams together', `${ms.progress}/${ms.goal}`, msPct, ms.progress >= ms.goal)
     addMilestones(msBar, msPct, m.id)
     progressHost.appendChild(msBar)
+    // Plays on an unguessed clue are pooled but not shown, so the team
+    // total can sit below what the roster adds up to. Say so.
+    if (ms.clues && ms.solved < ms.clues) progressHost.appendChild(el('p', 'muted reconnect-together-note',
+      'This total counts revealed songs only. Eligible plays on hidden songs still count and show up once the song is guessed.'))
+    // Rules before the clues, so nobody guesses without knowing the goal.
+    if (ms.copy) {
+      const how = el('details', 'reconnect-how')
+      how.innerHTML = `<summary>How to complete this quest</summary>${questCopyHtml(ms.copy)}`
+      progressHost.appendChild(how)
+    }
     // Only a joined teammate guesses; a pending invitee sees the hint.
     progressHost.appendChild(sharedSetlist(ms, myRow?.status === 'joined' ? {
       onGuess: async (n, answer) => {
@@ -1382,11 +1392,7 @@ export function paintMissionPanel(box, d, res) {
         return r
       },
     } : {}))
-    if (ms.copy) {
-      const how = el('details', 'reconnect-how')
-      how.innerHTML = `<summary>How to complete this quest</summary>${questCopyHtml(ms.copy)}`
-      progressHost.appendChild(how)
-    } else progressHost.appendChild(el('p', 'muted reconnect-together-note', ms.hidden
+    if (!ms.copy) progressHost.appendChild(el('p', 'muted reconnect-together-note', ms.hidden
       ? `Every teammate's plays add up per song, up to ${ms.target} each. A ??? song shows its name the first time any of you streams it.`
       : `Every teammate's plays add up per song, up to ${ms.target} each.`))
   } else if (res.variant === 'connect' && m.eraCards) {

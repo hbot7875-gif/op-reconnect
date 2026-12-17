@@ -24,7 +24,7 @@ const WC_KEY = artistOnlyKey('white christmas', ['V', '뷔', 'Kim Taehyung'])
 
 // The quest config as the migration writes it (checked against the SQL below).
 const LABELS = ['Christmas Tree', 'Christmas Love', 'Snow Flower', 'Winter Flower', 'White Christmas', 'Winter Ahead',
-  'Crystal Snow', 'Winter Bear', 'Spring Day', 'Running Wild – Holiday Remix']
+  'Crystal Snow', 'Winter Bear', 'Spring Day', 'Running Wild (Original or Holiday Remix)']
 const KEYS = [['christmas tree'], ['christmas love'], ['snow flower'], ['winter flower'], [WC_KEY], ['winter ahead'],
   ['crystal snow'], ['winter bear'], ['spring day', normKeyFull('봄날')], ['running wild', 'running wild holiday remix']]
 const EMOJI = ['🎄', '🎅💜', '❄️🌸', '🧣🌷', '🤍🎄', '❄️➡️', '💎❄️', '❄️🐻', '🌸☀️', '🏃🎄']
@@ -127,6 +127,7 @@ test('the quest speaks in its own words', () => {
   assert.equal(sharedTracksPitch(pub), 'Discover 10 BTS and solo tracks for the winter and holiday season!')
   const view = sharedTracksView(st, Array(10).fill(0))
   assert.deepEqual(reconnectPlayerNext({ variant: 'connect', need: 0, sharedTracks: view }).title, 'Solve 10 more clues')
+  assert.match(reconnectPlayerNext({ variant: 'connect', need: 0, sharedTracks: view }).body, /Reach 7 plays per song as a team, not per agent\.$/)
   const nine = sharedTracksView(st, Array(10).fill(0), { solvedTracks: solvedRows(1, 2, 3, 4, 5, 6, 7, 8, 9) })
   assert.equal(reconnectPlayerNext({ variant: 'connect', need: 0, sharedTracks: nine }).title, 'Solve 1 more clue')
   const solvedAll = sharedTracksView(st, Array(10).fill(3), { solvedTracks: solvedRows(1, 2, 3, 4, 5, 6, 7, 8, 9, 10) })
