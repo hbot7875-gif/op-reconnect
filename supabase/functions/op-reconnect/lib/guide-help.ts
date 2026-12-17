@@ -14,7 +14,7 @@ import type { GameContent, SupabaseDB } from './config.ts'
 import { restorationDays } from './config.ts'
 import { districtDeadline, districtDeadlineExtraDays } from './districts.ts'
 import { HOME_BASE } from './guide.ts'
-import { activeGuide } from './guide-home-base.ts'
+import { activeGuide, myAgentsLive } from './guide-home-base.ts'
 import { identityMap } from './social-identity.ts'
 import { snapshotPercent } from './friends-rules.js'
 import { HELP_NOTE_MAX, HELP_TOPIC, REPORT_REASONS, checkHelpText, helpSignal, isKitId, offerHours, sortMine } from './guide-help-rules.js'
@@ -154,7 +154,7 @@ export async function guideHelpReport(supabase: SupabaseDB, params: any) {
 
 /** My Agents: who this Guide is helping, and chats still readable. One
  *  indexed read. Progress only for agents who show their district, read now. */
-export async function myHelpAgents(supabase: SupabaseDB, me: string) {
+export async function myHelpAgents(supabase: SupabaseDB, me: string, content: GameContent | null = null) {
   const now = Date.now()
   const { data, error } = await supabase.from('rc_guide_help')
     .select('id, origin, topic, status, accepted_at, expires_at, restored_at, closed_at, created_at, extended, newcomer:rc_players!rc_guide_help_newcomer_fkey(codename, card_key, card_show_district, card_live)')
@@ -174,6 +174,16 @@ export async function myHelpAgents(supabase: SupabaseDB, me: string) {
       topic: h.topic || null, expiresAt: live ? h.expires_at : null, canExtend: live && h.status === 'outside' && !h.extended,
       shared, ...(Number.isFinite(pct) ? { pct } : {}), at: live ? h.created_at : at,
     }
-  }).filter(Boolean)
+  }).filter(Boolean) as any[]
+  // Live % (not the last-visit snapshot) and the Instagram/X they show.
+  if (content && rows.length) {
+    const pctKeys = new Set<string>(rows.filter((r) => r.status !== 'done' && r.shared && !r.restored).map((r) => r.cardKey))
+    const extra = await myAgentsLive(supabase, content, rows.map((r) => r.cardKey), pctKeys).catch(() => new Map())
+    for (const r of rows) {
+      const x = extra.get(r.cardKey)
+      if (Number.isFinite(x?.pct)) r.pct = x.pct
+      if (x?.social) r.social = x.social
+    }
+  }
   return { rows: sortMine(rows), live: rows.filter((r: any) => r.status !== 'done').length }
 }

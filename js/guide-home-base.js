@@ -237,17 +237,20 @@ function myRowEl(r, api) {
   const why = done ? `<span class="hb-t-${r.restored ? 'teal' : 'dim'}">${r.restored ? 'Home Base restored ✓' : 'Finished'}</span>`
     : statusHtml(r.status, r.expiresAt).replace(/ · (?:ends in )?(.+? (?:h|d|min))(?: left)?$/, ' · $1') + (r.restored ? ' · <span class="hb-t-teal">Home Base restored ✓</span>' : '')
   const row = el('div', `hb-my is-${done ? 'done' : helperOf({ mine: true, status: r.status }).c}`, `<button type="button" class="hb-av" data-card aria-label="${esc(r.codename)}’s Agent Card">${initialOf(r.codename)}</button>
-    <div class="hb-main"><span class="hb-who">${esc(r.codename)}</span><span class="hb-why">${why}</span></div>
-    ${Number.isFinite(r.pct) && !done ? `<span class="hb-mini"><b>${r.pct}%</b>${barHtml(r.pct)}</span>` : ''}`)
+    <div class="hb-main"><button type="button" class="hb-who" ${done ? 'data-card' : 'data-detail'} aria-label="${esc(done ? `${r.codename}’s Agent Card` : `${r.codename}’s goals`)}">${esc(r.codename)}</button><span class="hb-why">${why}</span>${socialLineHtml(r.social, { fit: 'tight', codename: r.codename })}</div>
+    ${Number.isFinite(r.pct) && !done ? `<button type="button" class="hb-mini" data-detail aria-label="${esc(r.codename)}’s goals"><b>${r.pct}%</b>${barHtml(r.pct)}</button>` : ''}`)
   for (const b of row.querySelectorAll('[data-card]')) b.onclick = () => api.openCard(r.cardKey)
+  // Their goals, also while the chat is open (the sheet has Open chat).
+  const detail = () => openHomeBaseAgent({
+    cardKey: r.cardKey, codename: r.codename, shared: r.shared, pct: r.pct, social: r.social, reasons: [],
+    assigned: { mine: true, id: r.id, status: r.status, expiresAt: r.expiresAt, canExtend: r.canExtend },
+  }, api)
+  for (const b of row.querySelectorAll('[data-detail]')) b.onclick = detail
   const chat = done || r.status === 'active'
   const b = el('button', `hb-go${r.status === 'active' ? ' is-chat' : ''}`, done ? 'Read' : chat ? 'Chat' : 'View')
   b.setAttribute('aria-label', `${done ? 'Read chat with' : chat ? 'Open chat with' : 'View'} ${r.codename}`)
   b.type = 'button'
-  b.onclick = () => (chat ? api.openChat(r.id) : openHomeBaseAgent({
-    cardKey: r.cardKey, codename: r.codename, shared: r.shared, pct: r.pct, reasons: [],
-    assigned: { mine: true, id: r.id, status: r.status, expiresAt: r.expiresAt, canExtend: r.canExtend },
-  }, api))
+  b.onclick = () => (chat ? api.openChat(r.id) : detail())
   row.appendChild(b)
   return row
 }

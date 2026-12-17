@@ -106,7 +106,7 @@ export async function getHelpingZone(supabase: SupabaseDB, content: GameContent,
   const [guideBits, homeBase, myAgents] = await Promise.all([
     helpingZoneGuide(supabase, agentNo, { skipList: homeBaseP.then((h) => !!h) }).catch(() => ({ askGuide: false, guide: null })),
     homeBaseP,
-    myHelpAgents(supabase, agentNo).catch((e) => { console.error('myHelpAgents failed:', e instanceof Error ? e.message : e); return null }),
+    myHelpAgents(supabase, agentNo, content).catch((e) => { console.error('myHelpAgents failed:', e instanceof Error ? e.message : e); return null }),
   ])
   return {
     success: true,

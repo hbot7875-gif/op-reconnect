@@ -237,9 +237,14 @@ export async function guideHomeBaseAgent(supabase: SupabaseDB, content: GameCont
   const me = String(params?.agentNo || '').trim().toUpperCase()
   const cardKey = String(params?.cardKey || '').trim()
   if (!SAFE_NO.test(me) || !/^[A-Za-z0-9_-]{4,64}$/.test(cardKey)) return fail('bad_request')
-  if (!(await activeGuide(supabase, me))) return fail('not_guide')
-  const { data: p } = await supabase.from('rc_players').select('agent_no, card_show_district').eq('card_key', cardKey).maybeSingle()
+  const [guide, { data: p }] = await Promise.all([
+    activeGuide(supabase, me),
+    supabase.from('rc_players').select('agent_no, card_show_district').eq('card_key', cardKey).maybeSingle(),
+  ])
   const no = p?.agent_no
+  // A Guide who turned Happy to help off still finishes the agents they
+  // are helping (My agents), so a live help of theirs opens it too.
+  if (!guide && !(no && await helpingNow(supabase, me, no))) return fail('not_guide')
   if (!no || no === me || no === ADMIN_NO) return fail('not_found')
   const [{ data: pd }, { data: agent }, leave, blocked] = await Promise.all([
     supabase.from('rc_player_districts').select('*').eq('agent_no', no).eq('district_id', HOME_BASE).eq('status', 'active').maybeSingle(),
@@ -253,6 +258,48 @@ export async function guideHomeBaseAgent(supabase: SupabaseDB, content: GameCont
   const summary = buildLapseSummary(progress, reconnect, reconnectInfo(content, pd))
   const deadline = districtDeadline(pd.activated_at, restorationDays(content), districtDeadlineExtraDays(pd))
   return { success: true, hidden: false, percent: summary.percent, endsAt: deadline.expired ? null : deadline.expiresAt, goals: remainingGoals(summary) }
+}
+
+/** True while `me` is helping `no` (an offer, a chat or outside HT). */
+async function helpingNow(supabase: SupabaseDB, me: string, no: string) {
+  const { data } = await supabase.from('rc_guide_help').select('id').eq('guide', me).eq('newcomer', no)
+    .is('closed_at', null).gt('expires_at', new Date().toISOString()).limit(1)
+  return !!data?.length
+}
+
+/** My agents (Helping Zone): the Instagram/X each one shows, and, for the
+ *  live ones who share their district (`pctKeys`), Home Base % worked out
+ *  now, read-only, the same way the detail sheet does, instead of the
+ *  snapshot from their last visit. At most HELP_MAX_AGENTS are live. Keyed
+ *  by card key so agent numbers stay in this file. */
+export async function myAgentsLive(supabase: SupabaseDB, content: GameContent, cardKeys: string[], pctKeys: Set<string>) {
+  const out = new Map<string, { pct?: number; social?: unknown }>()
+  if (!cardKeys.length) return out
+  const { data: players } = await supabase.from('rc_players').select('agent_no, card_key').in('card_key', cardKeys)
+  const noOf = new Map<string, string>((players || []).map((r: any) => [r.card_key, r.agent_no]))
+  const pctNos = [...pctKeys].map((k) => noOf.get(k)).filter(Boolean) as string[]
+  const [names, { data: pds }] = await Promise.all([
+    identityMap(supabase, [...noOf.values()], { content }).catch(() => new Map()),
+    pctNos.length
+      ? supabase.from('rc_player_districts').select('*').in('agent_no', pctNos).eq('district_id', HOME_BASE).eq('status', 'active')
+      : Promise.resolve({ data: [] as any[] }),
+  ])
+  const pdOf = new Map((pds || []).map((pd: any) => [pd.agent_no, pd]))
+  await Promise.all([...noOf].map(async ([key, no]) => {
+    const row: { pct?: number; social?: unknown } = {}
+    const social = names.get(no)?.social
+    if (social) row.social = social
+    const pd = pctKeys.has(key) ? pdOf.get(no) : null
+    if (pd) {
+      try {
+        const { progress, reconnect } = await readOnlyProgress(supabase, content, no, pd)
+        const pct = buildLapseSummary(progress, reconnect, reconnectInfo(content, pd)).percent
+        if (Number.isFinite(pct)) row.pct = pct
+      } catch (e) { console.error('myAgentsLive progress failed:', e instanceof Error ? e.message : e) }
+    }
+    out.set(key, row)
+  }))
+  return out
 }
 
 // ── Helping Zone red dot (state poll, active Guides only) ──────────────
