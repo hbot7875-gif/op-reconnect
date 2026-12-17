@@ -8,6 +8,7 @@
  *  the ARIRANG tour"), and what to do with them. */
 export function sharedTracksPitch(st) {
   const noun = st?.noun || 'songs'
+  if (st?.copy?.intro) return st.copy.intro
   const what = `the ${st.total} ${noun}${st.clue ? ` ${st.clue}` : ''}`
   return st.hidden
     ? `Find out ${what} and stream each one ${st.target} times as a team. A song's name appears here the first time one of you streams it.`
@@ -154,8 +155,15 @@ export function reconnectPlayerNext(input = {}) {
   }
   if (input.variant === 'connect' && sharedTracks && sharedTracks.cleared < sharedTracks.total) {
     const rows = sharedTracks.tracks || []
-    const hiddenLeft = sharedTracks.hidden ? rows.filter((t) => !t.quiz && !t.revealed).length : 0
+    const hiddenLeft = sharedTracks.hidden ? rows.filter((t) => !t.quiz && !t.guess && !t.revealed).length : 0
     const quizLeft = rows.filter((t) => t.quiz && !t.done).length
+    const cluesLeft = rows.filter((t) => t.guess && !t.revealed).length
+    if (cluesLeft > 0) {
+      return {
+        title: `Solve ${cluesLeft} more clue${cluesLeft === 1 ? '' : 's'}`,
+        body: `Guess a song from its emoji clue to reveal it for your team. Your plays count together, up to ${sharedTracks.target} each.`,
+      }
+    }
     const left = Math.max(0, rows.filter((t) => !t.quiz).reduce((s, t) => s + (sharedTracks.target - (Number(t.progress) || 0)), 0))
     if (hiddenLeft > 0) {
       return {

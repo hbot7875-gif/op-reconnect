@@ -47,7 +47,7 @@ import { normKeyFull, normalizeKey, goalKeyPlays, ARTIST_KEY_SEP, bucketArtist }
 import { safeText, messageProblem, selectionProblem, publicQuest } from './quest-share-rules.js'
 import {
   sharedTracksConfig, pooledTrackPlays, memberSharedPlays, sharedTracksView, sharedTracksDone, publicSharedTracks,
-  solvedSet, quizAnswerMatches,
+  solvedSet, quizAnswerMatches, sharedTracksKeys, isAnswerable,
 } from './reconnect-shared-tracks.js'
 import { eraCardsConfig, memberEraCards, eraCardsTeamProgress } from './reconnect-era-cards.ts'
 import { logEngagementEvent } from './engagement.ts'
@@ -402,13 +402,15 @@ async function sharedTracksPlays(
 ): Promise<{ plays: number[]; byMember: Map<string, Map<string, number>> }> {
   const totals: Map<string, number>[] = []
   const byMember = new Map<string, Map<string, number>>()
+  // Artist-qualified keys (White Christmas = V's version) are totalled too.
+  const keys = sharedTracksKeys(st)
   for (const p of participants) {
     if (p.status === 'joined' && p.joined_at) {
-      const t = await contributionTotals(supabase, p.agent_no, p.joined_at, strict)
+      const t = await contributionTotals(supabase, p.agent_no, p.joined_at, strict, null, keys)
       totals.push(t)
       byMember.set(p.agent_no, t)
     } else if (p.status === 'left' && p.joined_at && p.left_at) {
-      totals.push(await contributionTotals(supabase, p.agent_no, p.joined_at, strict, p.left_at))
+      totals.push(await contributionTotals(supabase, p.agent_no, p.joined_at, strict, p.left_at, keys))
     }
   }
   return { plays: pooledTrackPlays(st.tracks, totals, solvedSet(solvedTracks), st.target), byMember }
@@ -442,7 +444,7 @@ export async function questExitContributionEvidence(
       evidence[p.agent_no] = Math.min(memberEraCards(rows || [], p.joined_at).length, eraCardsConfig(config)!.perMember)
     } else if (sharedTracksConfig(config)) {
       const st = sharedTracksConfig(config)!
-      const totals = await contributionTotals(supabase, p.agent_no, p.joined_at, true)
+      const totals = await contributionTotals(supabase, p.agent_no, p.joined_at, true, null, sharedTracksKeys(st))
       evidence[p.agent_no] = memberSharedPlays(st.tracks, totals, st.target)
     } else if (config?.checklist?.tracks?.length) {
       evidence[p.agent_no] = (await checklistProgressSince(
@@ -1090,7 +1092,7 @@ export async function refreshMission(
         p.streamed_at = new Date().toISOString()
       }
     }
-    multiDone = sharedTracksDone(multi, plays)
+    multiDone = sharedTracksDone(multi, plays, solvedSet(solvedTracks))
     mission._sharedTracksPlays = plays
     mission.sharedTracksProgress = sharedTracksView(multi, plays, { complete: mission.status === 'complete', solvedTracks })
   }
@@ -2546,7 +2548,7 @@ export async function answerReconnectSharedTrack(supabase: SupabaseDB, params: a
   if (pd?.status !== 'active') return { success: false, error: 'not_eligible' }
   const reconnect = myReconnectGoal(pd)
   const st = reconnect?.variant === 'connect' ? sharedTracksConfig(reconnect.config) : null
-  if (!st || !Number.isInteger(n) || !st.tracks[n - 1]?.quiz) return { success: false, error: 'not_available' }
+  if (!st || !Number.isInteger(n) || !isAnswerable(st, n)) return { success: false, error: 'not_available' }
 
   if (await findMyCompletedMission(supabase, agentNo, districtId, reconnect!.id)) return { success: false, error: 'already_completed' }
   let mission = await findMyMission(supabase, agentNo, districtId, { goalId: reconnect!.id })

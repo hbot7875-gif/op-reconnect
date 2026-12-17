@@ -1056,7 +1056,7 @@ function refreshMountedMissionDeadline(box, mission) {
   if (deadline.innerHTML !== html) deadline.innerHTML = html
 }
 
-function paintMissionPanel(box, d, res) {
+export function paintMissionPanel(box, d, res) {
   const nextSignature = reconnectQuestSignature(res)
   if (box.dataset.questSignature === nextSignature) {
     refreshMountedMissionChat(box, res.mission)
@@ -1210,7 +1210,9 @@ function paintMissionPanel(box, d, res) {
     box.appendChild(reconnectNextBlock('Open this quest to find teammates'))
     const moreBody = el('div', 'reconnect-details-body')
     const how = el('details', 'reconnect-how')
-    how.innerHTML = `<summary>How this mission works</summary><p>${res.variant === 'invite'
+    how.innerHTML = ms?.copy && res.variant !== 'invite'
+      ? `<summary>How this mission works</summary>${questCopyHtml(ms.copy)}`
+      : `<summary>How this mission works</summary><p>${res.variant === 'invite'
       ? 'Invite active agents here. Their acceptance completes the team step—no extra streaming is needed.'
       : st
         ? `After everyone accepts, stream ${esc(st.label)}. Every team member's plays add up until the shared total reaches ${st.target}.`
@@ -1360,7 +1362,9 @@ function paintMissionPanel(box, d, res) {
       : `Build a team of ${m.requiredAgents}. Once everyone accepts, all your ${esc(st.label)} streams add up. Reach ${st.target} together to complete the quest.`))
   } else if (res.variant === 'connect' && m.sharedTracks) {
     const ms = m.sharedTracks
-    scoreline.appendChild(el('div', 'reconnect-score', ms.hidden
+    scoreline.appendChild(el('div', 'reconnect-score', ms.clues
+      ? `<b>${ms.solved}<i>/ ${ms.clues}</i></b><span>clues solved</span>`
+      : ms.hidden
       ? `<b>${ms.found}<i>/ ${ms.total}</i></b><span>songs found</span>`
       : `<b>${ms.cleared}<i>/ ${ms.total}</i></b><span>songs complete</span>`))
     const msPct = Math.min(100, Math.round((ms.progress / Math.max(1, ms.goal)) * 100))
@@ -1378,7 +1382,11 @@ function paintMissionPanel(box, d, res) {
         return r
       },
     } : {}))
-    progressHost.appendChild(el('p', 'muted reconnect-together-note', ms.hidden
+    if (ms.copy) {
+      const how = el('details', 'reconnect-how')
+      how.innerHTML = `<summary>How to complete this quest</summary>${questCopyHtml(ms.copy)}`
+      progressHost.appendChild(how)
+    } else progressHost.appendChild(el('p', 'muted reconnect-together-note', ms.hidden
       ? `Every teammate's plays add up per song, up to ${ms.target} each. A ??? song shows its name the first time any of you streams it.`
       : `Every teammate's plays add up per song, up to ${ms.target} each.`))
   } else if (res.variant === 'connect' && m.eraCards) {
@@ -1818,6 +1826,49 @@ function labeledBar(label, countText, pct, done) {
   return wrap
 }
 
+/** A quest's own words (sharedTracks.copy): its steps, numbered, then the
+ *  team note and the closing line — shown as written. */
+function questCopyHtml(copy) {
+  const steps = (copy.steps || []).length
+    ? `<p class="reconnect-how-lead">How to complete this quest:</p><ol class="reconnect-how-steps">${copy.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>`
+    : ''
+  return `${steps}${copy.note ? `<p>${esc(copy.note)}</p>` : ''}${copy.outro ? `<p>${esc(copy.outro)}</p>` : ''}`
+}
+
+/** One emoji-clue song (a clue track, reconnect-shared-tracks.js): the clue
+ *  until a teammate guesses it, then its name and the team's plays. Plays on
+ *  an unguessed clue are counted on the server but never sent. The guess box
+ *  and the artist hint fold away so ten clues stay a short list. */
+function clueSetlistRow(t, st, canGuess) {
+  const num = `<span>${String(t.n).padStart(2, '0')}</span>`
+  const emoji = `<span class="reconnect-clue-emoji">${esc(t.emoji)}</span>`
+  if (t.label) {
+    const progress = Math.min(Number(t.progress) || 0, st.target)
+    return `<li class="reconnect-setlist-row is-clue is-solved${t.done ? ' is-done' : ''}">
+      ${num}<b>${emoji}${esc(t.label)}</b>
+      <small>${t.done ? '✓ ' : ''}${progress}<span aria-hidden="true">/</span><span class="reconnect-sr"> of </span>${st.target}</small>
+      <i aria-hidden="true"><i style="width:${Math.round((progress / Math.max(1, st.target)) * 100)}%"></i></i>
+      <p class="reconnect-setlist-hint">${t.solvedBy ? `Guessed by ${esc(t.solvedBy)}` : 'Revealed'}</p>
+    </li>`
+  }
+  const hint = t.hint
+    ? `<details class="reconnect-clue-hint"><summary>Need a hint?</summary><p>${esc(t.hint)}</p></details>`
+    : ''
+  const guess = canGuess ? `
+      <details class="reconnect-clue-open">
+        <summary>Guess</summary>
+        <form class="reconnect-setlist-guess" data-track="${t.n}">
+          <input class="ob-input" name="answer" maxlength="120" autocomplete="off" placeholder="Song title" aria-label="Your guess for clue ${t.n}">
+          <button class="btn btn-primary" type="submit">Guess</button>
+        </form>
+        ${hint}
+      </details>` : hint
+  return `<li class="reconnect-setlist-row is-clue is-hidden">
+      ${num}<b>${emoji}<span class="reconnect-sr">Hidden song, emoji clue</span></b><small>Clue</small>
+      ${guess}
+    </li>`
+}
+
 /** A pooled multi-track quest's songs (mission.sharedTracks, or the
  *  pre-mission config.sharedTracks), grouped by day. The server leaves a
  *  hidden song's name out until the team streams it, so "???" here is all
@@ -1833,6 +1884,7 @@ export function sharedSetlist(st, { onGuess = null } = {}) {
       group = t.group
       html += `<li class="reconnect-setlist-day" aria-hidden="true">${esc(group)}</li>`
     }
+    if (t.guess) { html += clueSetlistRow(t, st, !!onGuess); continue }
     const progress = Number(t.progress) || 0
     const name = t.label ? esc(t.label) : '<span aria-hidden="true">???</span><span class="reconnect-sr">Not found yet</span>'
     const count = t.quiz

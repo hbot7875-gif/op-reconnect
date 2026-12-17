@@ -69,7 +69,7 @@ test('the server never sends the raw frozen config to a player', () => {
   assert.doesNotMatch(src, /config: reconnect\.config,/, 'the waiver path used to send it verbatim')
   assert.equal((src.match(/sharedTracks: publicSharedTracks\(/g) || []).length, 3, 'panel, waiver and recruit views')
   assert.match(src, /sharedTracks: m\.sharedTracksProgress \|\| null/)
-  assert.match(read('./candy-star.ts'), /sharedTracks: publicSharedTracks\(cfg\)/)
+  assert.match(read('./candy-reconnect-guide.js'), /sharedTracks: publicSharedTracks\(cfg\)/)
   assert.match(read('./districts.ts'), /sharedTracks: cfg\.sharedTracks \|\| null/, 'frozen at district start')
 })
 
