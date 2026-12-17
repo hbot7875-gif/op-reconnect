@@ -158,3 +158,38 @@ test('short times', () => {
   assert.equal(shortAgo('2026-12-16T09:00:00Z', now), '3h')
   assert.equal(shortAgo('2026-12-14T12:00:00Z', now), '2d')
 })
+
+test('one plain sentence per kind, the same every time', async () => {
+  const { newsLine } = await import('./city-news-lines.js')
+  const nm = (p, start) => (p?.name ? `<b>${p.name}</b>` : start ? 'An agent' : 'an agent')
+  const e = (s) => String(s)
+  const A = { name: 'Mochi' }, B = { name: 'Lunar' }
+  const L = (item) => newsLine({ id: String(Math.random()), at: '', actor: A, ...item }, nm, e)
+  assert.equal(L({ kind: 'team', team: [A, B], quest: 'Bell Tower' }), '<b>Mochi</b> and <b>Lunar</b> completed Bell Tower.')
+  assert.equal(L({ kind: 'backup', owner: B }), '<b>Mochi</b> helped <b>Lunar</b> complete a goal using a Backup Pass.')
+  assert.equal(L({ kind: 'level', level: 12 }), '<b>Mochi</b> reached Level 12.')
+  assert.equal(L({ kind: 'sweep' }), '<b>Mochi</b> completed this week’s Signal Sweep.')
+  assert.equal(L({ kind: 'streak', days: 50 }), '<b>Mochi</b> reached a 50-day streak.')
+  assert.equal(L({ kind: 'item', rarity: 'rare' }), '<b>Mochi</b> found a rare item.')
+  assert.equal(L({ kind: 'item', rarity: 'epic' }), '<b>Mochi</b> found an epic item.')
+  assert.equal(L({ kind: 'homebase' }), '<b>Mochi</b> restored Home Base.')
+  assert.equal(L({ kind: 'homebase', guides: [B], guideCount: 1 }), '<b>Mochi</b> restored Home Base with help from <b>Lunar</b>.')
+  assert.equal(L({ kind: 'district', milestone: 10 }), '<b>Mochi</b> restored 10 districts.')
+  assert.equal(L({ kind: 'ward', ward: 'Mono Ward' }), '<b>Mochi</b> restored Mono Ward.')
+  assert.equal(L({ kind: 'ward', ward: 'Mono Ward', nextWard: 'Moonlit Ward' }), '<b>Mochi</b> restored Mono Ward and unlocked Moonlit Ward.')
+  assert.equal(L({ kind: 'tag', tag: 'connector', stars: 3 }), '<b>Mochi</b> earned 3&#9733; as an HT ARMY Connector.')
+  assert.equal(L({ kind: 'tag', tag: 'guide', stars: 1 }), '<b>Mochi</b> earned 1&#9733; as an HT Guide.')
+  assert.equal(L({ kind: 'war', wins: 10 }), '<b>Mochi</b> earned the Champion Pro badge.')
+  assert.equal(L({ kind: 'redzone', actor: { name: null }, agents: 98 }), '98 ARMYs saved the city from the Red Zone!')
+  // Same event, same words: no id-based variations left.
+  const a = newsLine({ id: '1', kind: 'level', actor: A, level: 3 }, nm, e)
+  for (const id of ['2', '3', 'abc', '99']) assert.equal(newsLine({ id, kind: 'level', actor: A, level: 3 }, nm, e), a)
+})
+
+test('Red Zone news counts ARMYs with 7+ streams, once, at the clear', () => {
+  const src = readFileSync(new URL('../supabase/functions/op-reconnect/lib/bomb.ts', import.meta.url), 'utf8')
+  const at = src.indexOf("'redzone_cleared'")
+  const before = src.slice(src.lastIndexOf("status: 'defused'", at), at)
+  assert.match(before, /counted\.perAgent\.values\(\)\]\.filter\(\(n\) => n >= RED_ZONE_MIN_STREAMS\)/)
+  assert.match(src, /const RED_ZONE_MIN_STREAMS = 7\b/)
+})

@@ -636,8 +636,11 @@ async function refreshDefuse(
     await postSystemMessage(supabase, ev.id, '✦ SIGNAL RESTORED', 'resolved:success')
     // City News: a city-wide moment, so it belongs to no agent (CITY_AGENT
     // keeps it out of every Diary, roster and cleanup). Once per event.
+    // `agents`: distinct ARMYs with at least 7 valid streams on this event,
+    // from this same final count (never recounted on a City News read).
+    const savers = [...counted.perAgent.values()].filter((n) => n >= RED_ZONE_MIN_STREAMS).length
     await logFeedEvent(supabase, CITY_AGENT, 'redzone_cleared',
-      { agents: Number(qualifiedAgents) || 0, title: ev.title || null }, `redzone:${ev.id}`).catch(() => {})
+      { agents: savers, title: ev.title || null }, `redzone:${ev.id}`).catch(() => {})
     return { stillActive: false, progress, qualifiedAgents }
   }
   if (exact.expired) {
