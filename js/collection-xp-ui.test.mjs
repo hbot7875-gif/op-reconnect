@@ -57,7 +57,7 @@ test('the XP table players read matches what the server pays', async () => {
   assert.equal(xp['Mugs, cushions, rugs & other decor'], collectibleWeeklyXp({ kind: 'rug' }))
   assert.equal(COLLECTION_WEEKLY_CAP, 50)
   const manual = (await import('node:fs')).readFileSync(new URL('./agent-manual.js', import.meta.url), 'utf8')
-  assert.match(manual, /detailSection\('Weekly Collection XP'\)/)
+  assert.match(manual, /title: 'Pack and Collectibles'/)
   assert.match(manual, /Sunday at 8:30 PM IST/)
   assert.match(manual, /Rarity doesn’t change weekly XP/)
 })

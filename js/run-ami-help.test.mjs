@@ -100,7 +100,7 @@ test('players are told how to collect covers wherever they meet them', () => {
   // The manual covers it too.
   const manual = read('./agent-manual.js')
   assert.match(manual, /earns \+10 XP and one new BTS album cover/)
-  assert.match(manual, /detailSection\('Run ARMY and the Album'\)/)
+  assert.match(manual, /title: 'Run ARMY and the Album'/)
 })
 
 test('the launch pop-up shows once per agent, waits for other sheets, and opens Run ARMY', () => {

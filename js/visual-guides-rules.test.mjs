@@ -42,5 +42,5 @@ test('invite code: from the link, stamped, captioned', () => {
 
 test('the beginner answers state the real rules', () => {
   const text = BEGINNER_QA.map((x) => x.a).join(' ')
-  for (const rule of ['7 days', '20 album goal streams', '+2 hours', '+10 hours', '14 days straight']) assert.ok(text.includes(rule), rule)
+  for (const rule of ['7 days', '20 album goal streams', '+2 hours', '+10 hours', '14 days dark', 'every 14 days', 'Auto Feed doesn’t count']) assert.ok(text.includes(rule), rule)
 })

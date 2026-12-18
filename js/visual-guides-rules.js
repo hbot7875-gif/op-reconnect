@@ -17,18 +17,40 @@ export const GUIDE_FORMATS = {
 }
 
 export const GUIDES = [
-  { id: 'play', title: 'How to play ReConnect', sub: 'Home Base, your missions and the 7-day deadline',
+  { id: 'play', short: 'How to Play ReConnect', title: 'How to play ReConnect', sub: 'Home Base, your missions and the 7-day deadline',
     slides: ['play-0', 'play-1', 'play-2', 'play-3', 'play-4', 'play-5', 'play-6', 'play-7', 'play-8'] },
-  { id: 'partner', title: 'Find a ReConnect partner', sub: 'Invite an ARMY or share your team invite link',
+  { id: 'partner', short: 'Find a Partner', title: 'Find a ReConnect partner', sub: 'Invite an ARMY or share your team invite link',
     slides: ['partner-0', 'play-5'] },
-  { id: 'bomb', title: 'What about the ARMY Bomb?', sub: 'Charge Cells, Era Cards and what happens if it stays dark',
+  { id: 'bomb', short: 'ARMY Bomb', title: 'What about the ARMY Bomb?', sub: 'Charge Cells, Era Cards and what happens if it stays dark',
     slides: ['bomb-0', 'bomb-1', 'bomb-2', 'bomb-3', 'bomb-4', 'bomb-5'] },
   // Checked against lib/backup-pass.ts + rc_backup_* (live rc_config
   // backup_pass, 2026-12-17): one Track or Album goal, target ×1.2 rounded up
   // once a helper joins, first agent to tap Help, 5 days, a pass that nobody
   // streamed for comes back, helping needs no pass.
-  { id: 'backup', title: 'How to use a Backup Pass', sub: 'Get help with one Track or Album goal, or help another ARMY',
+  { id: 'backup', short: 'Backup Pass', title: 'How to use a Backup Pass', sub: 'Get help with one Track or Album goal, or help another ARMY',
     slides: ['backup-0', 'backup-1', 'backup-2', 'backup-3', 'backup-4', 'backup-5', 'backup-6', 'backup-7', 'backup-8'] },
+  // How to Play guides (2026-12-18). Checked against side-missions.ts,
+  // rc_config sweep_deduction, leveling.ts, leave.ts and the Helping Zone /
+  // HT Guide code. The slides say "your mode" instead of the per-mode numbers
+  // so a config change doesn't make them wrong.
+  { id: 'sweep', short: 'Signal Sweep', title: 'Signal Sweep', sub: 'Four songs a day for XP and album covers',
+    slides: ['sweep-0', 'sweep-1', 'sweep-2', 'sweep-3', 'sweep-4'] },
+  { id: 'xp', short: 'XP and Levels', title: 'XP and Levels', sub: 'How you earn XP and what each Level gives',
+    slides: ['xp-0', 'xp-1', 'xp-2', 'xp-3'] },
+  { id: 'helping', short: 'Helping Zone & HT Guides', title: 'Helping Zone & HT Guides', sub: 'Get help with Home Base, or help a new ARMY',
+    slides: ['helping-0', 'helping-1', 'helping-2', 'helping-3', 'helping-4', 'helping-5'] },
+  { id: 'leave', short: 'Taking a Leave', title: 'Taking a leave', sub: 'Pause for exams or travel without losing progress',
+    slides: ['leave-0', 'leave-1', 'leave-2', 'leave-3'] },
+]
+
+/** How to Play, in four shelves. `guide` opens a picture guide in the shared
+ *  viewer; `topic` is a short rule card (js/agent-manual.js) for things that
+ *  have no picture guide, so nothing is explained twice. */
+export const LIBRARY = [
+  { id: 'start', title: 'Start here', items: [{ guide: 'play' }, { guide: 'bomb' }, { guide: 'partner' }, { guide: 'backup' }] },
+  { id: 'daily', title: 'Daily activities', items: [{ guide: 'sweep' }, { guide: 'xp' }, { topic: 'streaks' }, { topic: 'runarmy' }] },
+  { id: 'explore', title: 'Explore HT', items: [{ guide: 'helping' }, { topic: 'pack' }, { topic: 'tags' }, { topic: 'friends' }, { topic: 'woc' }] },
+  { id: 'rules', title: 'Important rules', items: [{ topic: 'deadlines' }, { topic: 'safety' }, { topic: 'skip' }, { guide: 'leave' }] },
 ]
 
 /** One-image explainers for the Promotion Kit: the two summary flowcharts,
@@ -42,7 +64,8 @@ export const PROMO_SLIDES = [
 /** Short, copyable answers for the questions new agents ask most. Checked
  *  against the game: 7-day district attempt (handlers.ts), 20 album-goal
  *  streams per Charge Cell (charge-economy.ts), +2h per Cell and +10h per
- *  Era Card, 7 days dark → active district reset, 14 days → account deleted
+ *  Era Card, 7 days dark → active district reset, 14 dark → restored districts reset
+ *  (agent-charge.ts); separately 14 days without a personal Feed → file deleted
  *  (agent-charge.ts, rc_delete_inactive_agents_scheduled). `id` is what a
  *  Guide's chat message stores (qa-<id>): never rename one. */
 export const BEGINNER_QA = [
@@ -53,7 +76,7 @@ export const BEGINNER_QA = [
   { id: 'partner', q: 'How do I find a ReConnect partner?', a: 'In your ReConnect quest, tap Invite teammates or the open spot. Invite an ARMY from the list, or share the quest team invite link with a friend.' },
   { id: 'cells', q: 'How do I get Charge Cells?', a: 'Stream the albums in your Album goals, in whatever district you are in. Every 20 album goal streams gives you 1 Charge Cell.' },
   { id: 'charge', q: 'How do I charge the ARMY Bomb?', a: 'Tap the ARMY Bomb on the City map. Feed it a Charge Cell (+2 hours) or use a lit Era Card (+10 hours). You light an Era Card by streaming every track of that era in a week.' },
-  { id: 'dark', q: 'What if my ARMY Bomb stays dark?', a: '7 days straight: your active district gets reset. 14 days straight: your account gets deleted. So keep it charged!' },
+  { id: 'dark', q: 'What if my ARMY Bomb stays dark?', a: '7 days dark: your active district resets. 14 days dark: your restored districts reset (your XP stays). Separately, tap Feed the Bomb yourself at least once every 14 days, or your agent file is deleted. Auto Feed doesn’t count.' },
 ]
 
 /** Where the agents who need help are, for Guides. */
