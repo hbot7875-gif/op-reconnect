@@ -34,19 +34,33 @@ test('title is Orbitron Settings; no tracked mono eyebrow; no ReConnect on this 
 })
 
 test('groups appear in the agreed order', () => {
-  const order = [...paint.matchAll(/section\('([^']+)'/g)].map((m) => m[1])
-  assert.deepEqual(order, ['Connections', 'Agent', 'Security', 'Game', 'Privacy', 'Help & legal', 'Community', 'HT Access', 'Badge Vault', 'Test Play'])
+  const order = [...paint.matchAll(/section\('([^']*)'/g)].map((m) => m[1])
+  assert.deepEqual(order, ['Connections', '', 'Agent Profile', 'Game', 'Privacy', 'Security', 'Community', 'Help & Support', 'About & legal',
+    'HT Access', 'Badge Vault', 'Test Play', '', 'Account Deletion'])
+  // How to Play is the one untitled, highlighted section, straight after Connections.
+  assert.match(paint, /section\('', \[\n\s*\{\n\s*icon: 'bookOpen', name: 'How to Play'[\s\S]*?\], \{ feature: true \}\)/)
+  // Retirement Protocol sits alone in Account Deletion, with Sign out its own
+  // row just above it; Moon Station is the bottom-bar Moon tab, not a row.
+  assert.match(paint, /section\('', \[\n\s*\{\n\s*icon: 'logOut', name: 'Sign out'[\s\S]*?\], \{ signout: true \}\)\)\n[\s\S]*?section\('Account Deletion'/)
+  assert.doesNotMatch(code, /Moon Station|openMoonStation/)
+  assert.match(read('js/ui-hud.js'), /key: 'moonstation', icon: 'moon', label: 'Moon', go: goMoon/)
+  assert.match(paint, /section\('Account Deletion', \[\n\s*\{\n\s*icon: 'userX', name: 'Retirement Protocol'[\s\S]*?\], \{ danger: true \}\)/)
+  const security = paint.slice(paint.indexOf("section('Security'"), paint.indexOf("section('Community'"))
+  assert.doesNotMatch(security, /Sign out|Retirement/)
 })
 
 test('every action, link and gate is unchanged', () => {
-  for (const call of ['openStreamSource(account, refresh)', 'openPin(account, refresh)', 'openSignalLog()', 'navigator.clipboard.writeText(account.agentNo)',
-    'showOverlay(codenameSheet(state, refresh))', 'showOverlay(emailSheet(account, refresh))', 'showOverlay(passwordSheet())', 'openMoonStation()',
+  for (const call of ['openStreamSource(account, refresh, refresh)', 'openSignalLog()', 'navigator.clipboard.writeText(account.agentNo)',
+    'showOverlay(codenameSheet(state, refresh))', 'showOverlay(emailSheet(account, refresh))', 'showOverlay(passwordSheet())',
     'showOverlay(signOutSheet())', 'showOverlay(retireSheet())', 'openModeSheet(getState() || state)', 'showOverlay(leaveSheet(getState() || state))',
-    'showOverlay(presenceSheet(account, refresh))', 'showOverlay(agentManualSheet())', "window.location.href = 'admin.html'",
+    'showOverlay(presenceSheet(account, refresh))', 'showOverlay(agentManualSheet())', 'showOverlay(xHandleSheet(account, refresh))',
+    'showOverlay(friendRemindersSheet(account, refresh))', 'm.openSavedInvites()', 'm.openBlockedAgents()', 'm.openGuide()', 'm.openAmbassador()', 'openHelp()', "window.location.href = 'admin.html'",
     "window.location.href = 'badge-admin.html'", "window.location.href = 'playlist-maker.html'", 'href: COMMUNITY_LINKS.updates', 'href: COMMUNITY_LINKS.discussion']) {
     assert.ok(paint.includes(call), `missing ${call}`)
   }
-  for (const href of ['privacy.html', 'terms.html', 'about.html', 'credits.html', 'contact.html']) assert.ok(paint.includes(`href: '${href}'`), href)
+  for (const href of ['privacy.html', 'terms.html', 'about.html', 'contact.html']) assert.ok(paint.includes(`href: '${href}'`), href)
+  // The Scrobbler PIN sheet is reached from inside Stream source now.
+  assert.match(read('js/settings-streams.js'), /manage\.onclick = \(\) => showOverlay\(pinSheet\(account, onPin\)\)/)
   assert.match(paint, /if \(\(account\.agentNo \|\| ''\)\.toUpperCase\(\) === 'AGENT000'\) \{/)
   assert.match(paint, /\} else if \(state\?\.player\?\.isBadgeVaultEditor\) \{/)
   assert.match(paint, /if \(uplinkBroken\(account\)\) \{/)
@@ -78,8 +92,7 @@ test('tones: crimson only for the broken uplink and Retirement Protocol; HT Acce
   assert.doesNotMatch(block, /gradient\(|box-shadow/)
 })
 
-test('values read as values: Ready gold, connected source purple, Join an inline action', () => {
-  assert.match(paint, /value: account\.hasPin \? 'Ready' : 'Not set',\n\s*chip: account\.hasPin \? 'ready' : 'neutral'/)
+test('values read as values: connected source purple, Join an inline action', () => {
   assert.match(block, /\.sr-chip\.is-ready \{ background: var\(--v-tint-gold\); color: var\(--v-gold\); \}/)
   assert.match(block, /\.sr-chip\.is-ok \{ background: var\(--v-tint-violet\)/)
   assert.match(paint, /name: 'Main GC', value: 'Join', join: true/)

@@ -170,8 +170,7 @@ test('no consent record, age gate or new personal data', () => {
 for (const [name, href] of [
   ['Privacy Policy', 'privacy.html'],
   ['Terms of Service', 'terms.html'],
-  ['About', 'about.html'],
-  ['Credits', 'credits.html'],
+  ['About HT', 'about.html'],
   ['Contact', 'contact.html'],
 ]) {
   test(`Settings links to ${name}`, () => {
@@ -181,6 +180,11 @@ for (const [name, href] of [
     assert.doesNotThrow(() => read(href), `${href} does not exist`)
   })
 }
+
+test('Credits stays one tap away: About HT links to it', () => {
+  assert.match(read('about.html'), /href="credits\.html"/)
+  assert.doesNotThrow(() => read('credits.html'))
+})
 
 test('the corrected retirement wording is unchanged', () => {
   assert.match(settings, /Three things do not go\./)

@@ -9301,6 +9301,22 @@ select.rc-multi-native {
 .set-screen .set-section.is-quiet .sr-icon { background: transparent; color: var(--v-ink-2); }
 .set-screen .set-section.is-quiet .sr-name { font-size: 14px; font-weight: 500; }
 
+/* Rows without a helper line: one compact height everywhere */
+.set-screen .set-row.is-compact { min-height: 50px; padding-block: 8px; }
+.set-screen .set-section.is-quiet .set-row.is-compact { min-height: 46px; padding-block: 7px; }
+
+/* How to Play: one row of its own with a soft violet edge */
+.set-screen .set-section.is-feature .set-list { background: var(--v-tint-violet); border-color: rgba(167,139,250,.42); }
+.set-screen .set-section.is-feature .sr-icon { background: rgba(167,139,250,.18); }
+.set-screen .set-section.is-feature .sr-name { color: var(--v-ink-1); }
+.set-screen .set-section.is-feature .sr-go { color: var(--v-violet-hi); }
+
+/* Account Deletion: last, alone, with a thin crimson edge */
+.set-screen .set-section.is-signout { margin-top: 26px; }
+.set-screen .set-section.is-danger-zone { margin-top: 14px; }
+.set-screen .set-section.is-danger-zone .sh-title { color: var(--v-red-hi); }
+.set-screen .set-section.is-danger-zone .set-list { border-color: rgba(240,67,90,.32); }
+
 /* HT Access: restricted, set apart by surface rather than colour */
 .set-screen .set-section.is-admin .set-list { background: rgba(255,255,255,.015); border: 1px dashed rgba(255,255,255,.18); }
 .set-screen .set-section.is-admin .sr-icon { background: transparent; border: 1px solid var(--v-line-1); color: var(--v-ink-2); }
@@ -9326,7 +9342,8 @@ select.rc-multi-native {
 .set-screen .set-foot { padding: 4px 0 10px; font-family: var(--body); font-size: 12px; letter-spacing: 0; text-transform: none; color: var(--v-ink-3); }
 
 @media (max-width: 359px) {
-  .set-screen .set-row { gap: 10px; padding-inline: 10px; }
+  .set-screen .set-row, .set-screen .set-section .set-row:first-of-type, .set-screen .set-section .set-row:last-of-type,
+  .set-screen .set-section .set-row:only-of-type { gap: 10px; padding-inline: 10px; }
   .set-screen .set-row + .set-row::before { left: 52px; }
   .set-screen .set-row { grid-template-columns: 32px minmax(0,1fr) fit-content(38%); }
   .set-screen .sr-name { font-size: 14px; }
@@ -10650,3 +10667,7 @@ button.hb-mini { padding: 0; border: 0; background: none; color: inherit; cursor
 .am-rows .am-details > summary span { font: 600 13.5px/1.35 var(--body); letter-spacing: 0; color: var(--text); }
 .am-help-link { display: block; width: 100%; margin: 16px 0 6px; padding: 14px 0; border: 0; border-top: 1px solid var(--border); background: none; color: var(--muted); font: 500 13px var(--body); text-align: left; cursor: pointer; }
 .am-help-link b { color: var(--purple-lt); }
+
+/* Stream source → Manage PIN: the full PIN sheet, one quiet link */
+.pin-manage { display: block; width: 100%; margin-top: 8px; padding: 8px 0; border: 0; background: none;
+  color: var(--purple-lt); font: 600 12.5px var(--body); text-align: center; cursor: pointer; }

@@ -192,6 +192,12 @@ function pinSetup(account, { onUse, onSave, onPin }) {
     if (res.created) onPin?.()
   }
   wrap.appendChild(btn)
+  // The full PIN sheet (a new PIN, setup help, phone tips) lives here now,
+  // not as its own Settings row.
+  const manage = el('button', 'pin-manage', 'Manage PIN: new PIN and setup help')
+  manage.type = 'button'
+  manage.onclick = () => showOverlay(pinSheet(account, onPin))
+  wrap.appendChild(manage)
   return wrap
 }
 
@@ -228,7 +234,7 @@ function pinSteps(pin) {
   pick(/Android/i.test(navigator.userAgent) ? 0 : 1)
   return [
     copyRow('Your PIN', pin),
-    el('p', 'pin-hint', 'Keep it private. You can see it again any time in Settings.'),
+    el('p', 'pin-hint', 'Keep it private. You can see it again any time in Settings → Stream source.'),
     el('p', 'pin-q', 'Which app do you use?'),
     tabs, list,
   ]

@@ -1,12 +1,15 @@
 // Settings — the tab every game has and this one didn't.
 //
 // Groups, ordered by how badly a player needs them:
-//   Connections   where streams come from. Broken here means the whole game
-//                 is broken, so it sits at the top and warns when misconfigured.
-//   Agent         number, handle, codename, recovery email.
-//   Security      password, Moon Station, sign out, retirement.
-//   Game          streaming mode, leave.
-//   then Privacy, Help & legal, Community, and HT Access for those who have it.
+//   Connections   where streams come from (the Scrobbler PIN is inside Stream
+//                 source). Broken here means the whole game is broken, so it
+//                 sits at the top and warns when misconfigured.
+//   How to Play   one highlighted row of its own.
+//   Agent Profile number, handle, codename, X and the shown username.
+//   Game          streaming mode, leave, saved invites.
+//   then Privacy, Security (email, password), Community, Help & Support,
+//   About & legal, HT Access for those who have it, Sign out on its own,
+//   and Account Deletion (Retirement Protocol) last.
 // Every row is the same recipe (see section()); ReConnect is not shown here.
 //
 // Rows open sheets rather than expanding inline: the overlay pattern is
@@ -16,7 +19,7 @@
 import { call } from './api.js'
 import { el, esc, toast, showOverlay, hideOverlay, getState, setState } from './state.js'
 import { getAgentNo, getSession, setSession, setToken, clearSession } from './session.js'
-import { openStreamSource, openPin, openSignalLog, openMoonStation, sourceName, uplinkBroken } from './settings-streams.js'
+import { openStreamSource, openSignalLog, sourceName, uplinkBroken } from './settings-streams.js'
 import { openModeSheet } from './ui-hud.js'
 import { modeReviewCopy } from './bell-news-rules.js'
 import { agentManualSheet } from './agent-manual.js'
@@ -40,7 +43,6 @@ export function renderSettings(container, state) {
 
   wrap.appendChild(el('div', 'set-top', `
     <h1 class="set-title"><span class="set-title-icon">${setIcon('settings')}</span>Settings</h1>
-    <p class="set-sub">Connections, your agent file and how you play.</p>
   `))
 
   const body = el('div', 'set-body')
@@ -108,6 +110,7 @@ function paintSections(body, state) {
   }
 
   // ── Connections ───────────────────────────────────────────────
+  // The Scrobbler PIN lives inside Stream source now (pinSetup's Manage PIN).
   body.appendChild(section('Connections', [
     {
       // Naming the source while it's missing its username reads as "this is
@@ -115,82 +118,47 @@ function paintSections(body, state) {
       icon: 'radioTower', name: 'Stream source',
       value: uplinkBroken(account) ? 'Needs setup' : sourceName(account.streamSource),
       chip: uplinkBroken(account) ? 'warn' : 'ok',
-      body: 'ListenBrainz, a scrobbler app, stats.fm or musicat.fm.',
       onClick: () => openStreamSource(account, refresh, refresh),
     },
     {
-      icon: 'key', name: 'Scrobbler PIN', value: account.hasPin ? 'Ready' : 'Not set',
-      chip: account.hasPin ? 'ready' : 'neutral',
-      body: 'The key and URLs for Web Scrobbler or Pano Scrobbler.',
-      onClick: () => openPin(account, refresh),
-    },
-    {
       icon: 'activity', name: 'Check your streams', value: '',
-      body: 'What the network heard from you in the last 24 hours.',
       onClick: () => openSignalLog(),
     },
   ]))
 
-  // ── Agent ───────────────────────────────────────────────────────
-  body.appendChild(section('Agent', [
+  // ── How to Play — on its own, softly highlighted, right under the
+  // connections every agent needs first.
+  body.appendChild(section('', [
+    {
+      icon: 'bookOpen', name: 'How to Play', value: '',
+      onClick: () => showOverlay(agentManualSheet()),
+    },
+  ], { feature: true }))
+
+  // ── Agent Profile — who you are to other agents.
+  body.appendChild(section('Agent Profile', [
     {
       icon: 'idCard', name: 'Agent number', value: account.agentNo, mono: true, copy: true,
-      body: 'Used to sign in. Tap to copy.',
       onClick: async () => {
         try { await navigator.clipboard.writeText(account.agentNo); toast('Agent number copied') }
         catch { toast(account.agentNo) }
       },
     },
-    { icon: 'atSign', name: 'Handle', value: account.handle, body: 'The Instagram or X account you signed up with.', muted: true },
+    { icon: 'atSign', name: 'Handle', value: account.handle, muted: true },
     {
       icon: 'tag', name: 'Codename', value: state?.player?.codename || '',
-      body: 'What other agents see.',
       onClick: () => showOverlay(codenameSheet(state, refresh)),
     },
     {
       icon: 'xLogo', name: 'X (Twitter)', value: account.xHandle ? `@${account.xHandle}` : 'Not set',
-      body: account.social && account.social.phase !== 'off'
-        ? 'Can show under your codename. Your team also sees it in ARMY battles.'
-        : 'Your team sees it in ARMY battles. Keep DMs open.',
       onClick: () => showOverlay(xHandleSheet(account, refresh)),
     },
     // Social identity (lib/social-identity.ts): which username shows under
     // the codename. Hidden until the notice period starts.
     ...(account.social && account.social.phase !== 'off' ? [{
       icon: 'eye', name: 'Shown to agents', value: shownShort(account.social),
-      body: 'Under your codename. Signed-in agents only.',
       onClick: () => openSocialSheet(account.social, { mode: 'settings', onSaved: () => refresh?.() }),
     }] : []),
-    {
-      icon: 'mail', name: 'Recovery email', value: account.email || 'Not set',
-      body: 'The way back in if you lose your number or password.',
-      onClick: () => showOverlay(emailSheet(account, refresh)),
-    },
-  ]))
-
-  // ── Security — ordinary actions, then the session, then the one
-  // permanent action. Only that last row is drawn as destructive.
-  body.appendChild(section('Security', [
-    {
-      icon: 'lock', name: 'Change password', value: '',
-      body: 'Signs out every other device.',
-      onClick: () => showOverlay(passwordSheet()),
-    },
-    {
-      icon: 'siren', name: 'Moon Station', value: '',
-      body: 'Your repeat check and linked-identity check.',
-      onClick: () => openMoonStation(),
-    },
-    {
-      icon: 'logOut', name: 'Sign out', value: '', tone: 'session',
-      body: 'Ends this session everywhere. Progress stays.',
-      onClick: () => showOverlay(signOutSheet()),
-    },
-    {
-      icon: 'userX', name: 'Retirement Protocol', value: '', tone: 'danger',
-      body: 'Permanently delete your agent file. Cannot be undone.',
-      onClick: () => showOverlay(retireSheet()),
-    },
   ]))
 
   // ── Game ────────────────────────────────────────────────────────
@@ -202,7 +170,7 @@ function paintSections(body, state) {
     {
       icon: 'sliders', name: 'Streaming mode', value: mode.charAt(0).toUpperCase() + mode.slice(1),
       chip: review ? 'warn' : '',
-      body: review ? modeReviewCopy(review).settingsNote : 'Sets targets and XP pace for your next district.',
+      body: review ? modeReviewCopy(review).settingsNote : '',
       onClick: () => openModeSheet(getState() || state),
     },
     // Leave / pause — exams, travel, a break. Pauses the clocks that would
@@ -214,15 +182,12 @@ function paintSections(body, state) {
       name: leave ? 'On leave' : 'Take a leave',
       value: leave ? `Until ${fmtDate(leave.endsAt)}` : '',
       chip: leave ? 'active' : '',
-      body: leave
-        ? 'District, ARMY Bomb and streak are frozen. Streams still count.'
-        : 'Freeze your district, ARMY Bomb and streak for 3–14 days.',
       onClick: () => showOverlay(leaveSheet(getState() || state)),
     },
     // ReConnect invites saved for the next district: see and remove them.
+    // Also reachable from an invite right after saving it (Manage).
     {
       icon: 'bookmark', name: 'Saved invites', value: '',
-      body: 'Quest invites kept for when you can join.',
       onClick: () => import('./quest-invite-sheet.js').then((m) => m.openSavedInvites()),
     },
   ]))
@@ -235,68 +200,34 @@ function paintSections(body, state) {
       icon: account.appearOffline ? 'eyeOff' : 'eye',
       name: 'Online status', value: account.appearOffline ? 'Hidden' : 'Visible',
       chip: 'neutral',
-      body: account.appearOffline
-        ? "Other agents won't see you or your district."
-        : 'Others see your codename and district while you play.',
       onClick: () => showOverlay(presenceSheet(account, refresh)),
     },
     // Friends Phase 2: Charge reminders and Check-ins from friends.
     {
       icon: 'bell', name: 'Friend reminders', value: account.friendReminders === false ? 'Off' : 'On',
       chip: 'neutral',
-      body: account.friendReminders === false
-        ? 'Friends can’t remind you to charge or check in on you.'
-        : 'Friends can remind you to charge and check in on you.',
       onClick: () => showOverlay(friendRemindersSheet(account, refresh)),
     },
     // Agent Card blocks: hidden cards both ways, no quest invites.
     {
       icon: 'shield', name: 'Blocked agents', value: '',
-      body: 'Agents whose cards and invites you’ve blocked.',
       onClick: () => import('./agent-card.js').then((m) => m.openBlockedAgents()),
     },
   ]))
 
-  // ── Help & legal — reference, not settings. The trust pages open in a new
-  // tab: documents a player may keep open or send on, without losing their
-  // place here. Privacy before Terms: it is the one people come looking for.
-  body.appendChild(section('Help & legal', [
+  // ── Security — getting back in. Moon Station is the Moon tab in the
+  // bottom bar (the same goMoon()), so it has no row here. Sign out sits on
+  // its own near the end, above Account Deletion.
+  body.appendChild(section('Security', [
     {
-      icon: 'messages', name: 'Get help', value: state?.help?.replyUnread ? `${state.help.replyUnread} new` : '',
-      body: 'Tell the team about a problem. We reply right here.',
-      onClick: () => openHelp(),
+      icon: 'mail', name: 'Recovery email', value: account.email || 'Not set',
+      onClick: () => showOverlay(emailSheet(account, refresh)),
     },
     {
-      icon: 'bookOpen', name: 'How to Play', value: '',
-      body: 'The game loop, XP, and protecting your progress.',
-      onClick: () => showOverlay(agentManualSheet()),
+      icon: 'lock', name: 'Change password', value: '',
+      onClick: () => showOverlay(passwordSheet()),
     },
-    {
-      icon: 'shield', name: 'Privacy Policy', value: '',
-      body: 'What we store and who can see it.',
-      href: 'privacy.html',
-    },
-    {
-      icon: 'fileText', name: 'Terms of Service', value: '',
-      body: 'The rules for playing and inactive files.',
-      href: 'terms.html',
-    },
-    {
-      icon: 'info', name: 'About', value: '',
-      body: 'An unofficial fan project, and who made it.',
-      href: 'about.html',
-    },
-    {
-      icon: 'sparkles', name: 'Credits', value: '',
-      body: 'Who made what, and the work it builds on.',
-      href: 'credits.html',
-    },
-    {
-      icon: 'send', name: 'Contact', value: '',
-      body: 'Reach us, including about your data or an image.',
-      href: 'contact.html',
-    },
-  ], { quiet: true }))
+  ]))
 
   // ── Community — the same purpose split used by the Arirang mission:
   // one chat stays readable for official updates, while doubts and player
@@ -305,28 +236,54 @@ function paintSections(body, state) {
   body.appendChild(section('Community', [
     {
       icon: 'megaphone', name: 'Main GC', value: 'Join', join: true,
-      body: 'Mission updates and announcements.',
       href: COMMUNITY_LINKS.updates,
     },
     {
       icon: 'messages', name: 'ReConnect Discussion GC', value: 'Join', join: true,
-      body: 'Questions and talk with other agents.',
       href: COMMUNITY_LINKS.discussion,
     },
     // HT Guide (Community Tags Phase 2): optional, opens the Guide sheet
     // with the "happy to help" switch. No read until it's opened.
     {
       icon: 'wand', name: 'HT Guide', value: '',
-      body: 'Help new agents on Home Base. Optional.',
       onClick: () => import('./agent-card-tags.js').then((m) => m.openGuide()),
     },
     // HT Ambassador (Phase 3): rules, progress, accounts and the promo kit.
     {
       icon: 'whale', name: 'HT Ambassador', value: '',
-      body: 'Share your posts about HT in the Ambassador Hub. Optional.',
       onClick: () => import('./ambassador.js').then((m) => m.openAmbassador()),
     },
   ]))
+
+  // ── Help & Support — the in-game help desk, and the contact page for
+  // anything else (data requests, images).
+  body.appendChild(section('Help & Support', [
+    {
+      icon: 'messages', name: 'Get help', value: state?.help?.replyUnread ? `${state.help.replyUnread} new` : '',
+      onClick: () => openHelp(),
+    },
+    {
+      icon: 'send', name: 'Contact', value: '',
+      href: 'contact.html',
+    },
+  ]))
+
+  // ── About & legal — reference pages that open in a new tab. About HT
+  // links on to Credits, so the two are one row.
+  body.appendChild(section('About & legal', [
+    {
+      icon: 'info', name: 'About HT', value: '',
+      href: 'about.html',
+    },
+    {
+      icon: 'shield', name: 'Privacy Policy', value: '',
+      href: 'privacy.html',
+    },
+    {
+      icon: 'fileText', name: 'Terms of Service', value: '',
+      href: 'terms.html',
+    },
+  ], { quiet: true }))
 
   // War of Cards' closed test. The server refuses everyone else (run-ami.ts:
   // the tester table or a full album); the game state's runAmiTester only
@@ -393,6 +350,24 @@ function paintSections(body, state) {
     body.appendChild(section('Test Play', [runAmiRow], { admin: true }))
   }
 
+  // ── Sign out — an ordinary session action, its own row, kept apart from
+  // the permanent one below it.
+  body.appendChild(section('', [
+    {
+      icon: 'logOut', name: 'Sign out', value: '', tone: 'session',
+      onClick: () => showOverlay(signOutSheet()),
+    },
+  ], { signout: true }))
+
+  // ── Account Deletion — the one permanent action, last and on its own.
+  body.appendChild(section('Account Deletion', [
+    {
+      icon: 'userX', name: 'Retirement Protocol', value: '', tone: 'danger',
+      body: 'Permanently deletes your agent file.',
+      onClick: () => showOverlay(retireSheet()),
+    },
+  ], { danger: true }))
+
   body.appendChild(el('div', 'set-foot',
     `Agent since ${fmtDate(account.createdAt)} · OP: ReConnect`))
 }
@@ -400,19 +375,20 @@ function paintSections(body, state) {
 /** One settings group: a label, then one surface of rows that all share the
  *  same recipe — icon tile, title, one helper line, and a trailing slot that
  *  is a value, a status chip, a copy hint, an external-link mark or a chevron.
- *  `quiet` is the lighter reference list (Help & legal); `admin` marks the
+ *  `quiet` is the lighter reference list (About & legal); `admin` marks the
  *  privileged HT group. A row's `tone` is 'session' (sign out) or 'danger'
  *  (the one permanent action). */
 function section(title, rows, opts = {}) {
-  const box = el('section', 'set-section' + (opts.quiet ? ' is-quiet' : '') + (opts.admin ? ' is-admin' : ''))
-  box.appendChild(el('div', 'set-head', `
+  const box = el('section', 'set-section' + (opts.quiet ? ' is-quiet' : '') + (opts.admin ? ' is-admin' : '')
+    + (opts.feature ? ' is-feature' : '') + (opts.signout ? ' is-signout' : '') + (opts.danger ? ' is-danger-zone' : ''))
+  if (title) box.appendChild(el('div', 'set-head', `
     <span class="sh-title">${esc(title)}</span>
     ${opts.admin ? `<span class="sh-badge">${setIcon('shieldCheck')}Restricted</span>` : ''}
   `))
   const list = el('div', 'set-list')
   for (const r of rows) {
     const row = el(r.href ? 'a' : r.onClick ? 'button' : 'div', 'set-row'
-      + (r.muted ? ' is-static' : '') + (r.tone ? ` is-${r.tone}` : ''))
+      + (r.muted ? ' is-static' : '') + (r.tone ? ` is-${r.tone}` : '') + (r.body ? '' : ' is-compact'))
     if (r.href) {
       row.href = r.href
       row.target = '_blank'
@@ -428,7 +404,7 @@ function section(title, rows, opts = {}) {
       <span class="sr-icon">${setIcon(r.icon)}</span>
       <span class="sr-main">
         <span class="sr-name">${esc(r.name)}</span>
-        <span class="sr-body">${esc(r.body)}</span>
+        ${r.body ? `<span class="sr-body">${esc(r.body)}</span>` : ''}
       </span>
       <span class="sr-tail">
         ${value}
