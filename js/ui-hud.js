@@ -601,7 +601,7 @@ function invitesSheet(state) {
         ? `<dl class="frd-ask">
             <div><dt>District</dt><dd>${esc(x.d || '')}</dd></div>
             <div><dt>${x.k === 'album' ? 'Album' : 'Track'}</dt><dd>${esc(x.g || '')}</dd></div>
-            <div><dt>Still to go</dt><dd data-togo>${esc(String(x.r ?? ''))} stream${x.r === 1 ? '' : 's'}</dd></div>
+            <div><dt>Still to go</dt><dd data-togo data-album="${x.k === 'album' ? 1 : ''}">${esc(togoText(x.r ?? '', x.k === 'album'))}</dd></div>
             <div><dt>Deadline</dt><dd data-ends>${esc(endsLine(x.e))}</dd></div></dl>`
         : ''
       card.innerHTML = `<p class="frd-sig-text">${esc(c.text)}</p>${detail}`
@@ -645,7 +645,7 @@ function invitesSheet(state) {
           if (!a.open) { markInviteDone(Number(id)); card.remove(); continue }
           const togo = card.querySelector('[data-togo]')
           const ends = card.querySelector('[data-ends]')
-          if (togo) togo.textContent = `${a.r} stream${a.r === 1 ? '' : 's'}`
+          if (togo) togo.textContent = togoText(a.r, togo.dataset.album)
           if (ends) ends.textContent = endsLine(a.e)
         }
         if (!block.querySelector('.frd-sig-card')) block.remove()
@@ -1077,6 +1077,10 @@ const TABS = [
  *  reach on a phone. Reads state fresh each call (screen changes repaint the
  *  whole HUD anyway, see main.js), so there's no state to keep in sync
  *  between the two containers. */
+/** A Backup Pass ask's "Still to go": streams for a Track goal, album passes
+ *  for an Album goal (the server counts each in the goal's own unit). */
+const togoText = (r, album) => `${r} ${album ? `album pass${r === 1 ? '' : 'es'}` : `stream${r === 1 ? '' : 's'}`}`
+
 export function renderTabbar(container, state) {
   const here = getScreen().name
   // A dot on Pack when another agent has opened a Backup Pass since this one

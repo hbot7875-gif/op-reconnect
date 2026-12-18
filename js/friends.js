@@ -525,7 +525,7 @@ async function openFriendHelp(f, gone) {
   sheet.innerHTML = `<div class="ac-sheet-body"><div class="eyebrow">Backup Pass</div><h3 class="frd-pick-title">Help ${esc(f.codename)}?</h3>
     <dl class="frd-ask"><div><dt>District</dt><dd>${esc(x.d || '')}</dd></div>
       <div><dt>${x.k === 'album' ? 'Album' : 'Track'}</dt><dd>${esc(x.g || '')}</dd></div>
-      <div><dt>Still to go</dt><dd>${esc(String(x.r))} stream${x.r === 1 ? '' : 's'}</dd></div>
+      <div><dt>Still to go</dt><dd>${esc(String(x.r))} ${x.k === 'album' ? `album pass${x.r === 1 ? '' : 'es'}` : `stream${x.r === 1 ? '' : 's'}`}</dd></div>
       <div><dt>Deadline</dt><dd>${esc(endsLine(x.e))}</dd></div></dl>
     <p class="ac-note">Your streams of this goal count with theirs. The first agent to join helps.</p>
     <div class="ac-actions"><button class="btn btn-ghost ac-act" type="button" data-close>Not now</button><button class="btn btn-primary ac-act" type="button" data-join>Help</button></div></div>`

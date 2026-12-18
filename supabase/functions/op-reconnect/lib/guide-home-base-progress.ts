@@ -38,10 +38,10 @@ export async function backupOverlayReadOnly(supabase: SupabaseDB, agentNo: strin
     // joined: the state the next settle would reach.
     const goal = findFrozenGoal(pd, r.goal_kind, r.goal_ref)
     if (!goal) continue
-    const helper = await contributionSince(supabase, r.helper_agent_no, r.joined_at, goal.keys)
+    const helper = await ownerRawProgress(supabase, r.helper_agent_no, r.joined_at, goal)
     if (helper <= 0) continue // would close with nothing banked
     if (new Date(r.expires_at).getTime() <= Date.now()) { overlay[r.goal_ref] = { target: r.original_target, bonus: helper }; continue }
-    const owner = await ownerRawProgress(supabase, agentNo, pd.activated_at, goal.keys)
+    const owner = await ownerRawProgress(supabase, agentNo, pd.activated_at, goal)
     if (owner >= r.original_target) overlay[r.goal_ref] = { target: r.original_target, bonus: helper }
     else if (owner + helper >= r.boosted_target) overlay[r.goal_ref] = { target: r.boosted_target, bonus: r.boosted_target }
     else overlay[r.goal_ref] = { target: r.boosted_target, bonus: helper }

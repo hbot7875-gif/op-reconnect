@@ -139,7 +139,7 @@ export async function backupAskFriend(supabase: SupabaseDB, content: GameContent
   if (!req) return fail('no_open_request')
   const pd = await myActivePd(supabase, me, req.district_id)
   const goal = pd ? findFrozenGoal(pd, req.goal_kind, req.goal_ref) : null
-  const progress = goal && pd ? await ownerRawProgress(supabase, me, pd.activated_at, goal.keys).catch(() => 0) : 0
+  const progress = goal && pd ? await ownerRawProgress(supabase, me, pd.activated_at, goal).catch(() => 0) : 0
   const district = (content.districts || []).find((d: any) => d.id === req.district_id)
   const ctx = backupAskCtx({
     requestId: req.id, districtName: district?.name, goalLabel: goal?.label, goalKind: req.goal_kind,
@@ -168,7 +168,7 @@ export async function backupAskStatus(supabase: SupabaseDB, params: any) {
     if (!req || req.status !== 'open' || Date.parse(req.expires_at) <= Date.now()) { asks[s.id] = { open: false }; return }
     const pd = await myActivePd(supabase, req.owner_agent_no, req.district_id)
     const goal = pd ? findFrozenGoal(pd, req.goal_kind, req.goal_ref) : null
-    const progress = goal && pd ? await ownerRawProgress(supabase, req.owner_agent_no, pd.activated_at, goal.keys).catch(() => 0) : 0
+    const progress = goal && pd ? await ownerRawProgress(supabase, req.owner_agent_no, pd.activated_at, goal).catch(() => 0) : 0
     const c = backupAskCtx({ requestId: req.id, goalKind: req.goal_kind, boostedTarget: req.boosted_target, ownerProgress: progress, expiresAt: req.expires_at })
     asks[s.id] = { open: true, r: c.r, e: c.e }
   }))
@@ -190,7 +190,7 @@ export async function friendBackupDetail(supabase: SupabaseDB, content: GameCont
   if (!req) return fail('request_taken')
   const pd = await myActivePd(supabase, friend.agent_no, req.district_id)
   const goal = pd ? findFrozenGoal(pd, req.goal_kind, req.goal_ref) : null
-  const progress = goal && pd ? await ownerRawProgress(supabase, friend.agent_no, pd.activated_at, goal.keys).catch(() => 0) : 0
+  const progress = goal && pd ? await ownerRawProgress(supabase, friend.agent_no, pd.activated_at, goal).catch(() => 0) : 0
   const district = (content.districts || []).find((d: any) => d.id === req.district_id)
   const c = backupAskCtx({ requestId: req.id, districtName: district?.name, goalLabel: goal?.label, goalKind: req.goal_kind,
     boostedTarget: req.boosted_target, ownerProgress: progress, expiresAt: req.expires_at })

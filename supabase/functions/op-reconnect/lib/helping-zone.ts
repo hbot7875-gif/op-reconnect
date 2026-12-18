@@ -12,7 +12,6 @@
 // project's ~300-line limit, and a read has no business growing it.
 
 import type { GameContent, SupabaseDB } from './config.ts'
-import { contributionSince } from './reconnect-missions.ts'
 import { identityMap, type Identity } from './social-identity.ts'
 import { findFrozenGoal, goalTrackNames, myActivePd, ownerRawProgress } from './backup-pass.ts'
 import { helpingZoneGuide } from './guide.ts'
@@ -124,9 +123,9 @@ export async function getHelpingZone(supabase: SupabaseDB, content: GameContent,
 async function ownerView(supabase: SupabaseDB, r: any, names: Map<string, string>, places: Map<string, string>) {
   const pd = await myActivePd(supabase, r.owner_agent_no, r.district_id)
   const goal = pd ? findFrozenGoal(pd, r.goal_kind, r.goal_ref) : null
-  const ownProgress = goal && pd ? await ownerRawProgress(supabase, r.owner_agent_no, pd.activated_at, goal.keys) : 0
+  const ownProgress = goal && pd ? await ownerRawProgress(supabase, r.owner_agent_no, pd.activated_at, goal) : 0
   const helperContribution = r.status === 'joined' && goal && r.joined_at
-    ? await contributionSince(supabase, r.helper_agent_no, r.joined_at, goal.keys)
+    ? await ownerRawProgress(supabase, r.helper_agent_no, r.joined_at, goal)
     : 0
   return {
     requestId: r.id, status: r.status,
@@ -148,8 +147,8 @@ async function helperView(supabase: SupabaseDB, agentNo: string, r: any, names: 
   // they activated the district, the helper only since they joined. Counting
   // the helper from the district's activation would credit them for plays
   // made before they ever agreed to help.
-  const ownerProgress = goal && pd ? await ownerRawProgress(supabase, r.owner_agent_no, pd.activated_at, goal.keys) : 0
-  const myContribution = goal && r.joined_at ? await contributionSince(supabase, agentNo, r.joined_at, goal.keys) : 0
+  const ownerProgress = goal && pd ? await ownerRawProgress(supabase, r.owner_agent_no, pd.activated_at, goal) : 0
+  const myContribution = goal && r.joined_at ? await ownerRawProgress(supabase, agentNo, r.joined_at, goal) : 0
   return {
     requestId: r.id,
     ownerCodename: names.get(r.owner_agent_no)?.codename || 'an agent', ...soc(names, r.owner_agent_no, 'ownerSocial'),

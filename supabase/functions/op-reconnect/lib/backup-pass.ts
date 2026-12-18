@@ -14,7 +14,8 @@
 import { identityMap } from './social-identity.ts'
 import { logFeedEvent } from './feed.ts'
 import type { GameContent, SupabaseDB } from './config.ts'
-import { contributionSince } from './reconnect-missions.ts'
+import { contributionTotals } from './reconnect-missions.ts'
+import { goalKeyGroups, goalProgressFromTotals } from './backup-goal-progress.js'
 
 interface BackupConfig { target_multiplier: number; request_ttl_days: number }
 function backupConfig(content: GameContent): BackupConfig {
@@ -34,21 +35,22 @@ export function districtBackupPassChance(content: GameContent): number {
 
 /** The owner's own frozen goal this request refers to — track goals and
  *  album goals live in different arrays with different shapes, so this is
- *  the one place that normalizes both into {label, keys, target}. Album
- *  goals pool ALL their tracks' keys together for Backup Pass purposes
- *  (helping with "the album" means streaming any of its tracks) rather than
- *  modeling per-track backup, which the design never asked for. */
-export function findFrozenGoal(pd: any, goalKind: string, goalRef: string): { label: string; keys: string[]; target: number } | null {
+ *  the one place that normalizes both into {label, keys, target, groups}.
+ *  An Album goal's target is in album passes, so its songs stay separate
+ *  (`groups`, one per song): progress is the least-streamed song, the same
+ *  passesDone districts.ts shows (backup-goal-progress.js). */
+export interface FrozenGoal { kind: string; label: string; keys: string[]; target: number; groups: string[][] }
+export function findFrozenGoal(pd: any, goalKind: string, goalRef: string): FrozenGoal | null {
   const goals = pd?.goals || {}
   if (goalKind === 'track') {
     const g = (goals.trackGoals || []).find((t: any) => t.id === goalRef)
-    return g ? { label: g.label, keys: g.keys, target: g.target } : null
+    return g ? { kind: 'track', label: g.label, keys: g.keys || [], target: g.target, groups: goalKeyGroups('track', g) } : null
   }
   if (goalKind === 'album') {
     const a = (goals.albumGoals || []).find((al: any) => al.id === goalRef)
     if (!a) return null
     const keys = (a.tracks || []).flatMap((t: any) => t.keys || [])
-    return { label: a.label, keys, target: a.target }
+    return { kind: 'album', label: a.label, keys, target: a.target, groups: goalKeyGroups('album', a) }
   }
   return null
 }
@@ -76,17 +78,17 @@ export async function myActivePd(supabase: SupabaseDB, agentNo: string, district
   return data || null
 }
 
-/** Real (uncapped) plays of a goal's keys, from the OWNER's own daily
- *  activity since their district activation — same source districtProgress()
- *  itself reads, just without the windowing/baseline subtlety that only
- *  matters for the display progress bar, not this go/no-go check. Good
- *  enough for deciding "did the owner already hit the original target
- *  solo" — a slight over-count on the activation day (no baseline
- *  subtraction) only ever makes that check trigger very slightly early,
- *  never late, and never affects the boosted-target overlay math at all
- *  (that still runs through districtProgress() itself). */
-export async function ownerRawProgress(supabase: SupabaseDB, agentNo: string, sinceIso: string, keys: string[]): Promise<number> {
-  return contributionSince(supabase, agentNo, sinceIso, keys)
+/** One agent's progress on a Backup Pass goal since `sinceIso`, in the
+ *  goal's own unit: streams of the song (Track) or complete album passes
+ *  (Album). The owner is read from their district activation, the helper
+ *  from when they joined. Same single read as before (contributionTotals on
+ *  the goal's keys); only the arithmetic differs by goal kind. Raw, without
+ *  districtProgress()'s day windowing: good enough for the go/no-go checks
+ *  here, and it can only ever trigger slightly early, never late. */
+export async function ownerRawProgress(supabase: SupabaseDB, agentNo: string, sinceIso: string, goal: FrozenGoal | null): Promise<number> {
+  if (!goal || !goal.keys.length || !sinceIso) return 0
+  const totals = await contributionTotals(supabase, agentNo, sinceIso, false, null, goal.keys)
+  return goalProgressFromTotals(goal, totals)
 }
 
 /** Re-derives one request's real state: closes it (banking or refunding,
@@ -100,9 +102,9 @@ async function refreshBackupRequest(supabase: SupabaseDB, req: any): Promise<any
 
   if (new Date(req.expires_at).getTime() <= Date.now()) {
     const helperContribution = req.status === 'joined'
-      ? await contributionSince(supabase, req.helper_agent_no, req.joined_at, req._keys || [])
+      ? await ownerRawProgress(supabase, req.helper_agent_no, req.joined_at, req._goal)
       : 0
-    const ownerProgress = req.status === 'joined' ? await ownerRawProgress(supabase, req.owner_agent_no, req._activatedAt, req._keys || []) : 0
+    const ownerProgress = req.status === 'joined' ? await ownerRawProgress(supabase, req.owner_agent_no, req._activatedAt, req._goal) : 0
     const { data } = await supabase.rpc('rc_backup_close', {
       p_request_id: req.id, p_reason: 'expired', p_owner_progress: ownerProgress, p_helper_contribution: helperContribution,
     })
@@ -115,7 +117,7 @@ async function refreshBackupRequest(supabase: SupabaseDB, req: any): Promise<any
     // Owner lost the district (or the goal itself vanished, e.g. an era
     // change) — close out whatever the helper had already contributed.
     const helperContribution = req.status === 'joined'
-      ? await contributionSince(supabase, req.helper_agent_no, req.joined_at, req._keys || [])
+      ? await ownerRawProgress(supabase, req.helper_agent_no, req.joined_at, req._goal)
       : 0
     const { data } = await supabase.rpc('rc_backup_close', {
       p_request_id: req.id, p_reason: 'district_ended', p_owner_progress: 0, p_helper_contribution: helperContribution,
@@ -125,17 +127,17 @@ async function refreshBackupRequest(supabase: SupabaseDB, req: any): Promise<any
 
   if (req.status !== 'joined') return req // still waiting for a helper — nothing else to check
 
-  const ownerProgress = await ownerRawProgress(supabase, req.owner_agent_no, ownerPd.activated_at, goal.keys)
+  const ownerProgress = await ownerRawProgress(supabase, req.owner_agent_no, ownerPd.activated_at, goal)
   if (ownerProgress >= req.original_target) {
     // Owner finished solo — bank whatever the helper had, goal's done either way.
-    const helperContribution = await contributionSince(supabase, req.helper_agent_no, req.joined_at, goal.keys)
+    const helperContribution = await ownerRawProgress(supabase, req.helper_agent_no, req.joined_at, goal)
     const { data } = await supabase.rpc('rc_backup_close', {
       p_request_id: req.id, p_reason: 'goal_complete', p_owner_progress: ownerProgress, p_helper_contribution: helperContribution,
     })
     return { ...req, status: data?.status || 'banked', banked_credit: data?.bankedCredit ?? req.banked_credit }
   }
 
-  const helperContribution = await contributionSince(supabase, req.helper_agent_no, req.joined_at, goal.keys)
+  const helperContribution = await ownerRawProgress(supabase, req.helper_agent_no, req.joined_at, goal)
   if (ownerProgress + helperContribution >= req.boosted_target) {
     const { data } = await supabase.rpc('rc_backup_complete', { p_request_id: req.id })
     // City News: the helper carried someone over the line. Once per request.
@@ -185,7 +187,7 @@ export async function getBackupOverlay(
     }
     const pd = await myActivePd(supabase, agentNo, districtId)
     const goal = pd ? findFrozenGoal(pd, raw.goal_kind, raw.goal_ref) : null
-    const req = { ...raw, _keys: goal?.keys || [], _activatedAt: pd?.activated_at }
+    const req = { ...raw, _goal: goal, _activatedAt: pd?.activated_at }
     const fresh = await refreshBackupRequest(supabase, req)
     if (fresh.status === 'joined') {
       overlay[raw.goal_ref] = { target: raw.boosted_target, bonus: fresh._liveHelperContribution || 0 }
@@ -215,7 +217,7 @@ export async function getBackupStatus(supabase: SupabaseDB, content: GameContent
     const pd = await myActivePd(supabase, agentNo, rawOwnerRow.district_id)
     const goal = pd ? findFrozenGoal(pd, rawOwnerRow.goal_kind, rawOwnerRow.goal_ref) : null
     const fresh = await refreshBackupRequest(supabase, {
-      ...rawOwnerRow, _keys: goal?.keys || [], _activatedAt: pd?.activated_at,
+      ...rawOwnerRow, _goal: goal, _activatedAt: pd?.activated_at,
     })
     ownerRow = ['open', 'joined'].includes(fresh.status) ? fresh : null
   }
@@ -293,7 +295,7 @@ export async function openBackupRequest(supabase: SupabaseDB, content: GameConte
   const goal = findFrozenGoal(pd, goalKind, goalRef)
   if (!goal) return { success: false, error: 'goal_not_found' }
 
-  const progress = await ownerRawProgress(supabase, agentNo, pd.activated_at, goal.keys)
+  const progress = await ownerRawProgress(supabase, agentNo, pd.activated_at, goal)
   if (progress >= goal.target) return { success: false, error: 'goal_already_done' }
 
   const cfg = backupConfig(content)
@@ -341,9 +343,9 @@ export async function closeMyBackupRequest(supabase: SupabaseDB, content: GameCo
   const pd = await myActivePd(supabase, agentNo, row.district_id)
   const goal = pd ? findFrozenGoal(pd, row.goal_kind, row.goal_ref) : null
   const helperContribution = row.status === 'joined' && goal && row.joined_at
-    ? await contributionSince(supabase, row.helper_agent_no, row.joined_at, goal.keys)
+    ? await ownerRawProgress(supabase, row.helper_agent_no, row.joined_at, goal)
     : 0
-  const ownerProgress = goal && pd ? await ownerRawProgress(supabase, agentNo, pd.activated_at, goal.keys) : 0
+  const ownerProgress = goal && pd ? await ownerRawProgress(supabase, agentNo, pd.activated_at, goal) : 0
 
   const { data, error } = await supabase.rpc('rc_backup_close', {
     p_request_id: row.id, p_reason: 'owner_ended',
@@ -374,8 +376,8 @@ export async function leaveBackupHelper(supabase: SupabaseDB, params: Record<str
 
   const ownerPd = await myActivePd(supabase, row.owner_agent_no, row.district_id)
   const goal = ownerPd ? findFrozenGoal(ownerPd, row.goal_kind, row.goal_ref) : null
-  const helperContribution = goal ? await contributionSince(supabase, agentNo, row.joined_at, goal.keys) : 0
-  const ownerProgress = goal && ownerPd ? await ownerRawProgress(supabase, row.owner_agent_no, ownerPd.activated_at, goal.keys) : 0
+  const helperContribution = goal ? await ownerRawProgress(supabase, agentNo, row.joined_at, goal) : 0
+  const ownerProgress = goal && ownerPd ? await ownerRawProgress(supabase, row.owner_agent_no, ownerPd.activated_at, goal) : 0
 
   const { data: result, error } = await supabase.rpc('rc_backup_close', {
     p_request_id: requestId, p_reason: 'helper_left', p_owner_progress: ownerProgress, p_helper_contribution: helperContribution,

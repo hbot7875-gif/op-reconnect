@@ -23,6 +23,12 @@ export const GUIDES = [
     slides: ['partner-0', 'play-5'] },
   { id: 'bomb', title: 'What about the ARMY Bomb?', sub: 'Charge Cells, Era Cards and what happens if it stays dark',
     slides: ['bomb-0', 'bomb-1', 'bomb-2', 'bomb-3', 'bomb-4', 'bomb-5'] },
+  // Checked against lib/backup-pass.ts + rc_backup_* (live rc_config
+  // backup_pass, 2026-12-17): one Track or Album goal, target ×1.2 rounded up
+  // once a helper joins, first agent to tap Help, 5 days, a pass that nobody
+  // streamed for comes back, helping needs no pass.
+  { id: 'backup', title: 'How to use a Backup Pass', sub: 'Get help with one Track or Album goal, or help another ARMY',
+    slides: ['backup-0', 'backup-1', 'backup-2', 'backup-3', 'backup-4', 'backup-5', 'backup-6', 'backup-7', 'backup-8'] },
 ]
 
 /** One-image explainers for the Promotion Kit: the two summary flowcharts,
@@ -30,6 +36,7 @@ export const GUIDES = [
 export const PROMO_SLIDES = [
   { slide: 'play-8', title: 'How to play ReConnect (one image)' },
   { slide: 'bomb-5', title: 'ARMY Bomb (one image)' },
+  { slide: 'backup-8', title: 'Backup Pass (one image)' },
 ]
 
 /** Short, copyable answers for the questions new agents ask most. Checked

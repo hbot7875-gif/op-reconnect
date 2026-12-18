@@ -28,6 +28,7 @@ import { rcIcon } from './reconnect-icons.js'
 import { goDistrict, goBulletin } from './router.js'
 import { ASK_TOPICS } from '../supabase/functions/op-reconnect/lib/bulletin-rules.js'
 import { openBackupPassFlow, markBackupHelpSeen, openAskFriends } from './backup-pass.js'
+import { BACKUP_REFUND_LINE, progressUnit } from '../supabase/functions/op-reconnect/lib/backup-goal-progress.js'
 import { homeBaseBlock, myAgentsBlock } from './guide-home-base.js'
 import { homeBaseHelpCard, openHelpChat } from './guide-help.js'
 
@@ -135,7 +136,7 @@ function progressSheet(h, api) {
     `))
   }
   sheet.appendChild(el('p', 'hz-note',
-    `Their target rose from ${h.originalTarget} to ${h.boostedTarget} while you help. ${esc(endsSentence(h.expiresAt))}`))
+    `${h.goalKind === 'album' ? 'One album pass = every song above streamed once. ' : ''}Their target rose from ${h.originalTarget} to ${h.boostedTarget} while you help. ${esc(endsSentence(h.expiresAt))}`))
 
   const stop = el('button', 'btn btn-ghost hz-stop', 'Stop helping')
   stop.type = 'button'
@@ -150,7 +151,7 @@ function progressSheet(h, api) {
       return
     }
     api.toast(res.bankedCredit > 0
-      ? `You left. Your ${res.bankedCredit} play${res.bankedCredit === 1 ? '' : 's'} stay counted for them.`
+      ? `You left. Your ${progressUnit(res.bankedCredit, h.goalKind)} stay counted for them.`
       : 'You left that backup.')
     api.reload()
   }
@@ -223,8 +224,9 @@ function endPassSheet(o, api) {
     el('div', 'eyebrow', 'END YOUR BACKUP PASS'),
     el('h3', 'hz-detail-who', esc(o.goalLabel || 'your goal')),
     el('p', 'hz-note', given > 0
-      ? `${esc(o.helperCodename)} has already played ${given} toward this. Those ${given} stay counted for you and the target drops back to ${o.originalTarget} — but the pass itself is spent.`
-      : 'Nobody has streamed toward this yet, so the Backup Pass comes straight back to your Pack and you can open a new one.'),
+      ? `${esc(o.helperCodename)} has already added ${progressUnit(given, o.goalKind)} to this goal. The target drops back to ${o.originalTarget}.`
+      : 'Your helper hasn’t added any progress yet, so you can open a new one after this.'),
+    el('p', 'hz-note', BACKUP_REFUND_LINE),
   )
   const end = el('button', 'btn btn-primary hz-stop', given > 0 ? 'End it anyway' : 'End and get my pass back')
   end.type = 'button'
@@ -240,7 +242,7 @@ function endPassSheet(o, api) {
     }
     api.toast(res.refunded
       ? 'Pass ended — it’s back in your Pack.'
-      : `Pass ended. ${res.bankedCredit} play${res.bankedCredit === 1 ? '' : 's'} stay counted for you.`)
+      : `Pass ended. ${progressUnit(res.bankedCredit, o.goalKind)} stay counted for you.`)
     api.reload()
   }
   const back = el('button', 'btn btn-ghost hz-back', 'Keep it')

@@ -13,6 +13,15 @@ test('every slide of every tutorial exists once per format', () => {
   for (const s of all) for (const f of ['post', 'story']) assert.ok(existsSync(pub(guideSrc(s, f))), `${s}-${f}`)
 })
 
+test('the Backup Pass guide is listed everywhere the shared guides are', () => {
+  const g = GUIDES.find((x) => x.id === 'backup')
+  assert.equal(g?.title, 'How to use a Backup Pass')
+  assert.equal(g.slides.length, 9)
+  // Guide chats store "guide-<id>" (isKitId: [a-z0-9]{1,20}).
+  assert.match(`guide-${g.id}`, /^guide-[a-z0-9]{1,20}$/)
+  assert.ok(PROMO_SLIDES.some((p) => p.slide === 'backup-8'), 'flowchart in the Promotion Kit')
+})
+
 test('slide paths only come from slide names', () => {
   assert.equal(guideSrc('play-3', 'story'), '/guides/play-3-story.jpg')
   assert.equal(guideSrc('play-3', 'weird'), '/guides/play-3-post.jpg')

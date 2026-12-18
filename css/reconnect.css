@@ -5954,6 +5954,12 @@ button.rl-seat:focus-visible, .rl-cancel:focus-visible { outline: 2px solid var(
 .backup-goal-row:hover { border-color: var(--purple-lt); }
 .bg-label { font-weight: 600; }
 .bg-progress { font-family: var(--mono); font-size: 12.5px; }
+/* "How does this work?": a quiet text link to the Backup Pass visual guide. */
+.backup-how { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; margin: 2px 0 12px; padding: 6px 0;
+  min-height: 32px; background: none; border: 0; color: var(--purple-lt); font-size: 13px; font-weight: 600;
+  text-decoration: underline; text-decoration-color: rgba(167,139,250,.4); text-underline-offset: 3px; cursor: pointer; }
+.backup-how svg { width: 15px; height: 15px; flex: none; }
+.backup-how:hover { color: #fff; }
 /* ── Golden Corner — one-day birthday room ────────────────────────────
    The Birthday Era Card remains the tracker. This sheet is only the warm
    City place that reflects shared progress and links back to that card. */

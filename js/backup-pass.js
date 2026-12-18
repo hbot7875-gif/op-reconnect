@@ -8,6 +8,18 @@ import { el, esc, toast, showOverlay, hideOverlay, getState, setState } from './
 import { call } from './api.js'
 import { getAgentNo } from './session.js'
 import { openFriendPicker, inviteErr } from './friends.js'
+import { rcIcon } from './reconnect-icons.js'
+import { BACKUP_REFUND_LINE, BACKUP_UNITS_LINE } from '../supabase/functions/op-reconnect/lib/backup-goal-progress.js'
+
+/** The small "How does this work?" link: opens the Backup Pass visual guide
+ *  (the shared viewer, static pictures, no server call); Back reopens the
+ *  sheet it came from. */
+function howLink(back) {
+  const b = el('button', 'backup-how', `${rcIcon('book')}<span>How does this work?</span>`)
+  b.type = 'button'
+  b.onclick = () => import('./visual-guides.js').then((m) => m.openGuideViewer('backup', { back }))
+  return b
+}
 
 /* Friends Phase 3: "Ask a friend". The request stays the normal public one
    (anyone can still join, first come); this only sends up to 3 friends a
@@ -67,7 +79,8 @@ function goalPicker(item, district) {
     sheet.appendChild(el('p', 'muted', `Every goal in ${esc(district.name || 'your district')} is already done — nothing left to open.`))
   } else {
     sheet.appendChild(el('p', 'muted',
-      `Pick one unfinished goal in ${esc(district.name || 'your district')}. A helper's own streams count toward it (target raised ~20% while they're helping) — finish it solo first and the Backup Pass just cancels, no loss.`))
+      `Pick one unfinished goal in ${esc(district.name || 'your district')}. A helper's streams count toward it, and the target goes up about 20% while they help. You can still finish it on your own at the normal target.`))
+    sheet.appendChild(el('p', 'muted', BACKUP_UNITS_LINE))
     const list = el('div', 'backup-goal-list')
     for (const g of goals) {
       const row = el('button', 'backup-goal-row')
@@ -81,6 +94,7 @@ function goalPicker(item, district) {
     }
     sheet.appendChild(list)
   }
+  sheet.appendChild(howLink(() => showOverlay(goalPicker(item, district))))
 
   const close = el('button', 'btn btn-ghost', 'Close')
   close.onclick = hideOverlay
@@ -93,7 +107,7 @@ function confirmGoalSheet(item, district, goal) {
   const sheet = el('div', 'sheet backup-sheet')
   sheet.append(el('div', 'eyebrow', 'BACKUP PASS'), el('h3', '', 'Open this goal to a helper?'),
     el('p', 'muted', `${goal.kind === 'album' ? '💿' : '🎵'} ${esc(goal.label)} · ${goal.progress}/${goal.target}`),
-    el('p', 'muted', 'This uses 1 Backup Pass. If you finish the goal solo first, it just cancels, no loss.'))
+    el('p', 'muted', `This uses 1 Backup Pass. ${BACKUP_REFUND_LINE}`))
   const open = el('button', 'btn btn-primary', 'Open Backup Pass')
   open.type = 'button'
   open.onclick = async () => {
@@ -116,13 +130,15 @@ function statusSheet(status) {
   sheet.appendChild(el('p', 'muted',
     req.status === 'joined'
       ? `A helper joined your ${esc(req.goalKind)} goal — their streams are counting toward it now.`
-      : "Open, waiting for a helper to join. It'll auto-cancel with no loss if you finish the goal solo first."))
+      : 'Open, waiting for a helper to join.'))
+  sheet.appendChild(el('p', 'muted', BACKUP_REFUND_LINE))
   sheet.appendChild(el('p', 'muted', `Expires ${new Date(req.expiresAt).toLocaleDateString()}.`))
   if (req.status === 'open' && !req.hasHelper) {
     const ask = el('button', 'btn btn-primary', 'Ask a friend')
     ask.onclick = openAskFriends
     sheet.appendChild(ask)
   }
+  sheet.appendChild(howLink(() => showOverlay(statusSheet(status))))
   const close = el('button', 'btn btn-ghost', 'Close')
   close.onclick = hideOverlay
   sheet.appendChild(close)
@@ -215,10 +231,12 @@ function helpSheet(requests, onJoined) {
   } else {
     sheet.appendChild(el('p', 'muted',
       "Your own streams on their goal count toward it while you help. It costs you nothing, and you keep every stream for your own goals too."))
+    sheet.appendChild(el('p', 'muted', BACKUP_UNITS_LINE))
     const list = el('div', 'backup-help-list')
     for (const r of requests) list.appendChild(helpRow(r, onJoined))
     sheet.appendChild(list)
   }
+  sheet.appendChild(howLink(() => showOverlay(helpSheet(requests, onJoined))))
   const close = el('button', 'btn btn-ghost', 'Close')
   close.onclick = hideOverlay
   sheet.appendChild(close)
